@@ -1,0 +1,92 @@
+%% Secuencia de sa-implement: desde que el usuario invoca el skill en el chat
+%% del agente (Claude Code, Copilot) hasta que la implementación termina o se pausa.
+%% Fuentes: skills/sa-implement/SKILL.md (generado desde la plantilla de upstream
+%% src/core/templates/workflows/apply-change.ts), el bloque apply de
+%% schemas/spec-driven/schema.yaml y generateApplyInstructions en
+%% src/commands/workflow/instructions.ts.
+sequenceDiagram
+    autonumber
+    actor U as Usuario
+    participant A as Agente IA<br/>(Claude Code / Copilot)
+    participant S as SKILL.md<br/>(sa-implement)
+    participant C as CLI specagile
+    participant P as Proyecto<br/>(specagile/config.yaml + schema)
+    participant W as Change<br/>(changes/nombre/)
+    participant K as Código del proyecto
+
+    U->>A: /sa-implement nombre (o "specagile implement")
+    A->>S: Carga .claude/skills/sa-implement/SKILL.md<br/>(.github/skills/sa-implement/ en Copilot)
+    S-->>A: Pasos 1 a 7 y guardarraíles
+    Note over A,S: El skill es un archivo estático instalado por init/update.<br/>Invocarlo no genera nada.
+
+    opt El usuario nombra un store
+        A->>C: specagile store list --json
+        C-->>A: Stores registrados
+        Note over A,C: --store id queda fijo en todos los comandos siguientes
+    end
+
+    A->>C: specagile list --json
+    C->>P: Resuelve la raíz del proyecto
+    C-->>A: root y changes activos
+    break root es null (el proyecto no usa SpecAgile)
+        A->>U: Pregunta cómo seguir: specagile init, --store id<br/>o continuar sin SpecAgile
+        Note over A,U: Si el agente eligió el skill por su cuenta, deja SpecAgile<br/>y responde normalmente. Nunca crea specagile/ como efecto lateral.
+    end
+
+    alt Nombre dado, inferido del contexto o único change activo
+        A->>A: Selecciona el change
+    else Ambiguo
+        A->>U: Lista los changes activos y pide elegir uno
+        U-->>A: Change elegido
+    end
+    A->>U: "Using change: nombre" y cómo cambiarlo
+
+    A->>C: specagile status --change nombre --json
+    C->>P: Lee config.yaml y resuelve el schema (spec-driven)
+    C->>W: Lee .specagile.yaml y los artefactos existentes
+    C-->>A: schemaName, planningHome, changeRoot, actionContext
+
+    A->>C: specagile instructions apply --change nombre --json
+    C->>P: Lee el bloque apply del schema (requires tasks, tracks tasks.md)<br/>y context y operationGuidance de config.yaml
+    C->>W: Detecta artefactos faltantes, arma contextFiles<br/>y parsea los checkboxes de tasks.md
+    Note over C: Calcula state: blocked, all_done o ready.<br/>La CLI solo lee: nunca escribe código ni tasks.md.
+    C-->>A: state, contextFiles, progress, tasks (sourcePath, line),<br/>instruction, missingArtifacts, warnings, context, operationGuidance
+
+    break state = blocked
+        A->>U: Muestra el bloqueo, los artefactos faltantes y el remedio<br/>(specagile instructions artefacto --change nombre)
+    end
+    break state = all_done
+        A->>U: Todas las tareas ya están completas.<br/>Sugiere revisar o auditar (sa-audit) antes de archivar
+    end
+
+    A->>W: Lee cada archivo de contextFiles<br/>(proposal.md, specs/capacidad/spec.md, design.md, tasks.md)
+    W-->>A: Contenido de los artefactos
+    Note over A: Aplica context como entrada obligatoria y operationGuidance<br/>como consejo. No los copia a código ni a artefactos.
+    A->>U: Progreso: schema, N/M tareas, pendientes e instruction
+
+    loop Cada tarea pendiente, hasta terminar o bloquearse
+        A->>U: "Working on task i/M: descripción"
+        A->>W: Confirma que el checkbox en sourcePath:line coincide con la tarea
+        opt El checkbox no coincide
+            A->>C: specagile instructions apply --change nombre --json
+            C-->>A: Ubicaciones actualizadas
+        end
+        alt Tarea ambigua, problema de diseño, alcance extra, error o interrupción
+            A->>U: "Implementation Paused": problema y opciones
+            U-->>A: Aclaración o decisión
+            Note over A,U: Con la aclaración retoma la tarea. Si hay que revisar artefactos,<br/>sugiere sa-update-change y se reanuda luego con /sa-implement.
+        else Tarea clara y dentro del alcance
+            A->>K: Edita el código (cambios mínimos, acotados a la tarea)
+            Note over A,K: Solo marca la tarea si su comportamiento especificado<br/>quedó completo, no a medias ni diferido.
+            A->>W: Marca la tarea en sourcePath:line ("- [ ]" pasa a "- [x]")
+            A->>C: specagile instructions apply --change nombre --json
+            C->>W: Vuelve a parsear tasks.md
+            C-->>A: progress y state actualizados
+            Note over A: Confirma que la tarea figura hecha y que el progreso cambió
+            A->>U: "✓ Task complete"
+        end
+    end
+
+    Note over C: Tras la última tarea, apply devuelve state = all_done
+    A->>U: "Implementation Complete": change, schema, M/M tareas<br/>y las tareas completadas en esta sesión
+    Note over U,A: El siguiente paso lo pide el usuario: revisar o auditar (sa-audit)<br/>y luego archivar (sa-archive). sa-implement no hace commit ni archiva.

@@ -130,4 +130,4 @@ flowchart LR
     I --> A["sa-archive"]
 ```
 
-Los diagramas completos están en `diagrams/main-skills-flowchart.mermaid` (flujo largo) y `diagrams/skills-flowchart.mermaid` (todos los skills).
+Los diagramas completos están en `diagrams/main-skills-flowchart.mermaid` (flujo largo) y `diagrams/skills-flowchart.mermaid` (todos los skills). La secuencia de `sa-implement`, desde que el usuario lo invoca hasta que termina la implementación, está en `diagrams/sa-implement-sequence.mermaid`.
