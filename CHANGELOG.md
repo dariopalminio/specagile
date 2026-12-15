@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Patch Changes
+
+- **Security: updates two dependencies with published vulnerabilities.** `cross-spawn` goes from 7.0.6 to 7.1.2, which fixes command and argument injection on Windows (GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f, GHSA-m6qr-m48x-3xhh). `skills` goes from 1.8.1 to 1.11.0, which replaces `tar` 7 with `tar` 8 and its fixes for archives that write links outside the extraction folder or exhaust memory. SpecAgile 7.1.0 pins the vulnerable versions: update with `npm install -g specagile@latest`.
+- **Goose and Zencoder read a project's skills from `.agents/skills/`.** `specagile init` no longer adds a copy in `.goose/skills/` or `.zencoder/skills/`. With the skills for the machine, Zencoder reads `~/.agents/skills/` instead of `~/.zencoder/skills/`.
+- **In each project set up for Goose, run `specagile init --tools goose` once and delete the `sa-*` folders in `.goose/skills/`.** Until you run it, `specagile update` doesn't recognize Goose there, and in a project with no other tool it ends with "No configured tools found" and updates nothing. Neither command refreshes or removes `.goose/skills/`, so copies there stay at the version that wrote them. Delete only the `sa-*` folders: any other skill there is yours.
+- **A project with skills in `.zencoder/skills/` now shows up as Zenflow in `specagile update`.** Zenflow still uses that folder, so `update` keeps its `sa-*` skills up to date and you don't need to do anything.
+
 ## 7.1.0
 
 ### Minor Changes
