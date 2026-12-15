@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 7.1.1
+
 ### Patch Changes
 
 - **Security: updates two dependencies with published vulnerabilities.** `cross-spawn` goes from 7.0.6 to 7.1.2, which fixes command and argument injection on Windows (GHSA-ghv9-86vm-4v8m, GHSA-w3gc-668g-rf8f, GHSA-m6qr-m48x-3xhh). `skills` goes from 1.8.1 to 1.11.0, which replaces `tar` 7 with `tar` 8 and its fixes for archives that write links outside the extraction folder or exhaust memory. SpecAgile 7.1.0 pins the vulnerable versions: update with `npm install -g specagile@latest`.
