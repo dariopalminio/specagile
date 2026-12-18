@@ -6,6 +6,8 @@
  * its `references/` files.
  */
 import type { SkillTemplate } from '../types.js';
+import { PROJECT_CONFIG_REFERENCE } from './project-config.js';
+import { ROUTER_PROJECT_ROOT_GUARD } from './project-root.js';
 
 export const ROUTER_SKILL_NAME = 'openspec';
 
@@ -23,14 +25,14 @@ Say where things stand in a sentence or two, name the next step and the skill th
 
 const ANSWERS = `# Answers to common questions
 
-Use this when the user asks how OpenSpec works or how to set it up. Check an answer against the CLI's own help (\`openspec <command> --help\`) before you rely on a flag.
+Check an answer against the CLI's own help (\`openspec <command> --help\`) before you rely on a flag.
 
 ## Where things live
 
 - \`openspec/specs/<capability>/spec.md\`: how the system behaves today, as requirements with scenarios.
 - \`openspec/changes/<name>/\`: one planned change. Usually \`proposal.md\`, \`specs/\` (the spec updates), \`design.md\` (optional), and \`tasks.md\`.
 - \`openspec/changes/archive/\`: finished changes.
-- \`openspec/config.yaml\`: the project's schema, \`context\` lines every agent reads, and per-artifact \`rules\`.
+- \`openspec/config.yaml\`: the project's schema, workflow guidance, and linked presets.
 
 ## Checking things
 
@@ -45,8 +47,8 @@ Use this when the user asks how OpenSpec works or how to set it up. Check an ans
 - Set up a project, or add an agent to it: \`openspec init\`.
 - Choose which skills are installed: \`openspec config profile\`, then \`openspec update\` in each project.
 - Refresh the skills after upgrading OpenSpec: \`openspec update\`.
-- Teach agents something about this project: add a short line under \`context\` in \`openspec/config.yaml\`. Edit the file only after the user approves the wording.
 - See or change the artifact workflow: \`openspec schemas\` lists the schemas, \`openspec templates\` shows where each artifact's template comes from.
+- Use the same setup in several projects: share it as a preset.
 
 ### Set up checks and actions
 
@@ -69,10 +71,10 @@ A store is a separate OpenSpec repository registered on this machine, for specs 
 export function getRouterSkillTemplate(): SkillTemplate {
   return {
     name: ROUTER_SKILL_NAME,
-    description: 'The starting point for anything OpenSpec. Use when the user asks for OpenSpec work without naming a skill, is unsure how to do something in OpenSpec, asks where a change stands or what to do next, or asks for several OpenSpec steps at once. Also use when the user says "openspec" and no more specific OpenSpec skill fits.',
+    description: 'The starting point for anything OpenSpec. Use for any edit to openspec/config.yaml, even a single rule. Use when the user asks for OpenSpec work without naming a skill, is unsure how to do something in OpenSpec, asks where a change stands or what to do next, or asks for several OpenSpec steps at once. Also use when the user says "openspec" and no more specific OpenSpec skill fits.',
     instructions: `OpenSpec helps people and coding agents agree on what software should do, and keeps that agreement true as the code changes. Each change is planned as an update to the specs, reviewed before code is written, and merged into them once it is built.
 
-You are the starting point for anything OpenSpec in this project. Work out what the user needs, then do one of three things: answer their question, hand the request to the skill that does it, or run several skills in order.
+Use the reference or workflow skill that matches the request.
 
 **How OpenSpec fits together**
 
@@ -80,11 +82,13 @@ You are the starting point for anything OpenSpec in this project. Work out what 
 - \`openspec/changes/<name>/\` holds one planned change: its proposal, spec updates, design and tasks.
 - A change usually goes: explore (optional), propose, apply, verify (optional), archive. Archiving updates the specs and moves the change to \`openspec/changes/archive/\`.
 
-**When the user is unsure**
+${ROUTER_PROJECT_ROOT_GUARD}
 
-If they ask where things stand or what to do next, read \`references/where-things-stand.md\` and follow it.
+**Read the matching reference**
 
-If they ask how OpenSpec works or how to set something up, read \`references/answers.md\` and answer from it.
+- Status or next steps → \`references/where-things-stand.md\`
+- Writing or editing project guidance in \`openspec/config.yaml\` or \`config.yml\` → \`references/project-config.md\`
+- General help, setup, lifecycle actions or troubleshooting → \`references/answers.md\`
 
 **Pick the skill**
 
@@ -110,13 +114,10 @@ When the user asks for work, find the row that matches, then use that skill and 
 
 **Several steps at once**
 
-For requests with several steps, such as "implement this change, then archive it", run them in order, one skill at a time. Follow each skill's instructions and finish it before starting the next. Stop if a skill needs user input or is unavailable, and explain what remains. If you know a later skill is unavailable, mention it before starting.
-
-**If this project does not use OpenSpec**
-
-If you picked this skill yourself and \`openspec list --json\` reports \`"root": null\`, set OpenSpec aside and answer the request normally. If the user asked for OpenSpec, offer to set it up with \`openspec init\`.`,
+For requests with several steps, such as "implement this change, then archive it", run them in order, one skill at a time. Follow each skill's instructions and finish it before starting the next. Stop if a skill needs user input or is unavailable, and explain what remains. If you know a later skill is unavailable, mention it before starting.`,
     references: {
       'answers.md': ANSWERS,
+      'project-config.md': PROJECT_CONFIG_REFERENCE,
       'where-things-stand.md': WHERE_THINGS_STAND,
     },
     license: 'MIT',

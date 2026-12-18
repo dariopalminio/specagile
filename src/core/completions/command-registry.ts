@@ -21,7 +21,7 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
       },
       {
         name: 'force',
-        description: 'Auto-cleanup legacy files without prompting',
+        description: 'Clean up legacy files and discard affected global skill edits without prompting',
       },
       {
         name: 'profile',
@@ -58,7 +58,7 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
     flags: [
       {
         name: 'force',
-        description: 'Force update even when tools are up to date',
+        description: 'Rewrite current skills and discard affected global skill edits without prompting',
       },
       {
         name: 'dry-run',
@@ -264,6 +264,11 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
         description: 'Schema override',
         takesValue: true,
       },
+      {
+        name: 'preset',
+        description: 'Linked preset to use, for create',
+        takesValue: true,
+      },
       COMMON_FLAGS.json,
       COMMON_FLAGS.store,
     ],
@@ -327,6 +332,11 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
           {
             name: 'goal',
             description: 'Optional goal metadata to store with the change',
+            takesValue: true,
+          },
+          {
+            name: 'preset',
+            description: 'Linked preset to use',
             takesValue: true,
           },
           {
@@ -397,6 +407,23 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
         description: 'Forget a local store registration without deleting files',
         acceptsPositional: true,
         positionals: [{ name: 'id' }],
+        flags: [
+          COMMON_FLAGS.json,
+        ],
+      },
+      {
+        name: 'bind',
+        description: 'Bind a store checkout to this project',
+        acceptsPositional: true,
+        positionalType: 'path',
+        positionals: [{ name: 'path', type: 'path' }],
+        flags: [
+          COMMON_FLAGS.json,
+        ],
+      },
+      {
+        name: 'unbind',
+        description: 'Unbind the store checkout without deleting files',
         flags: [
           COMMON_FLAGS.json,
         ],
@@ -769,9 +796,37 @@ export const COMMAND_REGISTRY: CommandDefinition[] = [
       },
       {
         name: 'profile',
-        description: 'Configure workflow profile (interactive picker or preset shortcut)',
+        description: 'Configure workflow profile (interactive picker, or by name)',
         acceptsPositional: true,
-        positionals: [{ name: 'preset', optional: true }],
+        positionals: [{ name: 'name', optional: true }],
+        flags: [],
+      },
+    ],
+  },
+  {
+    name: 'preset',
+    description: 'Link presets to a project',
+    flags: [],
+    subcommands: [
+      {
+        name: 'add',
+        description: 'Link presets from a repo or a local folder',
+        acceptsPositional: true,
+        positionals: [{ name: 'preset-and-repo-or-path', type: 'path', optional: true }],
+        flags: [],
+      },
+      {
+        name: 'update',
+        description: 'Move linked presets to the latest commit of their repos',
+        acceptsPositional: true,
+        positionals: [{ name: 'repo', optional: true }],
+        flags: [],
+      },
+      {
+        name: 'extract',
+        description: "Move a project's setup into a new preset",
+        acceptsPositional: true,
+        positionals: [{ name: 'preset' }, { name: 'path', type: 'path' }],
         flags: [],
       },
     ],

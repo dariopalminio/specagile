@@ -1286,7 +1286,7 @@ describe('store command', { timeout: 30_000 }, () => {
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("unknown command 'new' for 'specagile store'");
       expect(result.stderr).toContain(
-        'setup, register, unregister, remove, list (ls), doctor'
+        'setup, register, unregister, bind, unbind, remove, list (ls), doctor'
       );
       expect(result.stderr).toContain('specagile new change billing-rework --store <id>');
     });

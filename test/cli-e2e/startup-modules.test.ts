@@ -31,7 +31,7 @@ const COMMAND_IMPLEMENTATIONS: Record<string, string[]> = {
   show: ['commands/show.js'],
   feedback: ['commands/feedback.js'],
   completion: ['commands/completion.js'],
-  config: ['commands/config.js'],
+  config: ['commands/config.js', 'commands/config-read.js'],
   schema: ['commands/schema.js'],
   store: ['commands/store.js'],
   doctor: ['commands/doctor.js'],
@@ -224,9 +224,20 @@ describe('CLI startup loads only what the command needs', () => {
     expect(existsSync(globalConfigFile(configHome))).toBe(false);
   });
 
+  it.each(['path', 'list', 'list --json', 'get profile'])(
+    '`openspec config %s` reads settings without loading Zod or skills',
+    async (args) => {
+      await ensureCliBuilt();
+      const { own, packages, status } = loadedModules(['config', ...args.split(' ')]);
+
+      expect(status).toBe(0);
+      expect(implementationsLoaded(own)).toEqual(['config']);
+      expect(packages).not.toContain('zod');
+      expect(packages).not.toContain('skills');
+    }
+  );
+
   it.each([
-    ['config list --json', 'config'],
-    ['config path', 'config'],
     ['store list --json', 'store'],
     ['doctor --json', 'doctor'],
     ['schemas --json', 'schemas'],

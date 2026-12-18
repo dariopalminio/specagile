@@ -226,6 +226,7 @@ export const CLI_SUBCOMMANDS: readonly string[] = [
   'archive',
   'spec',
   'config',
+  'preset',
   'schema',
   'store',
   'doctor',

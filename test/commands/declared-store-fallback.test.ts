@@ -161,12 +161,13 @@ describe('declared store fallback (3.2)', () => {
     const legacyAgentsPath = path.join(getToolDir(pointerRepo), 'AGENTS.md');
     fs.writeFileSync(legacyAgentsPath, 'Keep this pointer-repo file.\n');
     const before = snapshot(pointerRepo);
-    const initialized = await runCLI(['init', '.', '--tools', 'claude'], {
+    const initialized = await runCLI(['init', '.', '--scope', 'project', '--tools', 'claude'], {
       cwd: pointerRepo,
       env,
     });
 
     expect(initialized.exitCode).toBe(0);
+    expect(initialized.stdout).toContain('this config points to an external store');
     expect(fs.existsSync(path.join(pointerRepo, '.claude', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
     expect(fs.readFileSync(getConfigFile(pointerRepo), 'utf8')).toBe(
       'store: team-context\n'

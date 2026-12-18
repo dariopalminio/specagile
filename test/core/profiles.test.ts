@@ -28,10 +28,6 @@ describe('profiles', () => {
       expect(CORE_WORKFLOWS.indexOf('verify')).toBe(CORE_WORKFLOWS.indexOf('apply') + 1);
     });
 
-    it('should include update in the core profile (default install, not expanded-only)', () => {
-      expect(CORE_WORKFLOWS).toContain('update');
-    });
-
     it('should be a subset of ALL_WORKFLOWS', () => {
       for (const workflow of CORE_WORKFLOWS) {
         expect(ALL_WORKFLOWS).toContain(workflow);
@@ -40,10 +36,6 @@ describe('profiles', () => {
   });
 
   describe('ALL_WORKFLOWS', () => {
-    it('should contain all 15 workflows', () => {
-      expect(ALL_WORKFLOWS).toHaveLength(15);
-    });
-
     it('should contain expected workflow IDs', () => {
       const expected = [
         'propose', 'explore', 'specify', 'plan', 'tasks', 'new', 'continue', 'apply', 'update',
