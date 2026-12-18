@@ -29,7 +29,7 @@ node scripts/fork/sync-upstream.mjs
 It works the same from PowerShell, cmd, Git Bash, macOS and Linux. The script:
 
 1. Refuses to start if you have uncommitted changes to tracked files, if a merge is already in progress, or if the `upstream` remote is missing.
-2. Fetches `upstream/main`. If your branch already contains it, it reports "Nothing to merge" and stops.
+2. Fetches `upstream/main` (or the tag given with `--tag`). If your branch already contains it, it reports "Nothing to merge" and stops.
 3. Merges it without committing, then removes everything under the removed paths from the merge. That resolves the modify/delete conflicts, keeps out files upstream added there, and keeps out files it renamed there.
 4. Commits the merge if no other conflict is left, then reminds you to run `pnpm install` and `pnpm test`.
 
@@ -37,6 +37,7 @@ It works the same from PowerShell, cmd, Git Bash, macOS and Linux. The script:
 |---|---|
 | `--remote <name>` | Upstream remote (default `upstream`) |
 | `--branch <name>` | Upstream branch (default `main`) |
+| `--tag <name>` | Merge an upstream release tag instead of a branch, such as `v2.4.1`. It is fetched with `--no-tags` into `refs/remotes/<remote>/tags/<name>`, so upstream's tags never replace the fork's release tags of the same name (`v2.1.1`, `v2.1.2`, …). Cannot be used with `--branch` |
 | `--no-commit` | Prepare the merge with the removed paths already resolved, but do not commit it. Review with `git diff --cached`, then `git commit` or `git merge --abort`. |
 | `--help` | Show usage |
 

@@ -30,7 +30,11 @@ ${FORK_REMOVED_PATHS.map((entry) => `  - ${entry}`).join('\n')}
 Options:
   --remote <name>   Upstream remote (default: upstream)
   --branch <name>   Upstream branch (default: main)
-  --no-commit       Prepare the merge with removed paths resolved, but do not
+  --tag <name>      Merge this upstream tag instead of a branch (e.g. v2.4.1).
+                    It is fetched without the remote's other tags, into
+                    refs/remotes/<remote>/tags/<name>, so it never replaces
+                    a tag of the fork with the same name
+  --no-commit      Prepare the merge with removed paths resolved, but do not
                     commit it: review, then \`git commit\` or \`git merge --abort\`
   -h, --help        Show this help
 
@@ -42,21 +46,21 @@ Exit codes:
 class UsageError extends Error {}
 
 function parseArgs(argv) {
-  const options = { remote: 'upstream', branch: 'main', commit: true, help: false };
+  const options = { remote: 'upstream', branch: undefined, tag: undefined, commit: true, help: false };
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === '--help' || arg === '-h') {
       options.help = true;
     } else if (arg === '--no-commit') {
       options.commit = false;
-    } else if (arg === '--remote' || arg === '--branch') {
+    } else if (arg === '--remote' || arg === '--branch' || arg === '--tag') {
       const value = argv[i + 1];
       if (value === undefined || value.startsWith('-')) {
         throw new UsageError(`${arg} needs a value`);
       }
       options[arg.slice(2)] = value;
       i += 1;
-    } else if (arg.startsWith('--remote=') || arg.startsWith('--branch=')) {
+    } else if (arg.startsWith('--remote=') || arg.startsWith('--branch=') || arg.startsWith('--tag=')) {
       const [name, value] = [arg.slice(2, arg.indexOf('=')), arg.slice(arg.indexOf('=') + 1)];
       if (value === '') throw new UsageError(`--${name} needs a value`);
       options[name] = value;
@@ -64,6 +68,10 @@ function parseArgs(argv) {
       throw new UsageError(`Unknown option: ${arg}`);
     }
   }
+  if (options.branch !== undefined && options.tag !== undefined) {
+    throw new UsageError('--branch and --tag cannot be used together');
+  }
+  if (options.tag === undefined && options.branch === undefined) options.branch = 'main';
   return options;
 }
 
@@ -171,15 +179,19 @@ function main(argv) {
   if (checked.exit !== undefined) return checked.exit;
   const { root } = checked;
 
-  const upstreamRef = `${options.remote}/${options.branch}`;
-  const fetch = git(
-    root,
-    ['fetch', options.remote, `+refs/heads/${options.branch}:refs/remotes/${upstreamRef}`],
-    { inherit: true }
-  );
+  // A tag goes to its own namespace, with --no-tags: upstream's release tags
+  // (v2.1.1, v2.1.2, …) share names with the fork's, and the fork's must stay.
+  const upstreamRef =
+    options.tag !== undefined ? `${options.remote}/tags/${options.tag}` : `${options.remote}/${options.branch}`;
+  const refspec =
+    options.tag !== undefined
+      ? `+refs/tags/${options.tag}:refs/remotes/${upstreamRef}`
+      : `+refs/heads/${options.branch}:refs/remotes/${upstreamRef}`;
+  const fetch = git(root, ['fetch', '--no-tags', options.remote, refspec], { inherit: true });
   if (fetch.status !== 0) {
+    const what = options.tag !== undefined ? `the tag ${options.tag} from ${options.remote}` : upstreamRef;
     return fail(
-      `could not fetch ${upstreamRef}. If the remote uses SSH and you have no key set up, switch it to HTTPS:\n  git remote set-url ${options.remote} ${UPSTREAM_HTTPS_URL}`
+      `could not fetch ${what}. If the remote uses SSH and you have no key set up, switch it to HTTPS:\n  git remote set-url ${options.remote} ${UPSTREAM_HTTPS_URL}`
     );
   }
 
