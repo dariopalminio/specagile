@@ -11,7 +11,7 @@ import { resolveCommandSurfaceCapability } from '../../src/core/command-surface.
 import { CommandAdapterRegistry } from '../../src/core/command-generation/registry.js';
 import type { GlobalConfig } from '../../src/core/global-config.js';
 import { LEGACY_GLOBAL_SLASH_COMMAND_PATHS } from '../../src/core/legacy-cleanup.js';
-import { ALL_WORKFLOWS, CORE_WORKFLOWS } from '../../src/core/profiles.js';
+import { ALL_WORKFLOWS, CORE_WORKFLOWS, withRouter } from '../../src/core/profiles.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { getConfiguredTools, getToolSkillStatus } from '../../src/core/shared/tool-detection.js';
 import { RELATIVE_CHANGES_DIR, RELATIVE_SPECS_DIR, RELATIVE_TOOL_DIR } from '../helpers/layout.js';
@@ -74,9 +74,9 @@ describe('Warp integration', () => {
       await new InitCommand({ tools: 'warp', force: true }).execute(projectPath);
 
       expect(await installedSkills()).toEqual(
-        getSkillTemplates(CORE_WORKFLOWS).map(({ dirName }) => dirName).sort()
+        getSkillTemplates(withRouter(CORE_WORKFLOWS)).map(({ dirName }) => dirName).sort()
       );
-      for (const { dirName } of getSkillTemplates(CORE_WORKFLOWS)) {
+      for (const { dirName } of getSkillTemplates(withRouter(CORE_WORKFLOWS))) {
         const content = await fs.readFile(skillPath(dirName), 'utf8');
         const frontmatter = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n/);
         expect(frontmatter).not.toBeNull();
@@ -126,7 +126,7 @@ describe('Warp integration', () => {
 
     await new UpdateCommand({ force: true }).execute(projectPath);
 
-    expect(await installedSkills()).toEqual(['my-skill', 'sa-implement']);
+    expect(await installedSkills()).toEqual(['my-skill', 'sa-implement', 'specagile']);
     expect(await fs.readFile(skillPath('sa-implement'), 'utf8')).toContain('name: sa-implement');
     expect((await fs.readdir(path.join(projectPath, '.warp'))).sort()).toEqual(['settings.json', 'skills']);
     for (const [filePath, content] of Object.entries(preserved)) {
@@ -137,6 +137,7 @@ describe('Warp integration', () => {
       '.openspec-target',
       'my-skill',
       'sa-implement',
+      'specagile',
     ]);
     expect(getConfiguredTools(projectPath)).toContain('warp');
   });
@@ -155,7 +156,7 @@ describe('Warp integration', () => {
     mockState.config.delivery = 'commands';
     await new InitCommand({ tools: 'warp', force: true }).execute(projectPath);
     expect(await installedSkills()).toEqual(
-      getSkillTemplates(CORE_WORKFLOWS).map(({ dirName }) => dirName).sort()
+      getSkillTemplates(withRouter(CORE_WORKFLOWS)).map(({ dirName }) => dirName).sort()
     );
     vi.mocked(console.log).mockClear();
 

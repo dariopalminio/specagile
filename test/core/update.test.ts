@@ -491,7 +491,7 @@ describe('UpdateCommand', () => {
         const expectedSkills = ['my-custom-skill', 'openspec-user-notes'];
         const expectedShared = ['shared-custom-skill', '.openspec-target'];
         if (setting === 'profile') {
-          expectedShared.push('sa-explore');
+          expectedShared.push('sa-explore', 'specagile');
         } else {
           expectedShared.push(
             'sa-implement',
@@ -503,7 +503,8 @@ describe('UpdateCommand', () => {
             'sa-specify',
             'sa-sync-specs',
             'sa-tasks',
-            'sa-update-change'
+            'sa-update-change',
+            'specagile'
           );
           expect(consoleSpy.mock.calls.flat().map(String)
             .some((entry) => entry.includes('No skills or commands remain'))).toBe(false);
@@ -4135,8 +4136,8 @@ More user content after markers.
       const skillsDir = path.join(grokDir, 'skills');
       const sharedDir = path.join(testDir, '.agents', 'skills');
       const openspecSkills = async () =>
-        (await fs.readdir(sharedDir)).filter((name) => name.startsWith('sa-')).sort();
-      expect(await openspecSkills()).toEqual(['sa-explore', 'sa-new-change']);
+        (await fs.readdir(sharedDir)).filter((name) => name === 'specagile' || name.startsWith('sa-')).sort();
+      expect(await openspecSkills()).toEqual(['sa-explore', 'sa-new-change', 'specagile']);
       const customSkill = path.join(skillsDir, 'openspec-custom', 'SKILL.md');
       await fs.mkdir(path.dirname(customSkill), { recursive: true });
       await fs.writeFile(customSkill, 'my custom skill');
@@ -4156,6 +4157,7 @@ More user content after markers.
         'sa-sync-specs',
         'sa-tasks',
         'sa-update-change',
+        'specagile',
       ]);
       expect((await fs.readdir(skillsDir)).sort()).toEqual([...(await openspecSkills()), 'openspec-custom'].sort());
       expect(await fs.readFile(customSkill, 'utf-8')).toBe('my custom skill');

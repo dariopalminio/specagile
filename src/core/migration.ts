@@ -10,7 +10,7 @@ import { getGlobalConfig, getGlobalConfigPath, isGlobalConfigUnreadable, saveGlo
 import { CommandAdapterRegistry } from './command-generation/index.js';
 import { WORKFLOW_TO_SKILL_DIR } from './profile-sync-drift.js';
 import { COMMAND_IDS } from './shared/tool-detection.js';
-import { ALL_WORKFLOWS, CORE_WORKFLOWS } from './profiles.js';
+import { ALL_WORKFLOWS, CORE_WORKFLOWS, SKILL_WORKFLOWS } from './profiles.js';
 import { getSkillReferenceTransformer } from '../utils/command-references.js';
 import { applyForkIdentity, formerSkillNames } from './fork/identity.js';
 import { FileSystemUtils } from '../utils/file-system.js';
@@ -301,7 +301,8 @@ function migrateSkillDirs(
   // under its own name (src/core/fork/former-skills.ts then retires it from the
   // current root); after generation it is judged against the current skill
   // with the fork's identity applied, and dropped or kept, never moved.
-  const candidates = ALL_WORKFLOWS.flatMap((workflowId) => {
+  // Every skill folder, the router's included, so none is left behind.
+  const candidates = SKILL_WORKFLOWS.flatMap((workflowId) => {
     const current = WORKFLOW_TO_SKILL_DIR[workflowId];
     return [
       { dirName: current, destinationName: current, formerName: false },

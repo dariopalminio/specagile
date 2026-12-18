@@ -10,7 +10,7 @@
  * FORK.md.
  */
 
-import type { WorkflowId } from '../profiles.js';
+import type { SkillWorkflowId } from '../profiles.js';
 import { applyLayoutText } from './layout.js';
 
 /** The executable users run: `specagile init`, `specagile update`, ... */
@@ -104,8 +104,17 @@ export const FORMER_ENV_VAR_NAMES: Readonly<Record<EnvSetting, string>> = {
   releasesUrl: 'OPENSPEC_RELEASES_URL',
 };
 
-/** The skill each workflow installs as: folder name and `name:` field. */
-export const SKILL_NAME_BY_WORKFLOW: Readonly<Record<WorkflowId, string>> = {
+/**
+ * The router skill's name: upstream's `openspec` (`/openspec`), the entry point
+ * to the workflows, installs as `specagile` (`/specagile`). It has no former
+ * name: a project's or the machine's `openspec` skill belongs to an OpenSpec
+ * install and is never migrated or removed. See "The router skill" in FORK.md.
+ */
+export const ROUTER_SKILL_DIR = CLI_NAME;
+
+/** The skill each workflow, and the router, installs as: folder name and `name:` field. */
+export const SKILL_NAME_BY_WORKFLOW: Readonly<Record<SkillWorkflowId, string>> = {
+  router: ROUTER_SKILL_DIR,
   explore: 'sa-explore',
   propose: 'sa-propose',
   specify: 'sa-specify',
@@ -130,7 +139,7 @@ export const SKILL_NAME_BY_WORKFLOW: Readonly<Record<WorkflowId, string>> = {
  * workflow the fork added after the rename (`tasks`) never had one: read the
  * table through `formerSkillNames`.
  */
-export const FORMER_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<WorkflowId, string>>> = {
+export const FORMER_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<SkillWorkflowId, string>>> = {
   explore: 'openspec-explore',
   propose: 'openspec-propose',
   specify: 'openspec-specify',
@@ -155,7 +164,7 @@ export const FORMER_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<WorkflowId, 
  * migration and detection never look for it, so a user's own
  * `openspec-tasks` skill is left alone.
  */
-export const TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<WorkflowId, string>>> = {
+export const TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<SkillWorkflowId, string>>> = {
   tasks: 'openspec-tasks',
 };
 
@@ -166,7 +175,7 @@ export const TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<Workf
  * (src/core/global-skills.ts) manage it, and text never translates it (no
  * template says `sa-verify`).
  */
-export const FORMER_SA_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<WorkflowId, string>>> = {
+export const FORMER_SA_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<SkillWorkflowId, string>>> = {
   verify: 'sa-verify',
 };
 
@@ -180,7 +189,7 @@ export const FORMER_SA_SKILL_NAMES: readonly string[] = Object.values(FORMER_SA_
  * a workflow the fork added later (`tasks`), then the `sa-*` name an earlier
  * SpecAgile release gave it, if any (`verify`: `sa-verify`).
  */
-export function formerSkillNames(workflow: WorkflowId): readonly string[] {
+export function formerSkillNames(workflow: SkillWorkflowId): readonly string[] {
   return [FORMER_SKILL_NAME_BY_WORKFLOW[workflow], FORMER_SA_SKILL_NAME_BY_WORKFLOW[workflow]].filter(
     (name): name is string => name !== undefined
   );
@@ -191,7 +200,7 @@ export const CURRENT_SKILL_NAMES: readonly string[] = Object.values(SKILL_NAME_B
 
 /** Every former skill name: OpenSpec's (`openspec-*`), then SpecAgile's (`sa-verify`). */
 export const FORMER_SKILL_NAMES: readonly string[] = (
-  Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as WorkflowId[]
+  Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as SkillWorkflowId[]
 ).flatMap(formerSkillNames);
 
 /**
@@ -270,7 +279,7 @@ export const CLI_WORDS: readonly string[] = [
 // (TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW). Never SpecAgile's former `sa-*`
 // names: no template says them, and 2.1's translation never touched them.
 const SKILL_NAME_BY_FORMER: ReadonlyMap<string, string> = new Map(
-  (Object.keys(SKILL_NAME_BY_WORKFLOW) as WorkflowId[]).flatMap((workflow) =>
+  (Object.keys(SKILL_NAME_BY_WORKFLOW) as SkillWorkflowId[]).flatMap((workflow) =>
     [FORMER_SKILL_NAME_BY_WORKFLOW[workflow], TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW[workflow]]
       .filter((name): name is string => name !== undefined)
       .map((name): [string, string] => [name, SKILL_NAME_BY_WORKFLOW[workflow]])

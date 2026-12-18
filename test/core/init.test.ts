@@ -831,7 +831,7 @@ describe('InitCommand', () => {
         .map(String);
       const summary = logCalls.find((entry) => /^\d+ skills in /.test(entry));
       expect(summary).toBe(
-        '10 skills in .agents/skills/ (also in .claude/skills/, .minimax/skills/)'
+        '11 skills in .agents/skills/ (also in .claude/skills/, .minimax/skills/)'
       );
     });
 
@@ -1098,6 +1098,7 @@ describe('InitCommand', () => {
         'sa-sync-specs',
         'sa-tasks',
         'sa-update-change',
+        'specagile',
       ];
       expect((await fs.readdir(skillsDir)).filter((name) => !name.startsWith('.')).sort()).toEqual(skillNames);
       expect(await directoryExists(path.join(testDir, '.grok', 'skills'))).toBe(true);

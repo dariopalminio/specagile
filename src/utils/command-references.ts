@@ -64,6 +64,7 @@ const COMMAND_TO_SKILL_NAME: Record<string, string> = {
   'specify': 'openspec-specify',
   'plan': 'openspec-plan',
   'tasks': 'openspec-tasks',
+  'router': 'openspec',
 };
 
 /**

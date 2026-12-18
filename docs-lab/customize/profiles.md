@@ -27,6 +27,8 @@ Each links to its full contract: arguments, what it creates, and what it respond
 
 `verify` comes installed so the audit is at hand before the pull request, but running it stays your call: nothing in the flow requires it, and `archive` makes its own checks.
 
+Every profile also gets the [`specagile`](../reference/skills.md#specagile) skill, the router you can ask for anything. It isn't a workflow you pick, so it isn't in the list or the picker. It's installed as long as the profile has at least one workflow.
+
 ## Expanding the set: optional workflows
 
 Five more workflows are available beyond the core set. Three of them (`new`, `continue`, `ff`) create a change proposal artifact by artifact, instead of all at once like `propose`.

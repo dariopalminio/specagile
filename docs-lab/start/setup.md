@@ -26,7 +26,7 @@ With the skills on this machine, which is the default:
 SpecAgile Setup Complete
 
 Created: Claude Code
-10 skills in ~/.agents/skills/ for every project on this machine
+11 skills in ~/.agents/skills/ for every project on this machine
 Config: specagile/config.yaml (schema: spec-driven)
 ```
 
@@ -36,7 +36,7 @@ With the skills in this project:
 SpecAgile Setup Complete
 
 Created: Claude Code
-10 skills in .agents/skills/ (also in .claude/skills/)
+11 skills in .agents/skills/ (also in .claude/skills/)
 Config: specagile/config.yaml (schema: spec-driven)
 ```
 
@@ -76,8 +76,6 @@ Every project gets three folders at the repo root: `specs/`, `changes/` and `spe
 
 The rest of this section describes a project install. [Install the skills once for every project](#install-the-skills-once-for-every-project) covers the machine-wide one.
 
-Vercel’s installer fetches skills from the OpenSpec GitHub tag that matches your CLI version. Installing or refreshing skills requires Git and access to GitHub. Project installs leave `skills-lock.json` alone.
-
 Init also removes the command files earlier versions generated, and keeps any you edited. A project set up before 1.0 also has older leftovers: folders like `.claude/commands/openspec/`, and OpenSpec marker blocks in files like `CLAUDE.md` and `AGENTS.md`. An interactive init asks before removing them. With `--force`, with `--tools`, or in a non-interactive run, init removes them without asking, including any edits inside those blocks, so back them up first.
 
 ### The planning folders
@@ -102,6 +100,7 @@ These are the OpenSpec workflows, the actions you'll use as you work. Here they 
 
 ```
 .agents/skills/
+├── specagile/               ask for anything; it picks the skill
 ├── sa-explore/              think through an idea first
 ├── sa-propose/              propose a change
 ├── sa-specify/              write a change's proposal and specs
@@ -115,7 +114,7 @@ These are the OpenSpec workflows, the actions you'll use as you work. Here they 
 └── sa-bulk-archive-change/  archive several changes at once (not included by default)
 ```
 
-This is the default set plus one optional workflow. [Profiles](../customize/profiles.md) lists all fifteen.
+This is the default set plus one optional workflow, and the `specagile` router, which comes with every profile. [Profiles](../customize/profiles.md) lists all fifteen workflows.
 
 Each skill is written once, here, no matter how many tools you set up. A tool that doesn't read `.agents/skills/` (Claude Code, Kiro, and others) gets a link to each skill in its own folder, such as `.claude/skills/sa-propose`. Windows project installs use copies that Git can carry to another checkout. [Supported tools](../reference/supported-tools.md#where-skills-go) shows the layout and which tools get links.
 

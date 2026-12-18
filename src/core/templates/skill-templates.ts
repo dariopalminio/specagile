@@ -23,3 +23,5 @@ export { getSpecifySkillTemplate } from './workflows/specify.js';
 export { getPlanSkillTemplate } from './workflows/plan.js';
 export { getTasksSkillTemplate } from './workflows/tasks.js';
 export { AUDIT_DESCRIPTION, AUDIT_TEXT_REPLACEMENTS, getAuditSkillTemplate } from './workflows/audit.js';
+export { getRouterSkillTemplate, ROUTER_SKILL_NAME } from './workflows/router.js';
+export { getSpecAgileRouterSkillTemplate, ROUTER_TEXT_REPLACEMENTS } from './workflows/router-fork.js';

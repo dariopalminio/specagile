@@ -30,8 +30,9 @@ describe('tool-detection', () => {
   });
 
   describe('SKILL_NAMES', () => {
-    it('should contain every workflow skill, including the skill-only ones', () => {
-      expect(SKILL_NAMES).toHaveLength(15);
+    it('should contain every workflow skill, including the skill-only ones, plus the router', () => {
+      expect(SKILL_NAMES).toHaveLength(16);
+      expect(SKILL_NAMES).toContain('specagile');
       expect(SKILL_NAMES).toContain('sa-specify');
       expect(SKILL_NAMES).toContain('sa-plan');
       expect(SKILL_NAMES).toContain('sa-tasks');

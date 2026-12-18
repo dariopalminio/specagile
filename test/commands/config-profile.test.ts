@@ -118,6 +118,8 @@ describe('config profile interactive flow', () => {
       'sa-update-change',
       'sa-sync-specs',
       'sa-archive',
+      // The router, installed with every profile.
+      'specagile',
     ];
     // As 2.0 writes them: one shared copy, Claude's links to it, Claude listed.
     for (const dirName of coreSkillDirs) {

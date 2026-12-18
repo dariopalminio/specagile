@@ -27,6 +27,8 @@ import {
   getOpsxProposeCommandTemplate,
   getOpsxProposeSkillTemplate,
   getOpsxUpdateCommandTemplate,
+  getRouterSkillTemplate,
+  getSpecAgileRouterSkillTemplate,
   getOpsxVerifyCommandTemplate,
   getPlanSkillTemplate,
   getSpecifySkillTemplate,
@@ -38,6 +40,7 @@ import {
 } from '../../../src/core/templates/skill-templates.js';
 import {
   generateSkillContent as generateDeployedSkillContent,
+  generateSkillFiles,
   getCommandContents,
   getSkillTemplates,
 } from '../../../src/core/shared/skill-generation.js';
@@ -121,6 +124,7 @@ const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
   'sa-specify': '24ad2d7e4832e79e8f19dac9718d82cae5b91349284544d6766e0532e00c7dbe',
   'sa-plan': '35ee64b8c32c5b4d08f3ce2c497183dfb3dcca1abb9e71f65832bcbe9946e658',
   'sa-tasks': '305ad5f5e620b94699d1b72da3c0e8322f5734a1047b9b4a08a420a56ab54d5e',
+  'specagile': '0691f185996c6ffc60a27b289b1a584ec2ec83f0367577f53d1f805b7a8182f8',
 };
 
 // Intentionally excludes getFeedbackSkillTemplate: this list only models templates
@@ -141,6 +145,7 @@ const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [
   ['sa-specify', getSpecifySkillTemplate],
   ['sa-plan', getPlanSkillTemplate],
   ['sa-tasks', getTasksSkillTemplate],
+  ['specagile', getSpecAgileRouterSkillTemplate],
 ];
 
 function stableStringify(value: unknown): string {
@@ -253,7 +258,8 @@ describe('skill templates split parity', () => {
     const actualHashes = Object.fromEntries(
       GENERATED_SKILL_FACTORIES.map(([dirName, createTemplate]) => [
         dirName,
-        hash(generateDeployedSkillContent(createTemplate(), 'PARITY-BASELINE')),
+        // SKILL.md records a digest of the skill's references, so this covers them too.
+        hash(generateSkillFiles(createTemplate(), 'PARITY-BASELINE').get('SKILL.md')!),
       ])
     );
 
@@ -274,7 +280,8 @@ describe('skill templates split parity', () => {
   // added workflow is covered automatically; the full-constant containment
   // check fails if any template's interpolation drifts.
   it('teaches store selection in every deployed skill template', () => {
-    for (const { template, dirName } of getSkillTemplates()) {
+    // The router only reads, and names `--store` on the commands it runs.
+    for (const { template, dirName } of getSkillTemplates().filter(({ workflowId }) => workflowId !== 'router')) {
       const content = generateSkillContent(template, 'PARITY-BASELINE');
       expect(content, dirName).toContain(STORE_SELECTION_GUIDANCE);
     }
@@ -1203,6 +1210,12 @@ describe('skill templates split parity', () => {
         'Never archive after the user cancels the confirmation'
       );
     }
+  });
+
+  it('hands off to apply when continue completes planning, in the skill and the command (#2271)', () => {
+    const handoff = 'Planning is complete! The plan is ready for review. When you’re ready, ask me to apply it.';
+    expect(generateSkillContent(getContinueChangeSkillTemplate(), 'PARITY-BASELINE')).toContain(handoff);
+    expect(getOpsxContinueCommandTemplate().content).toContain(handoff);
   });
 
   it('makes the schema instruction field authoritative for artifact creation (#777)', () => {
