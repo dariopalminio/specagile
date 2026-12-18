@@ -1,8 +1,8 @@
-import * as fs from 'node:fs';
+﻿import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 import { FileSystemUtils } from '../utils/file-system.js';
-import { getChangesDir, getToolDir } from './fork/layout.js';
+import { getChangesDir, isLayoutRoot } from './fork/layout.js';
 
 export type PlanningHomeKind = 'repo';
 
@@ -19,14 +19,6 @@ export interface ResolvePlanningHomeOptions {
 }
 
 const REPO_DEFAULT_SCHEMA = 'spec-driven';
-
-function pathExistsAsDirectory(candidatePath: string): boolean {
-  try {
-    return fs.statSync(candidatePath).isDirectory();
-  } catch {
-    return false;
-  }
-}
 
 function getSearchStartDirectory(startPath: string): string {
   const resolved = path.resolve(startPath);
@@ -59,9 +51,12 @@ function findNearestAncestor(startPath: string, predicate: (dirPath: string) => 
 
 // SpecAgile: a root is marked by its tool folder (src/core/fork/layout.ts).
 export function findRepoPlanningRootSync(startPath = process.cwd()): string | null {
-  return findNearestAncestor(startPath, (dirPath) =>
-    pathExistsAsDirectory(getToolDir(dirPath))
-  );
+  // SpecAgile: a root needs `specagile/` with its config, or beside `specs/`
+  // or `changes/` (isLayoutRoot), as in root-selection.ts. A bare
+  // `specagile/` is not enough: on Windows the global data folder is
+  // %LOCALAPPDATA%\specagile, so every folder under %TEMP% would otherwise
+  // take %LOCALAPPDATA% for its project.
+  return findNearestAncestor(startPath, (dirPath) => isLayoutRoot(dirPath));
 }
 
 function repoPlanningHome(repoRoot: string): PlanningHome {
