@@ -2,10 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   generateSkillContent,
-  getCommandContents,
   getSkillTemplates,
 } from '../../../src/core/shared/skill-generation.js';
-import { ALL_WORKFLOWS } from '../../../src/core/profiles.js';
+import { ALL_WORKFLOWS, SKILL_WORKFLOWS } from '../../../src/core/profiles.js';
 
 /**
  * A skill says the same thing to every user, whatever workflow profile they
@@ -22,9 +21,9 @@ const WORKFLOW_LISTS: Array<[string, readonly string[]]> = [
 describe('one skill text for every workflow profile', () => {
   const unfiltered = new Map(getSkillTemplates().map((entry) => [entry.dirName, entry]));
 
-  it('covers every workflow without a filter', () => {
+  it('covers every workflow and the router without a filter', () => {
     expect([...unfiltered.values()].map((entry) => entry.workflowId).sort()).toEqual(
-      [...ALL_WORKFLOWS].sort()
+      [...SKILL_WORKFLOWS].sort()
     );
   });
 
@@ -45,9 +44,6 @@ describe('one skill text for every workflow profile', () => {
     for (const [, workflows] of [...WORKFLOW_LISTS, ['unfiltered', undefined] as const]) {
       for (const { dirName, template } of getSkillTemplates(workflows)) {
         expect(generateSkillContent(template, 'TEST'), dirName).not.toContain('[[opsx:');
-      }
-      for (const { id, body } of getCommandContents(workflows)) {
-        expect(body, id).not.toContain('[[opsx:');
       }
     }
   });

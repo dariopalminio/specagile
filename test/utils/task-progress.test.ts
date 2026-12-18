@@ -10,7 +10,8 @@ import {
   parseTaskLines,
 } from '../../src/utils/task-progress.js';
 import { resolveArtifactOutputs } from '../../src/core/artifact-graph/index.js';
-import { getChangesDir, getProjectSchemasDir } from '../helpers/layout.js';
+import { getChangesDir, getProjectSchemasDir } from '../helpers/layout.js';
+import { getToolDir } from '../helpers/layout.js';
 
 /**
  * #1202 — task progress is resolved through the tracked-tasks artifact's
@@ -125,8 +126,10 @@ describe('getTaskProgressForChange (#1202 tracked-tasks resolution)', () => {
 
     const cache = new Map<string, string | undefined>();
     const d1 = await getTaskProgressDetailForChange(changesDir, 'c1', projectRoot, cache);
-    // The schema→glob lookup is now cached under the resolved schema name.
-    expect(cache.get('glob-tasks')).toBe('**/tasks.md');
+    // The schema→glob lookup is now cached under the resolved schema's folder.
+    expect([...cache]).toEqual([
+      [path.join(getToolDir(projectRoot), 'schemas', 'glob-tasks'), '**/tasks.md'],
+    ]);
     expect(cache.size).toBe(1);
 
     // A second change on the same schema reuses the entry (no new key added),

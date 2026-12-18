@@ -375,6 +375,62 @@ describe('fork upstream sync', () => {
     expect(committedFiles(fork).filter(isRemoved)).toEqual([]);
   }, TIMEOUT);
 
+  it('merges an upstream tag, not the branch, keeping removed paths out', () => {
+    const { upstream, fork } = setup();
+    write(upstream, SRC_INDEX, 'export const version = 2;\n');
+    write(upstream, SITE_PACKAGE, '{ "name": "site", "version": "2.0.0" }\n');
+    const tagged = commitAll(upstream, 'release 2');
+    gitOk(upstream, 'tag', 'v2.0.0');
+    write(upstream, SRC_INDEX, 'export const version = 3;\n');
+    commitAll(upstream, 'after the release');
+
+    const run = sync(fork, '--tag', 'v2.0.0');
+
+    expectSynced(run);
+    expect(parents(fork)[1]).toBe(tagged);
+    expect(read(fork, SRC_INDEX)).toBe('export const version = 2;\n');
+    expect(committedFiles(fork).filter(isRemoved)).toEqual([]);
+    expect(gitOk(fork, 'rev-parse', 'refs/remotes/upstream/tags/v2.0.0').trim()).toBe(tagged);
+  }, TIMEOUT);
+
+  it('never replaces a fork tag that has the same name as an upstream one', () => {
+    const { upstream, fork } = setup();
+    const forkTagged = head(fork);
+    gitOk(fork, 'tag', 'v2.0.0');
+    write(upstream, SRC_INDEX, 'export const version = 2;\n');
+    commitAll(upstream, 'release 2');
+    gitOk(upstream, 'tag', 'v2.0.0');
+    gitOk(upstream, 'tag', 'v2.0.1');
+
+    const run = sync(fork, '--tag=v2.0.0');
+
+    expectSynced(run);
+    expect(gitOk(fork, 'rev-parse', 'v2.0.0^{commit}').trim()).toBe(forkTagged);
+    expect(git(fork, 'rev-parse', '-q', '--verify', 'refs/tags/v2.0.1').status).not.toBe(0);
+  }, TIMEOUT);
+
+  it('fails without changing anything when the tag does not exist upstream', () => {
+    const { fork } = setup();
+    const before = head(fork);
+
+    const run = sync(fork, '--tag', 'v9.9.9');
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('v9.9.9');
+    expect(head(fork)).toBe(before);
+    expect(mergeInProgress(fork)).toBe(false);
+    expect(git(fork, 'status', '--porcelain').stdout).toBe('');
+  }, TIMEOUT);
+
+  it('refuses --branch together with --tag', () => {
+    const { fork } = setup();
+
+    const run = sync(fork, '--branch', 'main', '--tag', 'v2.0.0');
+
+    expect(run.status).toBe(1);
+    expect(run.stderr).toContain('--branch and --tag cannot be used together');
+  }, TIMEOUT);
+
   it('works from a subdirectory of the fork', () => {
     const { upstream, fork } = setup();
     write(upstream, SRC_INDEX, 'export const version = 2;\n');

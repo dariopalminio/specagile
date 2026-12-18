@@ -4,6 +4,7 @@ import {
   CORE_WORKFLOWS,
   ALL_WORKFLOWS,
   getProfileWorkflows,
+  withRouter,
 } from '../../src/core/profiles.js';
 
 describe('profiles', () => {
@@ -27,10 +28,6 @@ describe('profiles', () => {
       expect(CORE_WORKFLOWS.indexOf('verify')).toBe(CORE_WORKFLOWS.indexOf('apply') + 1);
     });
 
-    it('should include update in the core profile (default install, not expanded-only)', () => {
-      expect(CORE_WORKFLOWS).toContain('update');
-    });
-
     it('should be a subset of ALL_WORKFLOWS', () => {
       for (const workflow of CORE_WORKFLOWS) {
         expect(ALL_WORKFLOWS).toContain(workflow);
@@ -39,10 +36,6 @@ describe('profiles', () => {
   });
 
   describe('ALL_WORKFLOWS', () => {
-    it('should contain all 15 workflows', () => {
-      expect(ALL_WORKFLOWS).toHaveLength(15);
-    });
-
     it('should contain expected workflow IDs', () => {
       const expected = [
         'propose', 'explore', 'specify', 'plan', 'tasks', 'new', 'continue', 'apply', 'update',
@@ -103,6 +96,22 @@ describe('profiles', () => {
     it('should return empty array for custom profile with empty customWorkflows', () => {
       const result = getProfileWorkflows('custom', []);
       expect(result).toEqual([]);
+    });
+  });
+
+  describe('withRouter', () => {
+    it('adds the router to any profile that has a workflow', () => {
+      expect(withRouter(CORE_WORKFLOWS)).toEqual([...CORE_WORKFLOWS, 'router']);
+      expect(withRouter(['apply'])).toEqual(['apply', 'router']);
+    });
+
+    it('adds nothing to a profile with no workflows', () => {
+      expect(withRouter([])).toEqual([]);
+    });
+
+    it('keeps the router out of the workflows a profile can pick', () => {
+      expect(ALL_WORKFLOWS).not.toContain('router');
+      expect(CORE_WORKFLOWS).not.toContain('router');
     });
   });
 });

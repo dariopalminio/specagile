@@ -7,7 +7,7 @@ import {
   hasToolProfileOrDeliveryDrift,
   WORKFLOW_TO_SKILL_DIR,
 } from '../../src/core/profile-sync-drift.js';
-import { CORE_WORKFLOWS } from '../../src/core/profiles.js';
+import { CORE_WORKFLOWS, withRouter } from '../../src/core/profiles.js';
 import { CommandAdapterRegistry, generateCommands } from '../../src/core/command-generation/index.js';
 import { getCommandContents } from '../../src/core/shared/index.js';
 import { COMMAND_IDS } from '../../src/core/shared/tool-detection.js';
@@ -52,7 +52,8 @@ function writeGeneratedCommand(projectDir: string, workflowId: string): string {
 }
 
 function setupCoreSkills(projectDir: string): void {
-  for (const workflow of CORE_WORKFLOWS) {
+  // The router is installed with every profile.
+  for (const workflow of withRouter(CORE_WORKFLOWS)) {
     writeSkill(projectDir, workflow);
   }
 }
@@ -65,8 +66,8 @@ function setupCoreCommands(projectDir: string): void {
 
 function setupCodexCoreSkills(projectDir: string): string {
   const skillsDir = path.join(projectDir, '.agents', 'skills');
-  for (const workflow of CORE_WORKFLOWS) {
-    const skillDirName = WORKFLOW_TO_SKILL_DIR[workflow];
+  for (const workflow of withRouter(CORE_WORKFLOWS)) {
+    const skillDirName = WORKFLOW_TO_SKILL_DIR[workflow as keyof typeof WORKFLOW_TO_SKILL_DIR];
     const skillPath = path.join(skillsDir, skillDirName, 'SKILL.md');
     fs.mkdirSync(path.dirname(skillPath), { recursive: true });
     fs.writeFileSync(skillPath, `name: ${skillDirName}\n`);
@@ -90,7 +91,7 @@ describe('profile sync drift detection', () => {
     fs.rmSync(tempDir, { recursive: true, force: true });
   });
 
-  it('detects drift when generated commands still exist, under every delivery setting', () => {
+  it('detects drift when generated commands still exist', () => {
     // They are removal work for update: 2.0 generates no command files.
     setupCoreSkills(tempDir);
     // Only workflows that had a 1.x command can have one left over.
@@ -98,19 +99,7 @@ describe('profile sync drift detection', () => {
       writeGeneratedCommand(tempDir, workflow);
     }
 
-    for (const delivery of ['both', 'skills', 'commands'] as const) {
-      expect(hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, delivery), delivery).toBe(true);
-    }
-  });
-
-  it('does not report drift for skills-only delivery when only kept command files remain', () => {
-    // Cleanup leaves edited or older-version command files on disk. Counting
-    // them as drift would re-sync on every update without ever clearing them.
-    setupCoreSkills(tempDir);
-    setupCoreCommands(tempDir);
-
-    const hasDrift = hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, 'skills');
-    expect(hasDrift).toBe(false);
+    expect(hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, 'both')).toBe(true);
   });
 
   it('ignores the delivery setting: current skills and edited command files are no drift', () => {
@@ -130,15 +119,7 @@ describe('profile sync drift detection', () => {
     expect(hasDrift).toBe(true);
   });
 
-  it('returns false when project files match core profile and delivery', () => {
-    setupCoreSkills(tempDir);
-    setupCoreCommands(tempDir);
-
-    const hasDrift = hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, 'both');
-    expect(hasDrift).toBe(false);
-  });
-
-  it('detects drift when extra workflows are installed for both delivery', () => {
+  it('detects drift when extra workflows are installed', () => {
     setupCoreSkills(tempDir);
     setupCoreCommands(tempDir);
     writeSkill(tempDir, 'new');

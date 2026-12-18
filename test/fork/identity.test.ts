@@ -21,6 +21,7 @@ import {
   applyForkIdentity,
   applyForkNames,
   formerSkillNames,
+  ROUTER_SKILL_DIR,
 } from '../../src/core/fork/identity.js';
 import { LAYOUT_TEXT_REPLACEMENTS } from '../../src/core/fork/layout.js';
 import { ALL_WORKFLOWS, type WorkflowId } from '../../src/core/profiles.js';
@@ -75,7 +76,8 @@ describe('fork identity tables', () => {
   });
 
   it('maps every workflow to the names in the spec', () => {
-    expect(Object.keys(SKILL_NAME_BY_WORKFLOW).sort()).toEqual([...ALL_WORKFLOWS].sort());
+    // The router installs a skill too, outside the workflows (see the router test below).
+    expect(Object.keys(SKILL_NAME_BY_WORKFLOW).sort()).toEqual([...ALL_WORKFLOWS, 'router'].sort());
     for (const workflow of ALL_WORKFLOWS) {
       const [former, current] = EXPECTED_SKILL_NAMES[workflow];
       expect(FORMER_SKILL_NAME_BY_WORKFLOW[workflow]).toBe(former);
@@ -126,9 +128,20 @@ describe('fork identity tables', () => {
     expect(applyForkIdentity('"openspec tasks"')).toBe('"specagile tasks"');
   });
 
+  it('installs the router as specagile, with no former name', () => {
+    expect(ROUTER_SKILL_DIR).toBe('specagile');
+    expect(SKILL_NAME_BY_WORKFLOW.router).toBe('specagile');
+    expect(formerSkillNames('router')).toEqual([]);
+    // OpenSpec's router is `openspec`: a bare word, never migrated or translated.
+    expect(FORMER_SKILL_NAMES).not.toContain('openspec');
+    expect(KNOWN_SKILL_NAMES).not.toContain('openspec');
+    expect(applyForkNames('the openspec skill')).toBe('the openspec skill');
+  });
+
   it('knows both the current and the former names', () => {
     expect(new Set(KNOWN_SKILL_NAMES)).toEqual(
       new Set([
+        ROUTER_SKILL_DIR,
         ...Object.values(EXPECTED_SKILL_NAMES).flat().filter((name) => name !== undefined),
         ...Object.values(FORMER_SA_SKILL_NAMES_BY_WORKFLOW_EXPECTED),
       ])

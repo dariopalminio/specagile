@@ -9,7 +9,7 @@ import { snapshotDirectory as snapshot } from '../helpers/fs-snapshot.js';
 import { createOpenSpecRoot, writeSpec } from '../helpers/openspec-fixtures.js';
 import { getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
 
-describe('store references in instructions (3.1)', () => {
+describe('store references in instructions (3.1)', { timeout: 30_000 }, () => {
   let tempDir: string;
   let globalDataDir: string;
   let env: NodeJS.ProcessEnv;

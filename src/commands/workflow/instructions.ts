@@ -11,7 +11,7 @@ import * as fs from 'fs';
 import {
   loadChangeContext,
   generateInstructions,
-  resolveSchema,
+  loadSchemaFromDir,
   resolveArtifactOutputs,
   type ArtifactInstructions,
 } from '../../core/artifact-graph/index.js';
@@ -39,20 +39,28 @@ import {
   type ReferenceIndexEntry,
 } from '../../core/references.js';
 import { readRegistrySnapshot } from '../../core/store/registry.js';
+import { loadOperationLifecycle, type OperationLifecycleFields } from '../../core/lifecycle.js';
 import {
   loadOperationInputs,
   readProjectConfig,
   type ProjectConfig,
 } from '../../core/project-config.js';
 import {
+  choosePresetForNewChange,
+  printJson,
+  statusFromError,
   validateChangeExists,
   validateSchemaExists,
   type TaskItem,
   type ApplyInstructions,
   type ArchiveInstructions,
+  type CreateInstructions,
 } from './shared.js';
 import { parseLocatedTaskLines, type ParsedTask } from '../../utils/task-progress.js';
 import { CHANGE_METADATA_FILE_NAME, getChangeMetadataFile } from '../../core/fork/layout.js';
+import { loadChangePreset } from '../../utils/change-metadata.js';
+import type { Preset } from '../../core/presets/preset.js';
+import { combineSettings } from '../../core/presets/settings.js';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -61,6 +69,7 @@ import { CHANGE_METADATA_FILE_NAME, getChangeMetadataFile } from '../../core/for
 export interface InstructionsOptions {
   change?: string;
   schema?: string;
+  preset?: string;
   store?: string;
   storePath?: string;
   json?: boolean;
@@ -214,6 +223,7 @@ export function printInstructionsText(instructions: ArtifactInstructions, isBloc
       ` schema="${escapeEnvelopeAttribute(schemaName)}">`
   );
   console.log();
+  printPresetLine(instructions);
 
   if (instructions.warnings) {
     for (const warning of instructions.warnings) {
@@ -552,7 +562,7 @@ export async function generateApplyInstructions(
   const changeDir = context.changeDir;
 
   // Get the full schema to access the apply phase configuration
-  const schema = resolveSchema(context.schemaName, projectRoot);
+  const schema = loadSchemaFromDir(context.schemaDir);
   const applyConfig = schema.apply;
 
   // Determine required artifacts and tracking file from schema
@@ -560,7 +570,10 @@ export async function generateApplyInstructions(
   const requiredArtifactIds = applyConfig?.requires ?? schema.artifacts.map((a) => a.id);
   const tracksFile = applyConfig?.tracks ?? null;
   const schemaInstruction = applyConfig?.instruction ?? null;
-  const operationInputs = loadOperationInputs(options.projectConfig ?? null, 'apply');
+  const operationInputs = loadOperationInputs(
+    combineSettings(context.preset, options.projectConfig ?? null),
+    'apply'
+  );
 
   // Check which required artifacts are missing. Artifacts the change skips
   // via skip_specs count as present - their files must not exist, and
@@ -701,6 +714,7 @@ export async function generateApplyInstructions(
     changeName,
     changeDir,
     schemaName: context.schemaName,
+    ...(context.preset ? { preset: context.preset.name } : {}),
     contextFiles,
     progress: { total, complete, remaining },
     tasks,
@@ -747,11 +761,15 @@ export async function applyInstructionsCommand(options: ApplyInstructionsOptions
     // One parsed config snapshot supplies schema fallback, references, context,
     // and operation guidance for this command.
     const { projectConfig, references } = await loadRootConfigContext(root);
-    const instructions = await generateApplyInstructions(projectRoot, changeName, options.schema, {
-      planningHome,
-      references,
-      projectConfig,
-    });
+    const preset = loadChangePreset(getChangeDir(planningHome, changeName), projectRoot);
+    const instructions: ApplyInstructions = {
+      ...(await generateApplyInstructions(projectRoot, changeName, options.schema, {
+        planningHome,
+        references,
+        projectConfig,
+      })),
+      ...loadOperationLifecycle(root, 'apply', process.cwd(), preset),
+    };
 
     spinner?.stop();
 
@@ -772,6 +790,9 @@ export function printApplyInstructionsText(instructions: ApplyInstructions): voi
 
   console.log(`## Apply: ${changeName}`);
   console.log(`Schema: ${schemaName}`);
+  if (instructions.preset) {
+    console.log(`Preset: ${instructions.preset}`);
+  }
   console.log();
 
   if (instructions.references && instructions.references.length > 0) {
@@ -843,15 +864,26 @@ export function printApplyInstructionsText(instructions: ApplyInstructions): voi
   console.log();
 
   printOperationInputsText(instructions);
+  printLifecycleText(instructions);
+}
+
+/** Names the preset in use, on a line of its own. */
+function printPresetLine({ preset }: { preset?: string }): void {
+  if (preset) {
+    console.log(`Preset: ${preset}`);
+    console.log();
+  }
 }
 
 export function generateArchiveInstructions(
   changeName: string,
-  projectConfig: ProjectConfig | null
+  projectConfig: ProjectConfig | null,
+  preset?: Preset
 ): ArchiveInstructions {
   return {
     changeName,
-    ...loadOperationInputs(projectConfig, 'archive'),
+    ...(preset ? { preset: preset.name } : {}),
+    ...loadOperationInputs(combineSettings(preset, projectConfig), 'archive'),
   };
 }
 
@@ -876,8 +908,12 @@ export async function archiveInstructionsCommand(
       root.changesDir,
       { newChangeHint: withStoreFlag(root, 'specagile new change <name>') }
     );
+    const preset = loadChangePreset(path.join(root.changesDir, changeName), root.path);
     const projectConfig = readProjectConfig(root.path);
-    const instructions = generateArchiveInstructions(changeName, projectConfig);
+    const instructions: ArchiveInstructions = {
+      ...generateArchiveInstructions(changeName, projectConfig, preset),
+      ...loadOperationLifecycle(root, 'archive', process.cwd(), preset),
+    };
 
     spinner?.stop();
 
@@ -896,7 +932,93 @@ export async function archiveInstructionsCommand(
 export function printArchiveInstructionsText(instructions: ArchiveInstructions): void {
   console.log(`## Archive Inputs: ${instructions.changeName}`);
   console.log();
+  printPresetLine(instructions);
   printOperationInputsText(instructions);
+  printLifecycleText(instructions);
+}
+
+/**
+ * `openspec instructions create`: inputs for creating a new change. Needs no
+ * change, only the resolved root's context and Create lifecycle actions.
+ */
+export async function createInstructionsCommand(
+  options: Omit<InstructionsOptions, 'change'>
+): Promise<void> {
+  // Like `openspec context`, report a missing root instead of resolving an
+  // implicit one: create workflows use this read as their project check.
+  const root = await resolveRootForCommand(options, {
+    json: options.json,
+    failurePayload: { root: null },
+    allowImplicitRoot: false,
+  });
+  if (!root) {
+    return;
+  }
+
+  let preset: Preset | undefined;
+  try {
+    preset = choosePresetForNewChange(options, root.path);
+    if (options.schema) {
+      validateSchemaExists(options.schema, root.path);
+    }
+  } catch (error) {
+    if (!options.json) {
+      throw error;
+    }
+    // `root` shows that the project is set up, so this isn't the project check failing.
+    printJson({ root: toRootOutput(root), status: [statusFromError(error)] });
+    process.exitCode = 1;
+    return;
+  }
+
+  // Create has no operation guidance; it shares only the project context.
+  const context = combineSettings(preset, readProjectConfig(root.path))?.context;
+  const instructions: CreateInstructions = {
+    ...(preset ? { preset: preset.name } : {}),
+    ...(context !== undefined && context.trim().length > 0 ? { context } : {}),
+    ...loadOperationLifecycle(root, 'create', process.cwd(), preset),
+  };
+
+  if (options.json) {
+    console.log(JSON.stringify({ ...instructions, root: toRootOutput(root) }, null, 2));
+    return;
+  }
+
+  console.log('## Create Inputs');
+  console.log();
+  printPresetLine(instructions);
+  printOperationInputsText(instructions);
+  printLifecycleText(instructions);
+}
+
+function printLifecycleText(fields: OperationLifecycleFields): void {
+  if (fields.lifecycleError) {
+    console.log('### Lifecycle Config Error');
+    for (const issue of fields.lifecycleError.issues) {
+      console.log(`- ${issue}`);
+    }
+    console.log(`Fix: ${fields.lifecycleError.fix}`);
+    console.log();
+    return;
+  }
+  if (!fields.lifecycle) {
+    return;
+  }
+  console.log('### Lifecycle Actions');
+  for (const checkpoint of ['before', 'completed'] as const) {
+    for (const action of fields.lifecycle[checkpoint] ?? []) {
+      console.log(`- ${checkpoint}: ${action.id} (${action.mode}): ${sanitizeInline(action.title, Infinity)}`);
+      if (action.description) {
+        console.log(`  ${sanitizeInline(action.description, Infinity)}`);
+      }
+      for (const line of action.instructions.split('\n')) {
+        console.log(`  | ${line}`);
+      }
+    }
+  }
+  console.log();
+  console.log(fields.lifecycle.handling);
+  console.log();
 }
 
 function printOperationInputsText(inputs: {

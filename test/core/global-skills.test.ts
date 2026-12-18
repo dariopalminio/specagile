@@ -1,3 +1,4 @@
+import { skillFolderHash } from '../../src/core/skill-installer.js';
 import { version } from '../../package.json';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { globalConfigFile } from '../helpers/global-folders.js';
@@ -15,7 +16,7 @@ import { FORMER_SKILL_NAME_BY_WORKFLOW } from '../../src/core/fork/identity.js';
 import { withUpstreamIdentity } from '../helpers/fork-identity.js';
 import { SPECAGILE_4_0_0_AGENT } from '../helpers/copilot-cloud.js';
 import { stripVolatileFrontmatter } from '../../scripts/skillssh-shared.mjs';
-import { RELATIVE_CHANGES_DIR, RELATIVE_CONFIG_FILE, RELATIVE_SPECS_DIR, RELATIVE_TOOL_DIR, getToolDir } from '../helpers/layout.js';
+import { RELATIVE_CHANGES_DIR, RELATIVE_CONFIG_FILE, RELATIVE_SPECS_DIR, RELATIVE_TOOL_DIR, getConfigFile, getToolDir } from '../helpers/layout.js';
 
 // Every case runs the real CLI in a fresh process with its own throwaway home:
 // the `skills` package settles some folders when it loads, so one process
@@ -33,6 +34,8 @@ const CORE_SKILLS = [
   'sa-sync-specs',
   'sa-tasks',
   'sa-update-change',
+  // The router, installed with every profile.
+  'specagile',
 ];
 
 describe("the repository's own maintainer skills", () => {
@@ -90,6 +93,15 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
   const cli = (cwd: string, ...args: string[]) => runCLI(args, { cwd, env, timeoutMs: 60000 });
   const globalLock = () => path.join(home, '.local', 'state', 'skills', '.skill-lock.json');
   const globalSkill = (name: string) => path.join(home, '.agents', 'skills', name, 'SKILL.md');
+  const staleExplore = async () => {
+    const old = path.join(cliProjectRoot, 'test/fixtures/released-output/published-skills/v2.0.0-openspec-explore.md');
+    const content = readFileSync(old, 'utf8').replaceAll('\r\n', '\n');
+    await fs.writeFile(globalSkill('sa-explore'), content);
+    const lock = JSON.parse(readFileSync(globalLock(), 'utf8'));
+    lock.skills['sa-explore'].skillFolderHash = skillFolderHash(new Map([['SKILL.md', content]]));
+    await fs.writeFile(globalLock(), JSON.stringify(lock));
+    return content;
+  };
   const globalSkills = async (): Promise<string[]> => {
     try {
       return (await fs.readdir(path.join(home, '.agents', 'skills'))).sort();
@@ -114,7 +126,8 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
       readFileSync(globalSkill('sa-audit'), 'utf8')
     );
     expect(result.stdout).toContain(`${CORE_SKILLS.length} skills in ~/.agents/skills/`);
-    expect(CORE_SKILLS).toHaveLength(10);
+    // Ten workflows and the router.
+    expect(CORE_SKILLS).toHaveLength(11);
   });
 
   it('keeps a scripted init in the project when SPECAGILE_SKILLS_SCOPE says so', async () => {
@@ -154,10 +167,49 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     // The `skills` package tracks them in its own lock file.
     const lock = JSON.parse(readFileSync(globalLock(), 'utf8'));
     expect(Object.keys(lock.skills).sort()).toEqual(CORE_SKILLS);
-    expect(lock.skills['sa-propose']).toMatchObject({
-      ref: `v${version}`,
-      skillPath: 'skills/sa-propose/SKILL.md',
-    });
+    // Tracked as the release's GitHub tag, so `npx skills update -g` can check them.
+    const release = path.dirname(process.env.GIT_CONFIG_GLOBAL!);
+    for (const name of CORE_SKILLS) {
+      expect(lock.skills[name]).toMatchObject({
+        // SpecAgile: the fork's repository (src/core/skill-installer.ts).
+        source: 'dariopalminio/specagile',
+        sourceType: 'github',
+        sourceUrl: 'https://github.com/dariopalminio/specagile.git',
+        ref: `v${version}`,
+        skillPath: `skills/${name}/SKILL.md`,
+        skillFolderHash: execFileSync('git', ['-C', release, 'rev-parse', `v${version}:skills/${name}`], { encoding: 'utf8' }).trim(),
+      });
+    }
+  });
+
+  it("keeps everything else in the skills package's lock file", async () => {
+    const other = { source: 'team/skills', sourceType: 'github', skillFolderHash: 'abc' };
+    await fs.mkdir(path.dirname(globalLock()), { recursive: true });
+    await fs.writeFile(globalLock(), JSON.stringify({
+      version: 3,
+      skills: { 'team-skill': other, 'sa-propose': { source: 'old', installedAt: '2026-01-01T00:00:00.000Z' } },
+      dismissed: { findSkillsPrompt: true },
+      lastSelectedAgents: ['claude-code'],
+    }));
+
+    const result = await cli(await project('app'), 'init', '--tools', 'claude');
+
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    const lock = JSON.parse(readFileSync(globalLock(), 'utf8'));
+    expect(lock.skills['team-skill']).toEqual(other);
+    expect(lock.skills['sa-propose']).toMatchObject({ source: 'dariopalminio/specagile', installedAt: '2026-01-01T00:00:00.000Z' });
+    expect(lock.dismissed).toEqual({ findSkillsPrompt: true });
+    expect(lock.lastSelectedAgents).toEqual(['claude-code']);
+  });
+
+  it('starts a new lock file when the saved one cannot be read', async () => {
+    await fs.mkdir(path.dirname(globalLock()), { recursive: true });
+    await fs.writeFile(globalLock(), 'not json');
+
+    const result = await cli(await project('app'), 'init', '--tools', 'claude');
+
+    expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+    expect(Object.keys(JSON.parse(readFileSync(globalLock(), 'utf8')).skills).sort()).toEqual(CORE_SKILLS);
   });
 
   it('installs the same text a project install writes', async () => {
@@ -181,9 +233,9 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     const toolDir = path.join(home, '.claude/skills');
     const read = () => [canonical, toolDir].map(folder => CORE_SKILLS.map(name => readFileSync(path.join(folder, name, 'SKILL.md'), 'utf8')));
     const fresh = read();
-    const old = path.join(cliProjectRoot, 'test/fixtures/released-output/published-skills/v2.0.0-openspec-explore.md');
-    await fs.copyFile(old, globalSkill('sa-explore'));
-    await fs.appendFile(globalSkill('sa-implement'), '\nEdited');
+    await staleExplore();
+    const note = path.join(canonical, 'sa-propose/notes.md');
+    await fs.writeFile(note, 'Personal instructions');
     const custom = path.join(canonical, 'team-workflow/SKILL.md');
     await fs.mkdir(path.dirname(custom));
     await fs.writeFile(custom, 'Team instructions');
@@ -195,6 +247,7 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     expect(read()).toEqual(fresh);
     expect(existsSync(excluded)).toBe(false);
     expect(readFileSync(custom, 'utf8')).toBe('Team instructions');
+    expect(readFileSync(note, 'utf8')).toBe('Personal instructions');
     expect((await cli(dir, 'update')).stdout).toContain('up to date');
   });
 
@@ -222,6 +275,45 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     await cli(second, 'init', '--tools', 'claude');
 
     expect(existsSync(path.join(second, '.agents', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
+  });
+
+  it('uses the project config before machine defaults even without installed project skills', async () => {
+    const dir = await project('checkout');
+    const config = getConfigFile(dir);
+    const before = 'schema: spec-driven\nskillsScope: project # team\n';
+    await fs.mkdir(path.dirname(config));
+    await fs.writeFile(config, before);
+    env.SPECAGILE_SKILLS_SCOPE = 'global';
+
+    const result = await cli(dir, 'init', '--tools', 'claude');
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(existsSync(path.join(dir, '.agents', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
+    expect(await globalSkills()).toEqual([]);
+    expect(readFileSync(config, 'utf8')).toBe(before);
+  });
+
+  it('clears a fresh checkout’s project choice only after an explicit global install succeeds', async () => {
+    const dir = await project('checkout');
+    const config = getConfigFile(dir);
+    const before = 'schema: spec-driven\ncontext: Team\nskillsScope: project\n';
+    await fs.mkdir(path.dirname(config));
+    await fs.writeFile(config, before);
+    const move = () => cli(dir, 'init', '--scope', 'global', '--tools', 'claude');
+    await fs.mkdir(path.join(home, '.agents'));
+    const blocked = path.join(home, '.agents', 'skills');
+    await fs.writeFile(blocked, 'not a folder');
+    expect((await move()).exitCode).toBe(1);
+    expect(readFileSync(config, 'utf8')).toBe(before);
+    await fs.unlink(blocked);
+
+    const result = await move();
+
+    expect(result.exitCode, result.stderr).toBe(0);
+    expect(await globalSkills()).toEqual(CORE_SKILLS);
+    expect(readFileSync(config, 'utf8')).toBe('schema: spec-driven\ncontext: Team\n');
+    expect(result.stdout).not.toContain('Commit the removed files');
+    expect(await entries(dir)).toEqual(PLANNING_FOLDERS);
   });
 
   it('puts the skills in the project when asked to, even with a global install', async () => {
@@ -285,25 +377,35 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     it('refreshes the global skills from a project that uses them', async () => {
       const dir = await project('app');
       await cli(dir, 'init', '--scope', 'global', '--tools', 'claude');
-      const original = readFileSync(globalSkill('sa-propose'), 'utf8');
-      await fs.writeFile(globalSkill('sa-propose'), `${original}\nan older line\n`);
+      const original = readFileSync(globalSkill('sa-explore'), 'utf8');
+      await staleExplore();
 
       const result = await cli(dir, 'update');
 
       expect(result.exitCode).toBe(0);
       expect(result.stdout).toContain(`Updated the ${CORE_SKILLS.length} skills for this machine in ~/.agents/skills`);
       expect(result.stdout).not.toContain('No configured tools found');
-      expect(readFileSync(globalSkill('sa-propose'), 'utf8')).toBe(original);
+      expect(readFileSync(globalSkill('sa-explore'), 'utf8')).toBe(original);
     });
 
     it('refreshes them from outside any project', async () => {
       await cli(await project('app'), 'init', '--scope', 'global', '--tools', 'claude');
-      await fs.appendFile(globalSkill('sa-explore'), '\nstale\n');
+      const old = await staleExplore();
+      const plan = JSON.parse((await cli(home, 'update', '--dry-run', '--json')).stdout);
+      expect(plan).toMatchObject({
+        asks: false,
+        globalSkills: { write: 'definite', changes: [
+          { path: '~/.agents/skills/sa-explore/SKILL.md', action: 'update', edit: 'clean' },
+        ] },
+      });
 
+      const preview = await cli(home, 'update', '--dry-run');
+      expect(preview.stdout).not.toContain('No file in this folder would change');
+      expect(preview.stdout).toContain('~/.agents/skills/sa-explore/SKILL.md');
       const result = await cli(await project('not-a-project'), 'update');
 
       expect(result.exitCode).toBe(0);
-      expect(readFileSync(globalSkill('sa-explore'), 'utf8')).not.toContain('\nstale\n');
+      expect(readFileSync(globalSkill('sa-explore'), 'utf8')).not.toBe(old);
     });
 
     it('still asks for a project when there is no global install', async () => {
@@ -362,22 +464,36 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
       expect(await globalSkills()).toEqual(CORE_SKILLS);
     });
 
-    it('lists the global refresh in a dry run and writes nothing', async () => {
+    it('previews and replaces global edits only with explicit approval', async () => {
       const dir = await project('app');
       await cli(dir, 'init', '--scope', 'global', '--tools', 'claude');
-      const edited = `${readFileSync(globalSkill('sa-propose'), 'utf8')}\nmy note\n`;
+      const original = readFileSync(globalSkill('sa-propose'), 'utf8');
+      const edited = `${original}\nmy note\n`;
       await fs.writeFile(globalSkill('sa-propose'), edited);
 
       const result = await cli(dir, 'update', '--dry-run', '--json');
 
       expect(result.exitCode).toBe(0);
-      expect(JSON.parse(result.stdout).notes).toEqual([
-        {
-          code: 'global-skills',
-          message: 'Update will also refresh the OpenSpec skills installed for this machine in ~/.agents/skills.',
-        },
-      ]);
+      expect(JSON.parse(result.stdout)).toMatchObject({
+        asks: true,
+        notes: [{ code: 'global-skills' }], failures: [],
+        globalSkills: { write: 'possible', changes: [
+          { path: '~/.agents/skills/sa-propose/SKILL.md', action: 'update', edit: 'edited' },
+        ] },
+      });
+      const refused = await cli(home, 'update');
+      expect(refused.exitCode).toBe(1);
+      expect(refused.stderr).toContain('~/.agents/skills/sa-propose/SKILL.md');
+      const forced = await cli(home, 'update', '--dry-run', '--json', '--force');
+      expect(forced.exitCode).toBe(0);
+      expect(JSON.parse(forced.stdout)).toMatchObject({
+        asks: false, failures: [], globalSkills: { write: 'definite', changes: expect.arrayContaining([
+          { path: '~/.agents/skills/sa-propose/SKILL.md', action: 'update', edit: 'edited' },
+        ]) },
+      });
       expect(readFileSync(globalSkill('sa-propose'), 'utf8')).toBe(edited);
+      expect((await cli(home, 'update', '--force')).exitCode).toBe(0);
+      expect(readFileSync(globalSkill('sa-propose'), 'utf8')).toBe(original);
     });
 
     it('puts back a link that was deleted, even though the text is current', async () => {
@@ -392,69 +508,26 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
       expect(existsSync(path.join(link, 'SKILL.md'))).toBe(true);
     });
 
-    // SpecAgile: verify installed as sa-verify from 2.1.1 to 6.0.0.
-    describe('sa-verify, left by SpecAgile 6.0.0', () => {
-      const released = () =>
-        readFileSync(
-          path.join(__dirname, '..', 'fixtures', 'former-sa-skills', 'v6.0.0', 'sa-verify', 'SKILL.md'),
-          'utf8'
-        );
-      const claudeSkill = (name: string) => path.join(home, '.claude', 'skills', name, 'SKILL.md');
-      // What an OpenSpec install with global scope left beside SpecAgile's.
-      const openspecVerify = () =>
-        withUpstreamIdentity(generateSkillContent(getVerifyChangeSkillTemplate(), version, transformToSharedSkillReferences));
+    it('marks setup previews as incomplete until tool selection and checks the chosen folder', async () => {
+      const dir = await project('team');
+      await fs.mkdir(getToolDir(dir));
+      const note = path.join(home, '.claude/skills/sa-propose/notes.md');
+      await fs.mkdir(path.dirname(note), { recursive: true });
+      await fs.writeFile(note, 'personal notes');
 
-      async function machineWith6_0_0Skills(): Promise<string> {
-        const configFile = globalConfigFile(path.join(home, '.config'));
-        await fs.mkdir(path.dirname(configFile), { recursive: true });
-        await fs.writeFile(
-          configFile,
-          JSON.stringify({ profile: 'custom', workflows: ['propose', 'explore', 'apply', 'archive', 'verify'] })
-        );
-        const dir = await project('app');
-        await cli(dir, 'init', '--scope', 'global', '--tools', 'claude');
-        for (const file of [globalSkill('sa-verify'), claudeSkill('sa-verify')]) {
-          await fs.mkdir(path.dirname(file), { recursive: true });
-          await fs.writeFile(file, released());
-        }
-        await fs.mkdir(path.dirname(globalSkill('openspec-verify-change')), { recursive: true });
-        await fs.writeFile(globalSkill('openspec-verify-change'), openspecVerify());
-        return dir;
-      }
-
-      it("replaces it with sa-audit, in ~/.agents/skills and in Claude Code's folder", async () => {
-        const dir = await machineWith6_0_0Skills();
-
-        const result = await cli(dir, 'update');
-
-        expect(result.exitCode, result.stderr).toBe(0);
-        expect(readFileSync(globalSkill('sa-audit'), 'utf8')).toContain('name: sa-audit');
-        expect(existsSync(claudeSkill('sa-audit'))).toBe(true);
-        expect(existsSync(path.dirname(globalSkill('sa-verify')))).toBe(false);
-        expect(existsSync(path.dirname(claudeSkill('sa-verify')))).toBe(false);
-        expect(result.stdout).toContain('sa-verify');
+      const plan = JSON.parse((await cli(dir, 'update', '--dry-run', '--json')).stdout);
+      expect(plan).toMatchObject({
+        asks: true, failures: [], globalSkills: { write: 'possible', toolSelectionPending: true },
       });
+      expect((await cli(dir, 'update', '--dry-run')).stdout).toContain('Only shared files are shown');
+      expect(await globalSkills()).toEqual([]);
 
-      it("leaves OpenSpec's openspec-verify-change alone", async () => {
-        const dir = await machineWith6_0_0Skills();
-        const before = readFileSync(globalSkill('openspec-verify-change'), 'utf8');
-
-        await cli(dir, 'update');
-
-        expect(readFileSync(globalSkill('openspec-verify-change'), 'utf8')).toBe(before);
-      });
-
-      it('plans its removal in a dry run and removes nothing', async () => {
-        const dir = await machineWith6_0_0Skills();
-
-        const result = await cli(dir, 'update', '--dry-run', '--json');
-
-        expect(result.exitCode, result.stderr).toBe(0);
-        const notes = (JSON.parse(result.stdout) as { notes: Array<{ code: string; message: string }> }).notes;
-        expect(notes.find((note) => note.code === 'removed-skills')?.message).toContain('sa-verify');
-        expect(readFileSync(globalSkill('sa-verify'), 'utf8')).toBe(released());
-        expect(existsSync(claudeSkill('sa-verify'))).toBe(true);
-      });
+      const refused = await cli(dir, 'init', '--scope', 'global', '--tools', 'claude');
+      expect(refused.exitCode).toBe(1);
+      expect(refused.stderr).toContain('~/.claude/skills/sa-propose/notes.md (unknown)');
+      expect(await globalSkills()).toEqual([]);
+      expect((await cli(dir, 'init', '--scope', 'global', '--tools', 'codex')).exitCode).toBe(0);
+      expect(readFileSync(note, 'utf8')).toBe('personal notes');
     });
 
     it('changes nothing for a machine without the global skills', async () => {
@@ -467,8 +540,232 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
       expect(result.stdout).not.toContain('for this machine');
       expect(await globalSkills()).toEqual([]);
     });
+
+    const hint = 'Global skills are out of date. Run specagile update outside this project to update them.';
+
+    // #2331: releases before 2.2 kept MiniMax Code's skills in the home folder.
+    // Update took them for a machine-wide install and gave every project one.
+    it('keeps a project with its own skills out of the home folder, whatever an older release left there', async () => {
+      const leftover = path.join(home, '.minimax', 'skills', 'sa-propose', 'SKILL.md');
+      await fs.mkdir(path.dirname(leftover), { recursive: true });
+      await fs.writeFile(leftover, 'from 1.x');
+      const dir = await project('app');
+      await cli(dir, 'init', '--scope', 'project', '--tools', 'claude,codex');
+      const configFile = path.join(home, '.config', 'openspec', 'config.json');
+      await fs.mkdir(path.dirname(configFile), { recursive: true });
+      await fs.writeFile(configFile, JSON.stringify({ profile: 'custom', workflows: ['propose', 'verify'] }));
+
+      const result = await cli(dir, 'update');
+      const again = await cli(dir, 'update', '--force');
+
+      expect(result.exitCode).toBe(0);
+      expect(again.exitCode).toBe(0);
+      expect(existsSync(path.join(dir, '.agents', 'skills', 'sa-audit', 'SKILL.md'))).toBe(true);
+      expect(result.stdout + again.stdout).not.toContain('for this machine');
+      expect(result.stdout + again.stdout).not.toContain(hint);
+      expect(existsSync(path.join(home, '.agents'))).toBe(false);
+      expect(existsSync(globalLock())).toBe(false);
+      expect(await entries(path.join(home, '.minimax', 'skills'))).toEqual(['sa-propose']);
+      expect(readFileSync(leftover, 'utf8')).toBe('from 1.x');
+    });
+
+    it('updates only the project when it keeps its own skills and the machine has the global ones', async () => {
+      const usesGlobal = await project('uses-global');
+      await cli(usesGlobal, 'init', '--scope', 'global', '--tools', 'claude');
+      const team = await project('team');
+      await cli(team, 'init', '--scope', 'project', '--tools', 'claude');
+      const projectSkill = path.join(team, '.agents', 'skills', 'sa-propose', 'SKILL.md');
+      const current = readFileSync(globalSkill('sa-explore'), 'utf8');
+      const old = await staleExplore();
+      await fs.appendFile(projectSkill, '\nstale\n');
+      const lock = readFileSync(globalLock(), 'utf8');
+
+      const plan = await cli(team, 'update', '--dry-run', '--json');
+      const result = await cli(team, 'update');
+
+      expect(JSON.parse(plan.stdout).notes).toEqual([]);
+      expect(result.exitCode).toBe(0);
+      expect(readFileSync(projectSkill, 'utf8')).toBe(readFileSync(globalSkill('sa-propose'), 'utf8'));
+      expect(readFileSync(globalSkill('sa-explore'), 'utf8')).toBe(old);
+      expect(readFileSync(globalLock(), 'utf8')).toBe(lock);
+      expect(result.stdout).toContain(hint);
+      expect(result.stdout).not.toContain('skills for this machine in ~/.agents/skills');
+
+      // The machine's skills are refreshed where they are used, and then nothing is left to say.
+      await cli(usesGlobal, 'update');
+      expect(readFileSync(globalSkill('sa-explore'), 'utf8')).toBe(current);
+      expect((await cli(team, 'update')).stdout).not.toContain(hint);
+    });
+
+    it("keeps a project out of the home folder while its skills still sit under a tool's old folder", async () => {
+      const leftover = path.join(home, '.minimax', 'skills', 'sa-propose', 'SKILL.md');
+      await fs.mkdir(path.dirname(leftover), { recursive: true });
+      await fs.writeFile(leftover, 'from 1.x');
+      const dir = await project('app');
+      await fs.mkdir(getToolDir(dir));
+      const old = path.join(dir, '.kimi', 'skills', 'sa-propose', 'SKILL.md');
+      await fs.mkdir(path.dirname(old), { recursive: true });
+      await fs.writeFile(old, 'from 1.x');
+
+      const plan = await cli(dir, 'update', '--dry-run', '--json');
+      const result = await cli(dir, 'update');
+      const again = await cli(dir, 'update');
+
+      expect(JSON.parse(plan.stdout).notes.map((note: { code: string }) => note.code)).not.toContain('global-skills');
+      expect(JSON.parse(plan.stdout).globalSkills).toBeUndefined();
+      expect(result.exitCode).toBe(0);
+      expect(again.exitCode).toBe(0);
+      expect(existsSync(path.join(dir, '.agents', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
+      expect(existsSync(path.join(home, '.agents'))).toBe(false);
+      expect(existsSync(globalLock())).toBe(false);
+      expect(readFileSync(leftover, 'utf8')).toBe('from 1.x');
+    });
+
+    it('keeps a project that records project scope out of the home folder when its profile leaves it no skills', async () => {
+      await cli(await project('uses-global'), 'init', '--scope', 'global', '--tools', 'claude');
+      const dir = await project('team');
+      await fs.mkdir(getToolDir(dir));
+      await fs.writeFile(getConfigFile(dir), 'schema: spec-driven\nskillsScope: project\n');
+      await fs.appendFile(globalSkill('sa-propose'), '\nstale\n');
+      const stale = readFileSync(globalSkill('sa-propose'), 'utf8');
+      const lock = readFileSync(globalLock(), 'utf8');
+
+      const plan = await cli(dir, 'update', '--dry-run', '--json');
+      const result = await cli(dir, 'update');
+
+      expect(JSON.parse(plan.stdout).notes.map((note: { code: string }) => note.code)).not.toContain('global-skills');
+      expect(JSON.parse(plan.stdout).globalSkills).toBeUndefined();
+      expect(readFileSync(globalSkill('sa-propose'), 'utf8')).toBe(stale);
+      expect(readFileSync(globalLock(), 'utf8')).toBe(lock);
+      expect(result.stdout).toContain(hint);
+      expect(result.stdout).not.toContain('skills for this machine in ~/.agents/skills');
+    });
+
+    it('still refreshes the global skills from a project without skills of its own', async () => {
+      await cli(await project('first'), 'init', '--scope', 'global', '--tools', 'claude');
+      const dir = await project('bare');
+      await fs.mkdir(getToolDir(dir));
+      const current = readFileSync(globalSkill('sa-explore'), 'utf8');
+      await staleExplore();
+
+      const result = await cli(dir, 'update');
+
+      expect(result.exitCode).toBe(0);
+      expect(readFileSync(globalSkill('sa-explore'), 'utf8')).toBe(current);
+    });
+
+    it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+      'updates a project with its own skills when the home folder cannot be written',
+      async () => {
+        await cli(await project('uses-global'), 'init', '--scope', 'global', '--tools', 'claude');
+        const team = await project('team');
+        await cli(team, 'init', '--scope', 'project', '--tools', 'claude');
+        await fs.appendFile(globalSkill('sa-propose'), '\nstale\n');
+        const locked = path.join(home, '.agents', 'skills', 'sa-propose');
+        await fs.chmod(locked, 0o500);
+
+        try {
+          expect((await cli(team, 'update', '--force')).exitCode).toBe(0);
+        } finally {
+          await fs.chmod(locked, 0o700);
+        }
+      }
+    );
   });
   describe('moving a project to the global skills', () => {
+    it('does not clear global skills for a switch that cannot install any replacements', async () => {
+      await cli(await project('first'), 'init', '--scope', 'global', '--tools', 'claude');
+      const team = await project('team');
+      await cli(team, 'init', '--scope', 'project', '--tools', 'claude');
+      await fs.writeFile(path.join(team, 'specagile/config.yaml'), 'schema: spec-driven\n');
+      await cli(team, 'config', 'set', 'workflows', '[]');
+      await cli(team, 'config', 'set', 'profile', 'custom');
+      const plan = JSON.parse((await cli(team, 'update', '--dry-run', '--json')).stdout);
+      expect(plan.globalSkills).toBeUndefined();
+
+      const result = await cli(team, 'init', '--scope', 'global');
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('specagile config profile');
+      expect(await globalSkills()).toEqual(CORE_SKILLS);
+      expect(existsSync(path.join(team, '.agents/skills/sa-propose/SKILL.md'))).toBe(true);
+    });
+
+    it('previews an optional switch and refuses to overwrite edits in a script', async () => {
+      await cli(await project('first'), 'init', '--scope', 'global', '--tools', 'claude');
+      const team = await project('team');
+      await cli(team, 'init', '--scope', 'project', '--tools', 'claude');
+      const config = path.join(team, 'specagile/config.yaml');
+      await fs.writeFile(config, 'schema: spec-driven\n');
+      // SpecAgile: onboard, a workflow the core profile leaves out (verify is in it).
+      await cli(team, 'config', 'set', 'workflows', '["propose","explore","apply","update","sync","archive","onboard"]');
+      await cli(team, 'config', 'set', 'profile', 'custom');
+      const skill = globalSkill('sa-propose');
+      const original = readFileSync(skill, 'utf8');
+      await fs.appendFile(skill, '\nmy note');
+      const local = path.join(team, '.agents/skills/sa-propose/SKILL.md');
+      const snapshot = () => [skill, local, config, globalLock()].map(file => readFileSync(file, 'utf8'));
+      const before = snapshot();
+      const plan = JSON.parse((await cli(team, 'update', '--dry-run', '--json')).stdout);
+      expect(plan.asks).toBe(true);
+      expect(plan.globalSkills.write).toBe('possible');
+      expect(plan.globalSkills.toolSelectionPending).toBeUndefined();
+      expect((await cli(team, 'update', '--dry-run')).stdout).toContain('If you switch to global skills');
+      expect(plan.globalSkills.changes).toContainEqual({
+        path: '~/.agents/skills/sa-propose/SKILL.md', action: 'update', edit: 'edited',
+      });
+      expect(plan.changes.some((file: { path: string }) => file.path.startsWith('~/'))).toBe(false);
+      expect(JSON.parse((await cli(team, 'update', '--force', '--dry-run', '--json')).stdout).globalSkills).toBeUndefined();
+      const result = await cli(team, 'init', '--scope', 'global', '--tools', 'claude');
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('~/.agents/skills/sa-propose/SKILL.md');
+      expect(result.stderr).toContain('This project kept its own skills');
+      expect(snapshot()).toEqual(before);
+      expect((await cli(team, 'update')).exitCode).toBe(0);
+      expect(existsSync(path.join(team, '.agents/skills/sa-onboard/SKILL.md'))).toBe(true);
+      expect(existsSync(globalSkill('sa-onboard'))).toBe(false);
+      expect(snapshot()).toEqual(before);
+      expect((await cli(team, 'update', '--force')).exitCode).toBe(0);
+      expect(snapshot()).toEqual(before);
+
+      const extra = path.join(home, '.agents/skills/sa-explore/notes.md');
+      await fs.writeFile(extra, 'mine');
+      expect((await cli(team, 'init', '--scope', 'global', '--tools', 'claude', '--force')).exitCode).toBe(0);
+      expect(readFileSync(skill, 'utf8')).toBe(original);
+      expect(existsSync(local)).toBe(false);
+      expect(readFileSync(extra, 'utf8')).toBe('mine');
+    });
+
+    it('protects unverified references and personal files lost with a skill folder', async () => {
+      await cli(await project('first'), 'init', '--scope', 'global', '--tools', 'claude');
+      const team = await project('team');
+      await cli(team, 'init', '--scope', 'project', '--tools', 'claude');
+      const reference = path.join(home, '.agents/skills/specagile/references/answers.md');
+      const extra = path.join(home, '.agents/skills/specagile/notes.md');
+      await fs.appendFile(reference, '\nmy note');
+      await fs.writeFile(extra, 'mine');
+      await fs.rm(globalLock());
+      const plan = JSON.parse((await cli(home, 'update', '--dry-run', '--json')).stdout);
+      expect(plan.globalSkills.changes).toEqual(expect.arrayContaining([
+        { path: '~/.agents/skills/specagile/references/answers.md', action: 'update', edit: 'unknown' },
+        { path: '~/.agents/skills/specagile/notes.md', action: 'delete', edit: 'unknown' },
+      ]));
+      const result = await cli(team, 'init', '--scope', 'global');
+      expect(result.exitCode).toBe(1);
+      expect(result.stderr).toContain('references/answers.md');
+      expect(result.stderr).toContain('notes.md');
+      expect(readFileSync(reference, 'utf8')).toContain('my note');
+      expect(readFileSync(extra, 'utf8')).toBe('mine');
+      expect(existsSync(path.join(team, '.agents/skills/specagile/SKILL.md'))).toBe(true);
+
+      const forced = JSON.parse((await cli(home, 'update', '--dry-run', '--json', '--force')).stdout);
+      expect(forced.globalSkills.write).toBe('definite');
+      expect(forced.globalSkills.changes).toEqual(expect.arrayContaining(plan.globalSkills.changes));
+      expect(readFileSync(extra, 'utf8')).toBe('mine');
+      expect((await cli(home, 'update', '--force')).exitCode).toBe(0);
+      expect(existsSync(extra)).toBe(false);
+      expect(readFileSync(reference, 'utf8')).not.toContain('my note');
+    });
+
     it('removes the project copies and installs the global ones', async () => {
       const dir = await project('app');
       await cli(dir, 'init', '--scope', 'project', '--tools', 'claude');
@@ -516,6 +813,8 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
     });
 
     it('keeps Copilot and project skills when one of the requested global targets fails, and retries', async () => {
+      // An existing install must survive failure to add Claude's folder.
+      await cli(await project('existing'), 'init', '--scope', 'global', '--tools', 'codex');
       const dir = await project('partial');
       await cli(dir, 'init', '--scope', 'project', '--tools', 'claude,github-copilot', '--copilot-cloud');
       const files = [RELATIVE_CONFIG_FILE, '.github/workflows/copilot-setup-steps.yml', '.github/agents/specagile.agent.md',
@@ -527,7 +826,7 @@ describe('skills installed for this machine', { timeout: 60_000 }, () => {
       const failed = await cli(dir, 'init', '--scope', 'global', '--no-copilot-cloud');
       expect(failed.exitCode).toBe(1);
       expect(files.map(file => readFileSync(path.join(dir, file), 'utf8'))).toEqual(before);
-      expect((await globalSkills()).length).toBeGreaterThan(0);
+      expect(await globalSkills()).toEqual(CORE_SKILLS);
       await fs.rm(blocked);
       const retried = await cli(dir, 'init', '--scope', 'global', '--no-copilot-cloud');
       expect(retried.exitCode, retried.stderr).toBe(0);

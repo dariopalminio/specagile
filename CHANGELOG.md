@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Minor Changes
+
+SpecAgile now includes OpenSpec 2.1.1 to 2.4.1. Their [release notes](https://github.com/Fission-AI/OpenSpec/blob/main/CHANGELOG.md) apply to SpecAgile too, with `specagile` in place of `openspec`, the `sa-*` skill names, and `specagile/config.yaml` and `.specagile.yaml` in place of `openspec/config.yaml` and `.openspec.yaml`. The main ones:
+
+- **Presets.** `specagile preset add <preset...> <repo-or-path>` links presets from a git repo or a local folder in `specagile/config.yaml`, and `specagile preset update` and `specagile preset extract` move them to a newer commit or turn a project's setup into a preset. A new change uses the first linked preset (or the one named with `specagile new change --preset <name>`), records it as `preset:` in `.specagile.yaml`, and gets its schema, context, rules and lifecycle actions. Downloaded collections live in SpecAgile's data folder. See [Presets](docs-lab/customize/presets.md).
+- **Lifecycle actions.** `lifecycle:` in `specagile/config.yaml` attaches actions to the creation, implementation and archive of a change, in `auto` or `suggest` mode; `specagile lifecycle actions` lists them. `sa-propose`, `sa-specify`, `sa-implement`, `sa-archive` and `sa-bulk-archive-change` run them at their checkpoints; `sa-plan`, `sa-tasks` and `sa-audit` run none. See [Lifecycle actions](docs-lab/customize/lifecycle-actions.md).
+- **The `specagile` router skill.** `/specagile` (`$specagile` in Codex) answers questions about your project or hands the request to the skill that does it, the long flow's `sa-specify`, `sa-plan` and `sa-tasks` and the audit `sa-audit` included. It comes with every profile, so the `core` profile now installs 11 skills. An `openspec` router an OpenSpec install put in a project or on the machine is left alone.
+- **Skills install without Git or network.** `specagile init` and `specagile update` install the skill text that comes with the CLI, instead of fetching it from this repository's release tag.
+- **Dedicated store checkouts.** A project that declares `store: { id: <store>, checkout: dedicated }` uses its own checkout of the store, bound with `specagile store bind <path>` and kept in `specagile/.local/`.
+- **Run `specagile update` in each project** to install the router and refresh the skills.
+
 ## 7.1.1
 
 ### Patch Changes

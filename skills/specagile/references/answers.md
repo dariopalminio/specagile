@@ -1,0 +1,43 @@
+# Answers to common questions
+
+Check an answer against the CLI's own help (`openspec <command> --help`) before you rely on a flag.
+
+## Where things live
+
+- `specs/<capability>/spec.md`: how the system behaves today, as requirements with scenarios.
+- `changes/<name>/`: one planned change. Usually `proposal.md`, `specs/` (the spec updates), `design.md` (optional), and `tasks.md`.
+- `changes/archive/`: finished changes.
+- `specagile/config.yaml`: the project's schema, workflow guidance, and linked presets.
+
+## Checking things
+
+- What is in progress: `specagile list`. The specs: `specagile list --specs`.
+- Where one change stands: `specagile status --change "<name>"`.
+- Read a change or a spec: `specagile show "<name>"`.
+- Check the files are well formed: `specagile validate "<name>"`, or `specagile validate --all`.
+- A dashboard of everything: `specagile view`.
+
+## Setting things up
+
+- Set up a project, or add an agent to it: `specagile init`.
+- Choose which skills are installed: `specagile config profile`, then `specagile update` in each project.
+- Refresh the skills after upgrading OpenSpec: `specagile update`.
+- See or change the artifact workflow: `specagile schemas` lists the schemas, `specagile templates` shows where each artifact's template comes from.
+- Use the same setup in several projects: share it as a preset.
+
+### Set up checks and actions
+
+Configure `lifecycle` in the project's `specagile/config.yaml`, or in the selected store's config. Define each action under `actions` with `instructions` and an optional `title` and `description`. Under `triggers`, add `on`, `action` (the action ID), and `mode`.
+
+Choose `on` based on when the user wants the action to run. Use `change.create.before` or `change.create.completed` for creation, `change.apply.before` or `change.apply.completed` for implementation, and `change.archive.before` or `change.archive.completed` for archiving. Create completes before the first planning artifact. Use `auto` to run the action automatically or `suggest` to ask first.
+
+Preserve existing actions and triggers. Confirm the proposed configuration with the user before editing. Validate it with `specagile lifecycle actions`, adding `--store <id>` for a selected store.
+
+## Stores
+
+A store is a separate OpenSpec repository registered on this machine, for specs that live outside the code. `specagile store --help` lists its commands. Most commands accept `--store <id>` to work in a store instead of this project.
+
+## Something is wrong
+
+- Run `specagile doctor` and read what it reports.
+- To tell the maintainers, use `specagile feedback "<message>"`, after the user approves the message.

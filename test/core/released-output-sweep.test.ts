@@ -10,6 +10,8 @@ import {
   pruneEmptyParents,
 } from '../../src/core/released-output-sweep.js';
 import { RELEASED_GENERATED_PATHS } from '../../src/core/shared/released-generated-fingerprints.js';
+import { CommandAdapterRegistry } from '../../src/core/command-generation/index.js';
+import { COMMAND_IDS } from '../../src/core/shared/tool-detection.js';
 import {
   detectLegacyArtifacts,
   legacyCleanupDeletesOnlyReleasedOutput,
@@ -197,6 +199,19 @@ describe('stale released output', () => {
     // Once the move is done, the leftover is swept like any other.
     await fs.rm(path.join(project, '.windsurf/skills'), { recursive: true });
     expect(await findStaleReleasedFiles(project)).toContain(command);
+  });
+
+  // Cleanup looks for old command files where the adapters point. A path no
+  // release wrote would leave those files behind without a word.
+  // SpecAgile: the sweep looks for COMMAND_IDS, the workflows that had a
+  // command file in 1.x; specify, plan and tasks never had one.
+  it('looks for old command files only where a release wrote them', () => {
+    const released = new Set(RELEASED_GENERATED_PATHS);
+    const unknown = CommandAdapterRegistry.getAll().flatMap((adapter) =>
+      COMMAND_IDS.map((workflow) => adapter.getFilePath(workflow).split(path.sep).join('/'))
+        .filter((rel) => !released.has(rel))
+    );
+    expect(unknown).toEqual([]);
   });
 
   it('prunes only the folders its removals emptied', async () => {

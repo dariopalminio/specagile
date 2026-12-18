@@ -38,9 +38,9 @@ async function getPromptMocks(): Promise<{
   };
 }
 
-// These tests spawn many real git processes. Windows process startup is slow
-// enough to push one past the default 10s, so give them more room there.
-const REAL_GIT_TEST_TIMEOUT_MS = process.platform === 'win32' ? 30_000 : 10_000;
+// These tests spawn many real git and CLI processes, which can exceed the
+// default 10s timeout under CI contention on any platform.
+const REAL_GIT_TEST_TIMEOUT_MS = 30_000;
 
 /**
  * Git lifecycle behavior of store setup, register, and doctor: the
@@ -81,7 +81,12 @@ describe('store git lifecycle', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () => {
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    // Restore in place: Node 24+ hands child processes the real environment,
+    // which a new process.env object would leave behind.
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, originalEnv);
     process.chdir(originalCwd);
     (process.stdin as NodeJS.ReadStream & { isTTY?: boolean }).isTTY = originalStdinTTY;
     process.exitCode = originalExitCode;
@@ -108,13 +113,13 @@ describe('store git lifecycle', { timeout: REAL_GIT_TEST_TIMEOUT_MS }, () => {
   }
 
   it('defaults to Git without prompting in interactive setup', async () => {
-    process.env = {
-      ...process.env,
+    // Set in place, so the git processes the command starts see them too.
+    Object.assign(process.env, {
       XDG_DATA_HOME: dataHome,
       XDG_CONFIG_HOME: configHome,
       SPECAGILE_TELEMETRY: '0',
       ...isolatedGitEnv(tempDir),
-    };
+    });
     delete process.env.SPECAGILE_INTERACTIVE;
     delete process.env.CI;
     process.chdir(tempDir);

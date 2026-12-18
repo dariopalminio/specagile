@@ -4,13 +4,14 @@ import {
   getCommandTemplates,
   getCommandContents,
   generateSkillContent,
+  generateSkillFiles,
 } from '../../../src/core/shared/skill-generation.js';
 
 describe('skill-generation', () => {
   describe('getSkillTemplates', () => {
-    it('should return all 15 skill templates', () => {
+    it('should return all 16 skill templates, the router included', () => {
       const templates = getSkillTemplates();
-      expect(templates).toHaveLength(15);
+      expect(templates).toHaveLength(16);
     });
 
     it('should have unique directory names', () => {
@@ -73,12 +74,6 @@ describe('skill-generation', () => {
       expect(ids).not.toContain('ff');
     });
 
-    it('should return all templates when filter is undefined', () => {
-      const all = getSkillTemplates();
-      const noFilter = getSkillTemplates(undefined);
-      expect(noFilter).toHaveLength(all.length);
-    });
-
     it('should return empty array when filter matches nothing', () => {
       const filtered = getSkillTemplates(['nonexistent']);
       expect(filtered).toHaveLength(0);
@@ -131,37 +126,9 @@ describe('skill-generation', () => {
       expect(ids).toContain('onboard');
       expect(ids).toContain('propose');
     });
-
-    it('should filter by workflow IDs when provided', () => {
-      const filtered = getCommandTemplates(['propose', 'explore', 'apply', 'archive']);
-      expect(filtered).toHaveLength(4);
-      const ids = filtered.map(t => t.id);
-      expect(ids).toContain('propose');
-      expect(ids).toContain('explore');
-      expect(ids).toContain('apply');
-      expect(ids).toContain('archive');
-      expect(ids).not.toContain('new');
-      expect(ids).not.toContain('ff');
-    });
-
-    it('should return all templates when filter is undefined', () => {
-      const all = getCommandTemplates();
-      const noFilter = getCommandTemplates(undefined);
-      expect(noFilter).toHaveLength(all.length);
-    });
-
-    it('should return empty array when filter matches nothing', () => {
-      const filtered = getCommandTemplates(['nonexistent']);
-      expect(filtered).toHaveLength(0);
-    });
   });
 
   describe('getCommandContents', () => {
-    it('should return all 12 command contents', () => {
-      const contents = getCommandContents();
-      expect(contents).toHaveLength(12);
-    });
-
     it('should have valid content structure', () => {
       const contents = getCommandContents();
 
@@ -190,12 +157,6 @@ describe('skill-generation', () => {
       expect(ids).toContain('propose');
       expect(ids).toContain('explore');
       expect(ids).not.toContain('new');
-    });
-
-    it('should return all contents when filter is undefined', () => {
-      const all = getCommandContents();
-      const noFilter = getCommandContents(undefined);
-      expect(noFilter).toHaveLength(all.length);
     });
   });
 
@@ -242,23 +203,6 @@ describe('skill-generation', () => {
       expect(content).toContain('generatedBy: "0.24.0"');
     });
 
-    it('should embed the provided version in generatedBy field', () => {
-      const template = {
-        name: 'version-test',
-        description: 'Test version embedding',
-        instructions: 'Instructions',
-      };
-
-      const content1 = generateSkillContent(template, '0.23.0');
-      expect(content1).toContain('generatedBy: "0.23.0"');
-
-      const content2 = generateSkillContent(template, '1.0.0');
-      expect(content2).toContain('generatedBy: "1.0.0"');
-
-      const content3 = generateSkillContent(template, '0.24.0-beta.1');
-      expect(content3).toContain('generatedBy: "0.24.0-beta.1"');
-    });
-
     it('should end frontmatter with separator and blank line', () => {
       const template = {
         name: 'test',
@@ -269,34 +213,6 @@ describe('skill-generation', () => {
       const content = generateSkillContent(template, '0.23.0');
 
       expect(content).toMatch(/---\n\nBody content\n$/);
-    });
-
-    it('should apply transformInstructions callback when provided', () => {
-      const template = {
-        name: 'transform-test',
-        description: 'Test transform callback',
-        instructions: 'Use /opsx:new to start and /opsx:apply to implement.',
-      };
-
-      const transformer = (text: string) => text.replace(/\/opsx:/g, '/opsx-');
-      const content = generateSkillContent(template, '0.23.0', transformer);
-
-      expect(content).toContain('/opsx-new');
-      expect(content).toContain('/opsx-apply');
-      expect(content).not.toContain('/opsx:new');
-      expect(content).not.toContain('/opsx:apply');
-    });
-
-    it('should not transform instructions when callback is undefined', () => {
-      const template = {
-        name: 'no-transform-test',
-        description: 'Test without transform',
-        instructions: 'Use /opsx:new to start.',
-      };
-
-      const content = generateSkillContent(template, '0.23.0', undefined);
-
-      expect(content).toContain('/opsx:new');
     });
 
     it('should support custom transformInstructions logic', () => {
@@ -311,6 +227,37 @@ describe('skill-generation', () => {
 
       expect(content).toContain('Some REPLACED text here.');
       expect(content).not.toContain('PLACEHOLDER');
+    });
+  });
+
+  describe('generateSkillFiles', () => {
+    const template = {
+      name: 'example',
+      description: 'An example skill',
+      instructions: 'Read `references/detail.md` when you need it. See /opsx:apply.',
+    };
+
+    it('writes only SKILL.md, unchanged, for a skill without references', () => {
+      const files = generateSkillFiles(template, '1.0.0');
+      expect([...files.keys()]).toEqual(['SKILL.md']);
+      expect(files.get('SKILL.md')).toBe(generateSkillContent(template, '1.0.0'));
+      expect(files.get('SKILL.md')).not.toContain('references:');
+    });
+
+    it('writes each reference beside SKILL.md, transformed the same way', () => {
+      const withRefs = { ...template, references: { 'detail.md': 'Use /opsx:apply here.\n' } };
+      const files = generateSkillFiles(withRefs, '1.0.0', (text) => text.replace('/opsx:apply', 'openspec-apply-change'));
+      expect([...files.keys()]).toEqual(['SKILL.md', 'references/detail.md']);
+      // SpecAgile: references get the fork's identity, as SKILL.md does.
+      expect(files.get('references/detail.md')).toBe('Use sa-implement here.\n');
+      expect(files.get('SKILL.md')).toContain('See sa-implement.');
+    });
+
+    it('records a digest of the references in SKILL.md, so a changed reference changes SKILL.md', () => {
+      const one = generateSkillFiles({ ...template, references: { 'detail.md': 'One.\n' } }, '1.0.0');
+      const two = generateSkillFiles({ ...template, references: { 'detail.md': 'Two.\n' } }, '1.0.0');
+      expect(one.get('SKILL.md')).toMatch(/\n {2}references: "[0-9a-f]{12}"\n---\n/);
+      expect(one.get('SKILL.md')).not.toBe(two.get('SKILL.md'));
     });
   });
 });

@@ -16,7 +16,7 @@ cd <your-project>
 specagile init
 ```
 
-Select the tools you use. In a new project the skills are installed globally. Run `specagile init --scope project` to keep them in your project repo instead.
+If prompted, select the coding tools you use. SpecAgile installs the skills they need.
 
 **Breaking change for setup scripts.** In 2.0, `specagile init --tools claude` wrote skill files into a new repo. It now installs them on the machine by default. If your script commits skills for teammates or CI, use `specagile init --scope project --tools claude`.
 
@@ -26,17 +26,17 @@ With the skills on this machine, which is the default:
 SpecAgile Setup Complete
 
 Created: Claude Code
-10 skills in ~/.agents/skills/ for every project on this machine
+11 skills in ~/.agents/skills/ for every project on this machine
 Config: specagile/config.yaml (schema: spec-driven)
 ```
 
-With the skills in this project:
+To keep skills in the repo, run `specagile init --scope project` instead. Here’s an example with Claude Code.
 
 ```
 SpecAgile Setup Complete
 
 Created: Claude Code
-10 skills in .agents/skills/ (also in .claude/skills/)
+11 skills in .agents/skills/ (also in .claude/skills/)
 Config: specagile/config.yaml (schema: spec-driven)
 ```
 
@@ -76,8 +76,6 @@ Every project gets three folders at the repo root: `specs/`, `changes/` and `spe
 
 The rest of this section describes a project install. [Install the skills once for every project](#install-the-skills-once-for-every-project) covers the machine-wide one.
 
-Vercel’s installer fetches skills from the OpenSpec GitHub tag that matches your CLI version. Installing or refreshing skills requires Git and access to GitHub. Project installs leave `skills-lock.json` alone.
-
 Init also removes the command files earlier versions generated, and keeps any you edited. A project set up before 1.0 also has older leftovers: folders like `.claude/commands/openspec/`, and OpenSpec marker blocks in files like `CLAUDE.md` and `AGENTS.md`. An interactive init asks before removing them. With `--force`, with `--tools`, or in a non-interactive run, init removes them without asking, including any edits inside those blocks, so back them up first.
 
 ### The planning folders
@@ -102,6 +100,7 @@ These are the OpenSpec workflows, the actions you'll use as you work. Here they 
 
 ```
 .agents/skills/
+├── specagile/               ask for anything; it picks the skill
 ├── sa-explore/              think through an idea first
 ├── sa-propose/              propose a change
 ├── sa-specify/              write a change's proposal and specs
@@ -115,7 +114,7 @@ These are the OpenSpec workflows, the actions you'll use as you work. Here they 
 └── sa-bulk-archive-change/  archive several changes at once (not included by default)
 ```
 
-This is the default set plus one optional workflow. [Profiles](../customize/profiles.md) lists all fifteen.
+This is the default set plus one optional workflow, and the `specagile` router, which comes with every profile. [Profiles](../customize/profiles.md) lists all fifteen workflows.
 
 Each skill is written once, here, no matter how many tools you set up. A tool that doesn't read `.agents/skills/` (Claude Code, Kiro, and others) gets a link to each skill in its own folder, such as `.claude/skills/sa-propose`. Windows project installs use copies that Git can carry to another checkout. [Supported tools](../reference/supported-tools.md#where-skills-go) shows the layout and which tools get links.
 
@@ -156,8 +155,8 @@ Run `specagile update` to refresh the skills for your [workflow profile](../cust
 #### Move an existing project to the global skills
 
 1. Save any edits to built-in skills, and move out any file you added inside a built-in skill folder: update replaces those folders whole. Put team guidance under `rules` or `context` in `specagile/config.yaml`, or give a custom skill its own name.
-2. Run `specagile update` in a terminal. Choose **Switch to global** to install skills on your machine and remove the repo copies. To keep the skills in your project repo, press Enter on **Keep in this project** and commit the updated `specagile/config.yaml`, where OpenSpec saves the choice as `skillsScope: project`. Other checkouts then remember the choice. You can switch later with `specagile init --scope global`.
-3. If you switched to global, commit the removals. After pulling that commit, each teammate runs `specagile update` in a terminal, answers **Yes** to setting up skills on their machine, and selects their tools. In a script or from an agent, they run `specagile init --tools <ids>` instead.
+2. Run `specagile init --scope global` to install the skills on your machine and remove the repo copies.
+3. Commit the removals and any config changes. After pulling, teammates run `specagile update` and follow the prompts.
 
 Keep project skills for GitHub’s hosted Copilot agent. It can read committed files, but it can’t read your home folder. CI jobs that only run `specagile validate` don’t need skills. For jobs that install them, see [SPECAGILE_SKILLS_SCOPE](../reference/configuration/environment-variables.md#specagile_skills_scope).
 

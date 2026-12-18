@@ -62,6 +62,8 @@ const CORE_SKILLS = [
   'sa-sync-specs',
   'sa-tasks',
   'sa-update-change',
+  // The router, installed with every profile.
+  'specagile',
 ];
 
 const OPENSPEC_CORE_SKILLS = [

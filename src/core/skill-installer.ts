@@ -1,21 +1,44 @@
 import { installSkills, removeSkills } from 'skills';
 import { parse, stringify } from 'yaml';
+import { createHash } from 'node:crypto';
 import { promises as fs } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { transformToSharedSkillReferences } from '../utils/command-references.js';
-import { generateSkillContent, getSkillTemplates, stripVolatileFrontmatter } from './shared/skill-generation.js';
-import { PACKAGE_NAME, REPOSITORY_URL } from './fork/identity.js';
+import { generateSkillFiles, getSkillTemplates, stripVolatileFrontmatter } from './shared/skill-generation.js';
+import { REPOSITORY_URL } from './fork/identity.js';
+
+/** SpecAgile: `owner/repo` of the fork, which global installs record as their source. See FORK.md. */
+const SKILLS_REPOSITORY = new URL(REPOSITORY_URL).pathname.replace(/^\/|\/$/g, '');
+
+/**
+ * Whether a global lock entry's source is SpecAgile's: this release's record,
+ * or `owner/repo/skills`, the form releases up to 7.1.1 installed from GitHub.
+ */
+export function isSpecAgileSkillSource(source: unknown): boolean {
+  if (typeof source !== 'string') return false;
+  const repo = source.toLowerCase().replace(/\/skills\/?$/, '');
+  return repo === SKILLS_REPOSITORY.toLowerCase();
+}
 
 export type SkillScope = 'global' | 'project';
 
-const allContents = new Map<string, Map<string, string>>();
-export function expectedSkillContents(version: string, workflows?: readonly string[]) {
-  if (!workflows && allContents.has(version)) return allContents.get(version)!;
-  const contents = new Map(getSkillTemplates(workflows).map(({ template, dirName }) => [
-    dirName, stripVolatileFrontmatter(generateSkillContent(template, version, transformToSharedSkillReferences)),
+const allFiles = new Map<string, Map<string, Map<string, string>>>();
+/** Every file of each skill this release installs, by skill and then by path inside the skill's folder. */
+export function expectedSkillFiles(version: string, workflows?: readonly string[]) {
+  if (!workflows && allFiles.has(version)) return allFiles.get(version)!;
+  const files = new Map(getSkillTemplates(workflows).map(({ template, dirName }) => [
+    dirName,
+    new Map([...generateSkillFiles(template, version, transformToSharedSkillReferences)]
+      .map(([file, text]) => [file, stripVolatileFrontmatter(text)])),
   ]));
-  if (!workflows) allContents.set(version, contents);
-  return contents;
+  if (!workflows) allFiles.set(version, files);
+  return files;
+}
+
+/** Each skill's SKILL.md: what an install is compared with to tell whether it is current. */
+export function expectedSkillContents(version: string, workflows?: readonly string[]) {
+  return new Map([...expectedSkillFiles(version, workflows)].map(([name, files]) => [name, files.get('SKILL.md')!]));
 }
 
 /** Vercel writes Eve a copy with only the frontmatter its agent reads. */
@@ -30,59 +53,108 @@ export function projectSkillText(toolId: string, shared: string): string {
 
 type Targets = { scope: SkillScope; cwd?: string; agents: readonly string[] };
 
-/**
- * SpecAgile: the skills come from the fork's own repository (its `skills/`
- * folder holds the `sa-*` skills), at the fork's release tags. See FORK.md.
- */
-const SKILLS_SOURCE = `${new URL(REPOSITORY_URL).pathname.replace(/^\/|\/$/g, '')}/skills`;
-
-/** The tag the release workflow creates when it publishes a version to npm. */
-const RELEASE_TAG_PREFIX = `${PACKAGE_NAME}@`;
-
-/**
- * The package's error for a failed fetch carries a stack trace in its message.
- * A missing Git gets a sentence that says so; any other error keeps its first
- * lines and loses the trace.
- */
-function readableInstallError(error: unknown): unknown {
-  if (!(error instanceof Error)) return error;
-  // Node's wording, then the standalone binary's.
-  if (/spawn git ENOENT|Executable not found in \$PATH: "git"/.test(error.message)) {
-    return new Error('Git is needed to install the OpenSpec skills, and it is not on your PATH. Install Git and run this again.');
-  }
-  const lines = error.message.split('\n').filter(line => !/^\s+at /.test(line));
-  if (lines.length === error.message.split('\n').length) return error;
-  return new Error(lines.join('\n').trimEnd());
+/** The hash GitHub reports for a skill folder holding these files (paths inside the folder). */
+export function skillFolderHash(files: ReadonlyMap<string, string>): string {
+  const gitObject = (type: string, body: Buffer) =>
+    createHash('sha1').update(`${type} ${body.length}\0`).update(body).digest();
+  const tree = (entries: [string, string][]): Buffer => {
+    const blobs = new Map<string, Buffer>();
+    const dirs = new Map<string, [string, string][]>();
+    for (const [file, text] of entries) {
+      const [head, ...rest] = file.split('/');
+      if (rest.length) dirs.set(head, [...(dirs.get(head) ?? []), [rest.join('/'), text]]);
+      else blobs.set(head, gitObject('blob', Buffer.from(text)));
+    }
+    // Git sorts a folder as if its name ended in `/`.
+    const rows = [
+      ...[...blobs].map(([name, sha]) => ({ key: name, row: Buffer.concat([Buffer.from(`100644 ${name}\0`), sha]) })),
+      ...[...dirs].map(([name, sub]) => ({ key: `${name}/`, row: Buffer.concat([Buffer.from(`40000 ${name}\0`), tree(sub)]) })),
+    ].sort((x, y) => (x.key < y.key ? -1 : x.key > y.key ? 1 : 0));
+    return gitObject('tree', Buffer.concat(rows.map(r => r.row)));
+  };
+  return tree([...files]).toString('hex');
 }
 
-/** Git's wording when the tag asked for is not in the repository. */
-function isMissingRef(error: unknown): boolean {
-  return error instanceof Error && /Remote branch \S+ not found/i.test(error.message);
+export async function readGlobalSkillLock() {
+  const stateHome = process.env.XDG_STATE_HOME;
+  const lockPath = stateHome
+    ? path.join(stateHome, 'skills', '.skill-lock.json')
+    : path.join(os.homedir(), '.agents', '.skill-lock.json');
+  // The package starts over from a lock file it can't read or an older version of it.
+  let lock: { version: number; skills: Record<string, Record<string, unknown>>; dismissed?: unknown } = { version: 3, skills: {}, dismissed: {} };
+  try {
+    const saved = JSON.parse(await fs.readFile(lockPath, 'utf8'));
+    if (typeof saved.version === 'number' && saved.version >= 3 && saved.skills) lock = saved;
+  } catch {
+    // Nothing usable there yet.
+  }
+  return { lockPath, lock };
+}
+
+/**
+ * Records global skills in the `skills` package's lock file as coming from this
+ * release's GitHub tag, which holds the same text, so `npx skills update -g`,
+ * `list` and `remove` treat them like any skill installed from GitHub.
+ */
+async function recordGlobalSkills(names: readonly string[], expected: ReadonlyMap<string, ReadonlyMap<string, string>>, version: string): Promise<void> {
+  if (!names.length) return;
+  const { lockPath, lock } = await readGlobalSkillLock();
+  const now = new Date().toISOString();
+  for (const name of names) {
+    lock.skills[name] = {
+      // SpecAgile: the fork's repository, whose `skills/` holds the same text at this tag.
+      source: SKILLS_REPOSITORY,
+      sourceType: 'github',
+      sourceUrl: `${REPOSITORY_URL}.git`,
+      ref: `v${version}`,
+      skillPath: `skills/${name}/SKILL.md`,
+      skillFolderHash: skillFolderHash(expected.get(name)!),
+      installedAt: lock.skills[name]?.installedAt ?? now,
+      updatedAt: now,
+    };
+  }
+  await fs.mkdir(path.dirname(lockPath), { recursive: true });
+  await fs.writeFile(lockPath, JSON.stringify(lock, null, 2));
 }
 
 export async function installReleaseSkills(targets: Targets, names: string[], version: string): Promise<Map<string, Error>> {
   const failures = new Map<string, Error>();
   if (!names.length) return failures;
-  const install = (ref: string) => installSkills(SKILLS_SOURCE, {
-    ...targets,
-    ref,
-    skills: names,
-    telemetry: false,
-    lockfile: targets.scope === 'global',
-    // Git cannot carry a Windows junction into a teammate's checkout.
-    mode: targets.scope === 'project' && process.platform === 'win32' ? 'copy' : 'auto',
-  });
-  // A release is published under `<package>@<version>`, and `v<version>`
-  // is added afterward. Both name the same commit, so until the short tag
-  // exists the release's own tag is used. Any other failure is reported.
-  const result = await install(`v${version}`).catch((missing: unknown) => {
-    if (!isMissingRef(missing)) throw readableInstallError(missing);
-    return install(`${RELEASE_TAG_PREFIX}${version}`).catch((error: unknown) => {
-      // Neither tag exists: say so in terms of the one people look for.
-      throw isMissingRef(error) ? missing : readableInstallError(error);
+  const expected = expectedSkillFiles(version);
+  // The skills ship inside this package, so installing them needs no network
+  // and always gives the text of the version that is installed.
+  // Absolute, or the installer reads a relative TMPDIR as a GitHub owner/repo.
+  const source = path.resolve(await fs.mkdtemp(path.join(os.tmpdir(), 'openspec-skills-')));
+  let result: Awaited<ReturnType<typeof installSkills>>;
+  try {
+    for (const name of names) {
+      for (const [file, text] of expected.get(name)!) {
+        const target = path.join(source, 'skills', name, file);
+        await fs.mkdir(path.dirname(target), { recursive: true });
+        await fs.writeFile(target, text);
+      }
+    }
+    result = await installSkills(source, {
+      ...targets,
+      skills: names,
+      telemetry: false,
+      lockfile: false,
+      // Git cannot carry a Windows junction into a teammate's checkout.
+      mode: targets.scope === 'project' && process.platform === 'win32' ? 'copy' : 'auto',
     });
-  });
-  const contents = expectedSkillContents(version);
+  } finally {
+    await fs.rm(source, { recursive: true, force: true }).catch(() => undefined);
+  }
+  if (targets.scope === 'global') {
+    await recordGlobalSkills([...new Set(result.installed.map(entry => entry.skill))], expected, version);
+  }
+  const matches = async (dir: string, name: string) => {
+    for (const [file, text] of expected.get(name) ?? []) {
+      const found = await fs.readFile(path.join(dir, file), 'utf8').catch(() => undefined);
+      if (found?.replaceAll('\r\n', '\n') !== text) return false;
+    }
+    return true;
+  };
   for (const failure of result.failed) failures.set(failure.agent, new Error(failure.message));
   for (const skip of result.skipped) failures.set(skip.agent, new Error(`${skip.agent} skipped ${skip.skill}: ${skip.reason}`));
   for (const agent of targets.agents) {
@@ -90,7 +162,7 @@ export async function installReleaseSkills(targets: Targets, names: string[], ve
     for (const name of names) {
       const entry = result.installed.find(target => target.agent === agent && target.skill === name);
       if (entry && targets.scope === 'project') continue;
-      if (entry && (await fs.readFile(path.join(entry.path, 'SKILL.md'), 'utf8')).replaceAll('\r\n', '\n') === contents.get(name)) continue;
+      if (entry && await matches(entry.path, name)) continue;
       failures.set(agent, new Error(`${agent} did not install ${name}`));
       break;
     }

@@ -71,7 +71,7 @@ Then, in your terminal:
 specagile update
 ```
 
-When a newer CLI is out, [`specagile update`](../reference/cli.md#specagile-update) says so, and for an npm install it can run the upgrade for you. Every run refreshes your skills, which never update on their own. With global skills, running it once from any folder is enough, and it prints `✓ The 10 skills for this machine are up to date (v2.1.0)`. With skills kept in a project, run it in each project; a current one prints `✓ All 2 tool(s) up to date (v2.1.0)`.
+When a newer CLI is out, [`specagile update`](../reference/cli.md#specagile-update) says so, and for an npm install it can run the upgrade for you. Every run refreshes your skills, which never update on their own. With global skills, running it once from any folder is enough, and it prints `✓ The 11 skills for this machine are up to date (v2.1.0)`. With skills kept in a project, run it in each project; a current one prints `✓ All 2 tool(s) up to date (v2.1.0)`.
 
 > [!NOTE]
 > A global npm install belongs to one Node installation. Switch Node versions with nvm and the `specagile` command doesn't come along, so install it again under the new version.
@@ -96,7 +96,7 @@ npm uninstall -g specagile
 
 **3. Delete what's left, or keep it.**
 
-- Skills installed for this machine: remove them with `npx skills remove --global`, picking the `sa-` ones, or delete the `sa-*` folders in `~/.agents/skills/` and the `sa-*` links in tool folders like `~/.claude/skills/`.
-- Generated agent files, per project: the `sa-*` skills and `.openspec-target` in `.agents/skills/`, and the `sa-*` links in tool folders like `.claude/skills/`. [Supported tools](../reference/supported-tools.md) lists which tools get links.
+- Skills installed for this machine: remove them with `npx skills remove --global`, picking the `sa-` ones and `specagile`, or delete the `sa-*` and `specagile` folders in `~/.agents/skills/` and their links in tool folders like `~/.claude/skills/`.
+- Generated agent files, per project: the `sa-*` and `specagile` skills and `.openspec-target` in `.agents/skills/`, and their links in tool folders like `.claude/skills/`. [Supported tools](../reference/supported-tools.md) lists which tools get links.
 - The `specs/`, `changes/` and `specagile/` folders: pause first. `specs/` and `changes/archive/` are your record of the system, plain Markdown that reads fine without SpecAgile.
-- Per-machine state: settings in `~/.config/specagile/`; schema overrides and store registrations in `~/.local/share/specagile/` (Windows: `%APPDATA%\specagile`, `%LOCALAPPDATA%\specagile`). They are SpecAgile's alone: OpenSpec keeps its own in `openspec` folders, which removing SpecAgile does not touch. Registrations are pointers; the store repos they point to are untouched.
+- Per-machine state: settings in `~/.config/specagile/`; schema overrides, store registrations and downloaded preset collections in `~/.local/share/specagile/` (Windows: `%APPDATA%\specagile`, `%LOCALAPPDATA%\specagile`). They are SpecAgile's alone: OpenSpec keeps its own in `openspec` folders, which removing SpecAgile does not touch. Registrations are pointers; the store repos they point to are untouched.

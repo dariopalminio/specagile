@@ -14,8 +14,12 @@ import {
 import * as fs from 'fs';
 import { getSchemaDir, listSchemas } from '../../core/artifact-graph/index.js';
 import type { ReferenceIndexEntry } from '../../core/references.js';
+import type { OperationLifecycleFields } from '../../core/lifecycle.js';
 import { isRootSelectionError } from '../../core/root-selection.js';
 import { getChangesDir } from '../../core/fork/layout.js';
+import { isPresetError, PresetError } from '../../core/presets/errors.js';
+import type { Preset } from '../../core/presets/preset.js';
+import { linkedPresetNames, loadLinkedPreset } from '../../core/presets/project.js';
 
 // -----------------------------------------------------------------------------
 // Types
@@ -37,10 +41,12 @@ export interface TaskItem {
   line: number;
 }
 
-export interface ApplyInstructions {
+export interface ApplyInstructions extends OperationLifecycleFields {
   changeName: string;
   changeDir: string;
   schemaName: string;
+  /** Name of the preset this change uses, if any. */
+  preset?: string;
   contextFiles: Record<string, string[]>;
   progress: {
     total: number;
@@ -72,12 +78,21 @@ export interface ApplyInstructions {
   operationGuidance?: string[];
 }
 
-export interface ArchiveInstructions {
+export interface ArchiveInstructions extends OperationLifecycleFields {
   changeName: string;
+  /** Name of the preset this change uses, if any. */
+  preset?: string;
   /** Current project background from the selected root. */
   context?: string;
   /** Current advisory guidance for archive. */
   operationGuidance?: string[];
+}
+
+export interface CreateInstructions extends OperationLifecycleFields {
+  /** Name of the preset the change would use, if any. */
+  preset?: string;
+  /** Current project background from the selected root. */
+  context?: string;
 }
 
 // -----------------------------------------------------------------------------
@@ -95,7 +110,7 @@ export function printJson(payload: unknown): void {
 }
 
 export function statusFromError(error: unknown): ChangeCommandStatus {
-  if (isRootSelectionError(error)) {
+  if (isRootSelectionError(error) || isPresetError(error)) {
     return { ...error.diagnostic };
   }
 
@@ -269,4 +284,25 @@ export function validateSchemaExists(schemaName: string, projectRoot?: string): 
     );
   }
   return schemaName;
+}
+
+/**
+ * Chooses the preset for a new change: the one named by `--preset`, or else
+ * the first one the project links. A change created with `--schema` uses none.
+ */
+export function choosePresetForNewChange(
+  options: { preset?: string; schema?: string },
+  projectRoot: string
+): Preset | undefined {
+  if (options.preset !== undefined && options.schema) {
+    throw new PresetError("Choose either --preset or --schema. They can't be used together.", 'preset_and_schema', {
+      target: 'preset',
+      fix: "Remove --schema to use the preset's schema, or --preset to use no preset.",
+    });
+  }
+  if (options.schema) {
+    return undefined;
+  }
+  const name = options.preset ?? linkedPresetNames(projectRoot)[0];
+  return name === undefined ? undefined : loadLinkedPreset(name, projectRoot);
 }

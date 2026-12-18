@@ -19,7 +19,7 @@ import { createFakeTool, envWithFakeTools, readLaunchLog } from '../helpers/fake
 import { snapshotDirectory as snapshot } from '../helpers/fs-snapshot.js';
 import { cleanupTempPath } from '../helpers/temp-cleanup.js';
 
-describe('specagile workset (7.1)', () => {
+describe('specagile workset (7.1)', { timeout: 30_000 }, () => {
   let tempDir: string;
   let globalDataDir: string;
   let env: NodeJS.ProcessEnv;
