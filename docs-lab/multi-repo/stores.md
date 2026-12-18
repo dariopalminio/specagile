@@ -191,7 +191,7 @@ When you use a store, OpenSpec also has to decide where the artifacts get create
 OpenSpec writes artifacts to one of two places: your project, or the store. It picks in this order, and the first option that applies wins:
 
 1. **`--store <id>` on a command.** Selects the named store. OpenSpec uses the current checkout of that store, then the project's [dedicated checkout](#using-stores-with-git-worktrees) if required, otherwise the registered checkout. If a required dedicated checkout is unavailable, the command fails.
-2. **Your project's `openspec/` folder.** If your project has its own `specs/` or `changes/` folders, OpenSpec uses them.
+2. **Your project.** If your project has `specagile/` and its own `specs/` or `changes/` folders, OpenSpec uses them.
 3. **The `store:` line in your project.** How a store-only project records its store.
 4. **`defaultStore` on your machine.** The fallback when none of the above applies.
 
@@ -201,7 +201,7 @@ When OpenSpec selects a store, it prints `Using OpenSpec root: ...` before the c
 
 ### The `store:` line (store-only projects)
 
-Declare the store in your project's `openspec/config.yaml`:
+Declare the store in your project's `specagile/config.yaml`:
 
 ```yaml
 # web-app/specagile/config.yaml
@@ -271,7 +271,7 @@ The store branches don't have to match the code branches. You or your agent choo
 
 #### Enable dedicated checkouts
 
-The `checkout` setting in your project's `openspec/config.yaml` has two possible values:
+The `checkout` setting in your project's `specagile/config.yaml` has two possible values:
 
 | Value | Which checkout of the store is used? |
 | --- | --- |
@@ -280,12 +280,12 @@ The `checkout` setting in your project's `openspec/config.yaml` has two possible
 
 Leaving out `checkout` or using `store: team-plans` keeps the shared checkout.
 
-To use dedicated checkouts, first [upgrade OpenSpec and refresh your agent skills](../start/installation.md#updating). Run `openspec update` to refresh the skills. Older CLI versions do not support the map form of `store:`.
+To use dedicated checkouts, first [upgrade OpenSpec and refresh your agent skills](../start/installation.md#updating). Run `specagile update` to refresh the skills. Older CLI versions do not support the map form of `store:`.
 
 Then set and commit the following in your code repo:
 
 ```yaml
-# web-app/openspec/config.yaml
+# web-app/specagile/config.yaml
 store:
   id: team-plans
   checkout: dedicated
@@ -301,7 +301,7 @@ You and your agent still commit, pull, push, and merge changes in the store repo
 
 **Before removing a worktree:** ask your agent to check for uncommitted or unpushed changes in its store checkout and preserve them. If the store checkout is inside the worktree, removing the worktree can delete it too.
 
-If you want to choose or change the checkout manually, see [`openspec store bind`](../reference/cli.md#openspec-store-bind) and [`openspec store unbind`](../reference/cli.md#openspec-store-unbind).
+If you want to choose or change the checkout manually, see [`specagile store bind`](../reference/cli.md#specagile-store-bind) and [`specagile store unbind`](../reference/cli.md#specagile-store-unbind).
 
 ### `defaultStore` on your machine
 
@@ -418,4 +418,4 @@ References
 
 - **The shape may change**: command names, flags, and file formats can change between releases. Re-read this page after upgrading.
 - **No sync, by design**: the OpenSpec CLI does not clone, pull, or push your store. A stale checkout shows stale specs until you pull, and references are read from whatever is on disk.
-- **One registered checkout per store name**: registering a second folder under a name that's already registered fails, with a hint to run `openspec store unregister` first. Dedicated checkouts do not need to be registered.
+- **One registered checkout per store name**: registering a second folder under a name that's already registered fails, with a hint to run `specagile store unregister` first. Dedicated checkouts do not need to be registered.

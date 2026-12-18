@@ -184,6 +184,8 @@ Now talk to your AI:
 - **Already know what you want?** Go straight to `/sa-propose <what-you-want-to-build>`.
 - **Want to agree on *what* before *how*?** Use the long flow, `sa-specify` → `sa-plan` → `sa-tasks` → `sa-implement`: `/sa-specify <what-you-want-to-build>` writes the proposal and specs and stops there, so your team can review them; then `/sa-plan` writes the technical design, `/sa-tasks` breaks it into tasks, and `/sa-implement` implements them. `/sa-propose` remains the one-step shortcut that writes every planning artifact at once.
 - **Ready for the pull request?** Run `/sa-audit` to check the change against its Definition of Done and spot drift between the spec and the code. It reports and changes nothing, and running it is up to you.
+- **Not sure which skill you need?** Ask `/specagile`, the router: it checks where your project stands, then answers or hands the request to the right skill. It comes with every profile.
+- **Same setup in many repos?** Share a schema, context, rules and [lifecycle actions](docs-lab/customize/lifecycle-actions.md) as a [preset](docs-lab/customize/presets.md): `specagile preset add <preset> <repo-or-path>` links it in `specagile/config.yaml`, and new changes use it.
 
 All of these are in the default profile. If you want the expanded workflow (`sa-new-change`, `sa-continue-change`, `sa-ff-change`, `sa-bulk-archive-change`, `sa-onboard`), select it with `specagile config profile` and apply with `specagile update`.
 

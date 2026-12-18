@@ -40,14 +40,14 @@ For example, keep your issue tracker up to date when implementation begins. This
 ### Ask your agent
 
 ```text
-/openspec Help me set up a lifecycle action that automatically moves a change's linked Linear issue from Todo to In Progress when implementation begins. Skip changes without a linked issue and don't move issues backward.
+/specagile Help me set up a lifecycle action that automatically moves a change's linked Linear issue from Todo to In Progress when implementation begins. Skip changes without a linked issue and don't move issues backward.
 ```
 
 Your agent should propose the action and its trigger, then ask before editing your configuration.
 
 ### Configure it yourself
 
-Add the following to `openspec/config.yaml` (or your [store's config](../multi-repo/stores.md)):
+Add the following to `specagile/config.yaml` (or your [store's config](../multi-repo/stores.md)):
 
 ```yaml
 lifecycle:
@@ -69,19 +69,19 @@ lifecycle:
 
 Include the issue URL in a change's proposal, then ask your agent to implement the change as usual. Before implementation edits begin, the agent is instructed to update the issue. You don't need to invoke the action separately.
 
-If you already have a `lifecycle:` block, add the action and trigger to it rather than creating a second block. Run `openspec lifecycle actions` to inspect your configuration; add `--store <id>` when targeting a specific store. The command lists actions without executing them.
+If you already have a `lifecycle:` block, add the action and trigger to it rather than creating a second block. Run `specagile lifecycle actions` to inspect your configuration; add `--store <id>` when targeting a specific store. The command lists actions without executing them.
 
 ## What your agent receives
 
 When your agent starts an OpenSpec operation, it reads the instructions for that operation. For Apply, that means a command such as:
 
 ```bash
-openspec instructions apply --change add-rate-limit --json
+specagile instructions apply --change add-rate-limit --json
 ```
 
 OpenSpec resolves the configured actions and includes them in the initial response alongside the normal workflow instructions.
 
-![Instruction delivery flow: when the agent starts Apply, it runs openspec instructions apply; the CLI returns workflow and lifecycle instructions without executing the actions, and the agent handles change.apply.before before implementing the change](../diagrams/lifecycle-instruction-delivery.svg)
+![Instruction delivery flow: when the agent starts Apply, it runs specagile instructions apply; the CLI returns workflow and lifecycle instructions without executing the actions, and the agent handles change.apply.before before implementing the change](../diagrams/lifecycle-instruction-delivery.svg)
 
 The lifecycle portion of the response for the example above looks like this:
 
@@ -105,7 +105,7 @@ The response is shown in part, with the handling instructions abbreviated. OpenS
 
 Both `before` and `completed` actions are loaded when the operation starts. They share the agent's context window with its normal work; they do not automatically start separate sessions. Keep actions focused. For substantial reviews that benefit from fresh context, use a separate workflow.
 
-Create and Archive follow the same delivery pattern through their own instruction commands. See the [CLI reference](../reference/cli.md#openspec-instructions) for the full contract.
+Create and Archive follow the same delivery pattern through their own instruction commands. See the [CLI reference](../reference/cli.md#specagile-instructions) for the full contract.
 
 ## When actions run
 
@@ -155,7 +155,7 @@ These are examples you can adapt to your tools, not integrations built into Open
 You don't need an integration to use lifecycle actions. For example, configure an optional handoff after archiving:
 
 ```text
-/openspec Help me set up a lifecycle action that offers to draft a release-note entry after archiving a change. If I accept, draft it from the archived artifacts for my review without publishing anything.
+/specagile Help me set up a lifecycle action that offers to draft a release-note entry after archiving a change. If I accept, draft it from the archived artifacts for my review without publishing anything.
 ```
 
 ## Writing effective actions
@@ -170,14 +170,14 @@ If an action needs to run an existing script, put the command and instructions f
 
 ## Good to know
 
-- **Execution:** Actions are agent instructions, not background jobs or guaranteed event delivery. Direct CLI commands such as `openspec new change` and `openspec archive` do not run actions.
+- **Execution:** Actions are agent instructions, not background jobs or guaranteed event delivery. Direct CLI commands such as `specagile new change` and `specagile archive` do not run actions.
 - **Enforcement:** An action can ask the agent to pause or report a failure, but OpenSpec does not enforce action results as policy gates. Use CI for checks that must run independently of the agent or block merging.
 - **Repeated and interrupted runs:** Actions may run again when you resume Apply or revisit completed work. OpenSpec does not track action execution or automatically retry failed updates. Resuming an existing change does not replay Create actions, and failed creation skips `change.create.completed`.
-- **Configuration:** Workflows use the action list from their initial instruction read. Config edits apply on the next operation. Run `openspec lifecycle actions` to diagnose invalid configuration; a returned lifecycle error stops the relevant edits.
+- **Configuration:** Workflows use the action list from their initial instruction read. Config edits apply on the next operation. Run `specagile lifecycle actions` to diagnose invalid configuration; a returned lifecycle error stops the relevant edits.
 - **Presets:** If a change uses a [preset](presets.md), the preset's actions run before the project's. An action can't have the same name in both.
 
-After upgrading OpenSpec, run `openspec update` to refresh your skills.
+After upgrading OpenSpec, run `specagile update` to refresh your skills.
 
-See the [configuration reference](../reference/configuration/config-yaml.md#lifecycle) for exact syntax and validation rules, and the [CLI reference](../reference/cli.md#openspec-instructions) for operation-specific behavior.
+See the [configuration reference](../reference/configuration/config-yaml.md#lifecycle) for exact syntax and validation rules, and the [CLI reference](../reference/cli.md#specagile-instructions) for operation-specific behavior.
 
-Building your own workflow? Define a `custom.` hook and use [`openspec lifecycle actions --at <hook>`](../reference/cli.md#openspec-lifecycle-actions) to retrieve its actions from your own skill or orchestrator.
+Building your own workflow? Define a `custom.` hook and use [`specagile lifecycle actions --at <hook>`](../reference/cli.md#specagile-lifecycle-actions) to retrieve its actions from your own skill or orchestrator.

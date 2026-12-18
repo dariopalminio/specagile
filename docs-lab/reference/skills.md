@@ -34,7 +34,7 @@ templates in src/core/templates/workflows/; core set src/core/profiles.ts:14. "O
 is the docs' set label (was "Expanded"; renamed 2026-08-12: the product's only stored
 profile values are core and custom, so "expanded" reads as a third profile). -->
 
-Each skill is a folder. Your agent reads its `SKILL.md` first. Some skills also have a `references/` folder with extra detail. The agent opens a reference only when a task needs it, so a skill can say more without crowding your agent's context. `openspec update` keeps every file in the folder current.
+Each skill is a folder. Your agent reads its `SKILL.md` first. Some skills also have a `references/` folder with extra detail. The agent opens a reference only when a task needs it, so a skill can say more without crowding your agent's context. `specagile update` keeps every file in the folder current.
 
 The skills come in two sets:
 

@@ -4,7 +4,7 @@
 
 ## Location
 
-Each change keeps its metadata at `openspec/changes/<change-name>/.openspec.yaml`, next to its artifacts. Creating a change writes the file with `created` and either `schema` or `preset` filled in.
+Each change keeps its metadata at `changes/<change-name>/.specagile.yaml`, next to its artifacts. Creating a change writes the file with `created` and either `schema` or `preset` filled in.
 
 ## Fields
 
@@ -27,7 +27,7 @@ The workflow schema this change follows. It is set when the change is created an
 
 The name of the [preset](../../customize/presets.md) this change uses. The change gets its schema from the preset, so `schema` isn't needed. If both are set, `schema` is ignored.
 
-The preset must be linked in `openspec/config.yaml`. If it isn't, commands that work on the change stop with an error.
+The preset must be linked in `specagile/config.yaml`. If it isn't, commands that work on the change stop with an error.
 
 ### initiative
 

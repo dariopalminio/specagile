@@ -30,14 +30,14 @@ Your agent runs most of these during the workflow.
 
 | Command | What it does |
 |---|---|
-| [`openspec new`](#openspec-new) | Create a new change directory. |
-| [`openspec status`](#openspec-status) | Artifact completion status for one or every active change. |
-| [`openspec instructions`](#openspec-instructions) | Instructions for creating an artifact or a change, applying, or archiving. |
-| [`openspec lifecycle`](#openspec-lifecycle) | List the lifecycle actions configured for each hook. |
-| [`openspec templates`](#openspec-templates) | Resolved template paths for a schema's artifacts. |
-| [`openspec schemas`](#openspec-schemas) | List available workflow schemas. |
-| [`openspec schema`](#openspec-schema) | Inspect, fork, or create a schema (experimental). |
-| [`openspec preset`](#openspec-preset) | Link presets to a project. |
+| [`specagile new`](#specagile-new) | Create a new change directory. |
+| [`specagile status`](#specagile-status) | Artifact completion status for one or every active change. |
+| [`specagile instructions`](#specagile-instructions) | Instructions for creating an artifact or a change, applying, or archiving. |
+| [`specagile lifecycle`](#specagile-lifecycle) | List the lifecycle actions configured for each hook. |
+| [`specagile templates`](#specagile-templates) | Resolved template paths for a schema's artifacts. |
+| [`specagile schemas`](#specagile-schemas) | List available workflow schemas. |
+| [`specagile schema`](#specagile-schema) | Inspect, fork, or create a schema (experimental). |
+| [`specagile preset`](#specagile-preset) | Link presets to a project. |
 
 **Multi-repo (beta)**
 
@@ -121,7 +121,7 @@ When switching to global skills, OpenSpec installs them before removing the copi
 For new projects, OpenSpec chooses where to install skills in this order.
 
 1. `--scope`
-2. `OPENSPEC_SKILLS_SCOPE`
+2. `SPECAGILE_SKILLS_SCOPE`
 3. The machine's `skillsScope` setting
 
 By default, skills are installed globally unless your tool requires project skills or you enable hosted Copilot.
@@ -167,7 +167,7 @@ specagile update --dry-run   # list what an update would change, and change noth
 
 Update installs the skills that match your current CLI version.
 
-| Where your skills are installed | Where to run `openspec update` |
+| Where your skills are installed | Where to run `specagile update` |
 |---|---|
 | In your project | In that project |
 | Globally | Outside a project or in a project that uses global skills |
@@ -179,10 +179,10 @@ Updating project skills leaves global skills unchanged unless you choose to swit
 Use this command to [move an existing project to global skills](../help/upgrade-to-2-1.md#switch-to-global), even after saving a project preference.
 
 ```bash
-openspec init --scope global
+specagile init --scope global
 ```
 
-If your project has its own skills and you haven't saved a preference, `openspec update` also offers this choice in a terminal. Press Enter to keep skills in the project. Automated updates keep skills where they are.
+If your project has its own skills and you haven't saved a preference, `specagile update` also offers this choice in a terminal. Press Enter to keep skills in the project. Automated updates keep skills where they are.
 
 **Edited global skills**
 
@@ -204,7 +204,7 @@ Declining keeps both your global and project skills unchanged. Use `--force` to 
 | `--dry-run` | Show what would change without writing files or asking questions. Skips the CLI upgrade check. |
 | `--json` | Print the dry-run result as JSON. Requires `--dry-run`. |
 
-Set `OPENSPEC_NO_UPDATE_CHECK=1` to skip the CLI upgrade offer.
+Set `SPECAGILE_NO_UPDATE_CHECK=1` to skip the CLI upgrade offer.
 
 **Previewing an update**
 
@@ -260,7 +260,7 @@ This part of the plan shows an update that could replace an edited global skill.
     "write": "possible",
     "changes": [
       {
-        "path": "~/.agents/skills/openspec-propose/SKILL.md",
+        "path": "~/.agents/skills/sa-propose/SKILL.md",
         "action": "update",
         "edit": "edited"
       }
@@ -316,7 +316,7 @@ Tools: Claude Code
 
 An update that touches an IDE-based tool, such as Cursor or Kiro, ends with `Restart your IDE to refresh skills.`
 
-Without an `openspec/` directory or a global install, update fails.
+Without a `specagile/` directory (or the former `openspec/` one, which update moves) or a global install, update fails.
 
 ```
 ✖ Error: No OpenSpec directory found. Run 'specagile init' first.
@@ -537,8 +537,8 @@ Example: export EDITOR=vim
 ### specagile config profile
 
 ```bash
-openspec config profile        # interactive picker (needs a terminal)
-openspec config profile core   # apply the core profile directly
+specagile config profile        # interactive picker (needs a terminal)
+specagile config profile core   # apply the core profile directly
 ```
 
 **Arguments**
@@ -547,7 +547,7 @@ openspec config profile core   # apply the core profile directly
 |---|---|
 | `name` | Optional profile name. Only `core` exists. It selects the core workflows. |
 
-With no name, an interactive picker shows your current workflows, lets you change them (a checkbox list), prints the diff, and inside an OpenSpec project offers to run `openspec update` for you. Outside a terminal it exits 1:
+With no name, an interactive picker shows your current workflows, lets you change them (a checkbox list), prints the diff, and inside an OpenSpec project offers to run `specagile update` for you. Outside a terminal it exits 1:
 
 ```
 Interactive mode required. Use `specagile config profile core` or set config via environment/flags.
@@ -564,7 +564,7 @@ Config updated. Run `specagile update` in your projects to apply.
 **Exit codes**
 
 - `0`: profile saved, or you kept current settings.
-- `1`: unknown profile, no terminal, or the offered `openspec update` failed.
+- `1`: unknown profile, no terminal, or the offered `specagile update` failed.
 - `130`: picker cancelled with Ctrl-C.
 
 ## specagile list
@@ -865,7 +865,7 @@ With no name and no bulk flag, validate prompts you to pick items. Outside an in
 
 | Flag | Effect |
 |---|---|
-| `--all` | Validate every change and spec, plus the `lifecycle:` block in `openspec/config.yaml` when one exists. |
+| `--all` | Validate every change and spec, plus the `lifecycle:` block in `specagile/config.yaml` when one exists. |
 | `--changes` | Validate every change. |
 | `--specs` | Validate every spec. |
 | `--archived` | Check task completion in archived changes, without validating their applied spec deltas. |
@@ -894,7 +894,7 @@ With `--all` and a `lifecycle:` block in config.yaml, the run adds a `config/lif
 ✗ config/lifecycle
   ✗ [ERROR] lifecycle: lifecycle.triggers[1] sets 'policy', which is not supported yet. Remove it: triggers support 'mode' (suggest or auto) only.
 Totals: 1 passed, 1 failed (2 items)
-Details: openspec lifecycle actions
+Details: specagile lifecycle actions
 ```
 
 `--changes`, `--specs`, and single-item runs never check `lifecycle:`.
@@ -1223,7 +1223,7 @@ created: 2026-08-11
 
 In a project that links [presets](../customize/presets.md), the file has `preset` in place of `schema`.
 
-Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write them later, and `openspec status` tells you which one is next.
+Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write them later, and `specagile status` tells you which one is next.
 
 **Arguments**
 
@@ -1236,8 +1236,8 @@ Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write the
 | Flag | Effect |
 |---|---|
 | `--description <text>` | Also create a `README.md` in the change directory with this text. |
-| `--goal <text>` | Store a `goal:` line in `.openspec.yaml`. |
-| `--preset <name>` | [Preset](../customize/presets.md) for the change. Default: the first one linked in `openspec/config.yaml`. |
+| `--goal <text>` | Store a `goal:` line in `.specagile.yaml`. |
+| `--preset <name>` | [Preset](../customize/presets.md) for the change. Default: the first one linked in `specagile/config.yaml`. |
 | `--schema <name>` | Workflow schema for the change, with no preset. Default: `spec-driven`, the only schema that ships. Can't be combined with `--preset`. |
 | `--json` | Print the created change as JSON instead of text. |
 | `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
@@ -1252,7 +1252,7 @@ Next: specagile status --change add-caching
 
 If the change uses a preset, a `Preset:` line follows `Schema:`, and the JSON below has a `preset` field in `change`.
 
-When no `openspec/` directory was found, `new change` creates one where you are and says so:
+When no `specagile/` directory was found, `new change` creates the project folders where you are and says so:
 
 ```
 Created change 'add-caching' at changes/add-caching/
@@ -1346,7 +1346,7 @@ Next: specagile instructions design --change "add-rate-limit" --json
 
 If the change uses a [preset](../customize/presets.md), a `Preset:` line follows `Schema:`, and the JSON has a `preset` field.
 
-The `Next:` line names the one command that moves the change forward, so `openspec status` is enough to pick a change back up in a fresh session. It names the next ready artifact while planning is unfinished, and `openspec instructions apply` once every planning artifact exists:
+The `Next:` line names the one command that moves the change forward, so `specagile status` is enough to pick a change back up in a fresh session. It names the next ready artifact while planning is unfinished, and `specagile instructions apply` once every planning artifact exists:
 
 ```
 [x] proposal
@@ -1431,10 +1431,10 @@ If one change can't load, the batch continues. Its entry contains `changeName` a
 Prints instructions for creating an artifact or a change, applying, or archiving. Your agent runs this during the workflow to fetch the instruction text for its next step.
 
 ```bash
-openspec instructions create                             # inputs for creating a new change
-openspec instructions proposal --change add-rate-limit   # how to write one artifact
-openspec instructions apply --change add-rate-limit      # how to implement the change
-openspec instructions archive --change add-rate-limit    # inputs for archiving
+specagile instructions create                             # inputs for creating a new change
+specagile instructions proposal --change add-rate-limit   # how to write one artifact
+specagile instructions apply --change add-rate-limit      # how to implement the change
+specagile instructions archive --change add-rate-limit    # inputs for archiving
 ```
 
 **Arguments**
@@ -1449,7 +1449,7 @@ openspec instructions archive --change add-rate-limit    # inputs for archiving
 |---|---|
 | `--change <id>` | The change to generate instructions for. Required, except for `create`. |
 | `--schema <name>` | Override the change's schema. With `create`, use no preset. |
-| `--preset <name>` | Only for `create`: the [preset](../customize/presets.md) the change will use. Default: the first one linked in `openspec/config.yaml`. Can't be combined with `--schema`. |
+| `--preset <name>` | Only for `create`: the [preset](../customize/presets.md) the change will use. Default: the first one linked in `specagile/config.yaml`. Can't be combined with `--schema`. |
 | `--json` | Print a structured object instead of text. |
 | `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
@@ -1565,18 +1565,18 @@ When the `lifecycle:` block is invalid, the output carries `lifecycleError` inst
 - `0`: instructions printed.
 - `1`: unknown artifact, unknown change, unknown schema, a preset that isn't linked, or missing `--change`. Each error lists the valid values. `create` exits 1 when no OpenSpec root is found.
 
-## openspec lifecycle
+## specagile lifecycle
 
-Inspects the [lifecycle actions](../customize/lifecycle-actions.md) configured under `lifecycle:` in `openspec/config.yaml`. It has one subcommand.
+Inspects the [lifecycle actions](../customize/lifecycle-actions.md) configured under `lifecycle:` in `specagile/config.yaml`. It has one subcommand.
 
-### openspec lifecycle actions
+### specagile lifecycle actions
 
 Lists the configured actions by hook. It runs nothing and launches no agent.
 
 ```bash
-openspec lifecycle actions                                    # every hook with a trigger
-openspec lifecycle actions --at change.apply.before           # one hook, with instructions
-openspec lifecycle actions --at change.apply.before --json    # one hook, for skills and scripts
+specagile lifecycle actions                                    # every hook with a trigger
+specagile lifecycle actions --at change.apply.before           # one hook, with instructions
+specagile lifecycle actions --at change.apply.before --json    # one hook, for skills and scripts
 ```
 
 **Options**
@@ -1598,7 +1598,7 @@ change.apply.before
   1. check-requirements (suggest): Check linked requirements before implementation
      Flag missing or conflicting requirements from the linked issue.
 
-Show one hook with its instructions: openspec lifecycle actions --at <hook>
+Show one hook with its instructions: specagile lifecycle actions --at <hook>
 ```
 
 With nothing configured it prints `No lifecycle actions are configured.` and exits 0. With `--json` it returns `root` and `hooks`, a list of `{ hook, actions }`.
@@ -1641,7 +1641,7 @@ An invalid hook name or an invalid `lifecycle:` block prints each problem and a 
 
 ```text
 Error: lifecycle.triggers[1] sets 'policy', which is not supported yet. Remove it: triggers support 'mode' (suggest or auto) only.
-Fix: Fix lifecycle: in /Users/you/projects/my-app/openspec/config.yaml, then check it with openspec lifecycle actions.
+Fix: Fix lifecycle: in /Users/you/projects/my-app/specagile/config.yaml, then check it with specagile lifecycle actions.
 ```
 
 With `--json`, failures return a `status` list instead of `actions`. Each entry has a `code`. Hook errors use `invalid_lifecycle_hook`, and config errors use `invalid_lifecycle_config`. Root-selection errors use their own codes, such as `no_root_with_registered_stores` when no local root exists and registered stores are present.
@@ -1954,14 +1954,14 @@ specagile/schemas/my-schema/
 
 `schema.yaml` wires the selected artifacts with their dependencies. When `tasks` is included it also gets an `apply` phase that tracks `tasks.md`. Use the schema with `specagile new --schema my-schema`.
 
-## openspec preset
+## specagile preset
 
 Links [presets](../customize/presets.md) to a project.
 
 ```bash
-openspec preset add strict-tdd https://github.com/acme/openspec-presets   # link a preset
-openspec preset update                                                    # move to the latest version
-openspec preset extract strict-tdd ../openspec-presets                    # make a preset from your project
+specagile preset add strict-tdd https://github.com/acme/openspec-presets   # link a preset
+specagile preset update                                                    # move to the latest version
+specagile preset extract strict-tdd ../openspec-presets                    # make a preset from your project
 ```
 
 | Subcommand | What it does |
@@ -1972,12 +1972,12 @@ openspec preset extract strict-tdd ../openspec-presets                    # make
 
 In a repo that selects a store with `store:`, these commands change the store's config.
 
-### openspec preset add
+### specagile preset add
 
-Links presets in `openspec/config.yaml`.
+Links presets in `specagile/config.yaml`.
 
 ```bash
-openspec preset add strict-tdd lightweight-tdd https://github.com/acme/openspec-presets
+specagile preset add strict-tdd lightweight-tdd https://github.com/acme/openspec-presets
 ```
 
 **Arguments**
@@ -1987,7 +1987,7 @@ openspec preset add strict-tdd lightweight-tdd https://github.com/acme/openspec-
 | `preset` | The name of a preset. Give one or more. |
 | `repo-or-path` | The preset collection: the URL of a git repo, or the path of a folder on your machine. |
 
-A repo is linked at the latest commit on its default branch. If the project already links that repo, its commit stays the same. To link a preset that's newer than that commit, run [`openspec preset update`](#openspec-preset-update) first.
+A repo is linked at the latest commit on its default branch. If the project already links that repo, its commit stays the same. To link a preset that's newer than that commit, run [`specagile preset update`](#specagile-preset-update) first.
 
 A folder is linked by the kind of path you give. A relative path is saved as the folder's path from the folder that holds `config.yaml`, and an absolute path is saved as it is.
 
@@ -2005,16 +2005,16 @@ New changes now use the preset strict-tdd instead of the schema spec-driven.
 - `0`: the presets are linked.
 - `1`: a preset couldn't be downloaded or used, or its name is taken. `config.yaml` is unchanged.
 
-### openspec preset update
+### specagile preset update
 
 Moves linked presets to the latest commit on their repo's default branch.
 
 ```bash
-openspec preset update                                          # every linked repo
-openspec preset update https://github.com/acme/openspec-presets # one repo
+specagile preset update                                          # every linked repo
+specagile preset update https://github.com/acme/openspec-presets # one repo
 ```
 
-Presets linked from a local folder stay as they are. [`openspec update`](#openspec-update) doesn't update presets.
+Presets linked from a local folder stay as they are. [`specagile update`](#specagile-update) doesn't update presets.
 
 **Output**
 
@@ -2046,12 +2046,12 @@ index 0b9d9f4..0f1c7aa 100644
 - `0`: the presets are up to date.
 - `1`: a repo couldn't be reached, or its latest version of a preset can't be used. `config.yaml` is unchanged.
 
-### openspec preset extract
+### specagile preset extract
 
 Moves a project's setup into a new preset, and links the preset.
 
 ```bash
-openspec preset extract strict-tdd ../openspec-presets
+specagile preset extract strict-tdd ../openspec-presets
 ```
 
 **Arguments**
@@ -2064,7 +2064,7 @@ openspec preset extract strict-tdd ../openspec-presets
 | Part of the setup | What happens |
 |---|---|
 | `rules`, `operations`, `lifecycle` | Moved to the preset. |
-| The default schema | Moved to the preset collection if it's in `openspec/schemas/`, or copied if it's in your machine-wide folder. |
+| The default schema | Moved to the preset collection if it's in `specagile/schemas/`, or copied if it's in your machine-wide folder. |
 | `context`, other schemas | Stay in the project. |
 | Changes in progress | Those that use the default schema switch to the preset. |
 
@@ -2075,7 +2075,7 @@ Created the preset strict-tdd: /Users/you/openspec-presets/presets/strict-tdd.ya
 Changes that now use it: add-login
 
 The preset is linked by its path, which works only on this machine. Once you push /Users/you/openspec-presets to a git repo, link it from there:
-  openspec preset add strict-tdd <repo>
+  specagile preset add strict-tdd <repo>
 ```
 
 Changes that don't switch lose the moved settings. OpenSpec lists them in a warning.
@@ -2085,7 +2085,7 @@ Changes that don't switch lose the moved settings. OpenSpec lists them in a warn
 - `0`: the preset is created and linked.
 - `1`: the preset's name or schema is taken, or the project's config isn't valid. Nothing is changed.
 
-## openspec store
+## specagile store
 
 Creates and manages stores: standalone OpenSpec repos registered on your machine.
 
@@ -2228,15 +2228,15 @@ Unregistered store: design-system
 Files kept at: /Users/you/stores/design-system
 ```
 
-### openspec store bind
+### specagile store bind
 
 Records the store checkout this project directory uses.
 
 ```bash
-openspec store bind openspec/.local/team-plans
+specagile store bind openspec/.local/team-plans
 ```
 
-The project's `openspec/config.yaml` must declare the store with [`checkout: dedicated`](configuration/config-yaml.md#store). Run it from the project root or any subfolder.
+The project's `specagile/config.yaml` must declare the store with [`checkout: dedicated`](configuration/config-yaml.md#store). Run it from the project root or any subfolder.
 
 **Arguments**
 
@@ -2250,7 +2250,7 @@ The project's `openspec/config.yaml` must declare the store with [`checkout: ded
 |---|---|
 | `--json` | Print the result as JSON. |
 
-The binding is stored locally in `openspec/.local/store-checkout.yaml`.
+The binding is stored locally in `specagile/.local/store-checkout.yaml`.
 
 **Output**
 
@@ -2278,20 +2278,20 @@ Each failure exits 1 and writes no binding.
 
 | Code | Cause |
 |---|---|
-| `store_bind_no_project` | No `openspec/` project above the current directory. |
+| `store_bind_no_project` | No `specagile/` project above the current directory. |
 | `store_bind_not_dedicated` | The project doesn't declare a store with `checkout: dedicated`. |
 | `store_bind_not_a_pointer_project` | The project has its own `specs/` or `changes/` folders. |
 | `store_bind_not_a_checkout` | `path` doesn't exist, or isn't a healthy OpenSpec root whose `.openspec-store/store.yaml` names the declared store. |
 | `store_bind_registered_checkout` | `path` is the registered checkout of the store. |
-| `store_bind_already_bound` | The project already has a binding to another path, or one that can't be read. Run `openspec store unbind` first. |
+| `store_bind_already_bound` | The project already has a binding to another path, or one that can't be read. Run `specagile store unbind` first. |
 | `store_checkout_project_mismatch` | The command ran in a Git checkout nested inside the project. |
 
-### openspec store unbind
+### specagile store unbind
 
 Unbinds the store checkout from this project without deleting any files.
 
 ```bash
-openspec store unbind
+specagile store unbind
 ```
 
 **Options**
@@ -2317,7 +2317,7 @@ Removed the store checkout binding for /Users/you/work/web-app. The checkout at 
 
 With no binding, it exits 0 and prints `No store checkout binding for <project>.`
 
-### openspec store remove
+### specagile store remove
 
 Forgets the registration and deletes the folder.
 
@@ -2472,7 +2472,7 @@ Root
 **Exit codes**
 
 - `0`: the report printed, including when it lists issues.
-- `1`: no root resolved (no `openspec/` above your cwd and no `--store`), an unknown `--store` id, or a dedicated project with no usable binding.
+- `1`: no root resolved (no `specagile/` above your cwd and no `--store`), an unknown `--store` id, or a dedicated project with no usable binding.
 
 ## specagile context
 

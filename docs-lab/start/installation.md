@@ -96,8 +96,7 @@ npm uninstall -g specagile
 
 **3. Delete what's left, or keep it.**
 
-- Skills installed for this machine: remove them with `npx skills remove --global`, picking the `openspec-` ones, or delete the `openspec-*` folders in `~/.agents/skills/` and the `openspec-*` links in tool folders like `~/.claude/skills/`.
-- Generated agent files, per project: the `openspec-*` skills and `.openspec-target` in `.agents/skills/`, and the `openspec-*` links in tool folders like `.claude/skills/`. [Supported tools](../reference/supported-tools.md) lists which tools get links.
-- Leftovers from older versions: marker blocks in `CLAUDE.md` or `AGENTS.md` (delete the block, keep the file) and `opsx-*.md` prompts in `~/.codex/prompts`.
-- The `openspec/` folder: pause first. `specs/` and `changes/archive/` are your record of the system, plain Markdown that reads fine without OpenSpec.
-- Per-machine state: settings and the telemetry id in `~/.config/openspec/`; schema overrides, store registrations, downloaded preset collections, and the standalone install's built-in schemas (`binary-schemas/`) in `~/.local/share/openspec/` (Windows: `%APPDATA%\openspec`, `%LOCALAPPDATA%\openspec`). Registrations are pointers; the store repos they point to are untouched.
+- Skills installed for this machine: remove them with `npx skills remove --global`, picking the `sa-` ones and `specagile`, or delete the `sa-*` and `specagile` folders in `~/.agents/skills/` and their links in tool folders like `~/.claude/skills/`.
+- Generated agent files, per project: the `sa-*` and `specagile` skills and `.openspec-target` in `.agents/skills/`, and their links in tool folders like `.claude/skills/`. [Supported tools](../reference/supported-tools.md) lists which tools get links.
+- The `specs/`, `changes/` and `specagile/` folders: pause first. `specs/` and `changes/archive/` are your record of the system, plain Markdown that reads fine without SpecAgile.
+- Per-machine state: settings in `~/.config/specagile/`; schema overrides, store registrations and downloaded preset collections in `~/.local/share/specagile/` (Windows: `%APPDATA%\specagile`, `%LOCALAPPDATA%\specagile`). They are SpecAgile's alone: OpenSpec keeps its own in `openspec` folders, which removing SpecAgile does not touch. Registrations are pointers; the store repos they point to are untouched.

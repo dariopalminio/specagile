@@ -50,7 +50,7 @@ Si se añade una ruta, actualizar también la tabla de `FORK.md`:
 
 ## Alcance del fork
 
-Upstream (2.1.0) no trae `specify` ni `plan`. Estado del fork:
+El fork está sincronizado con upstream 2.4.1, que no trae `specify` ni `plan`. Estado del fork:
 
 - Implementado: skills `sa-specify` y `sa-plan` (solo skills, perfil `core`; ver
   "Workflows added by this fork" en `FORK.md`). Separan la especificación del
@@ -65,16 +65,27 @@ Upstream (2.1.0) no trae `specify` ni `plan`. Estado del fork:
   `COMMAND_IDS`.
 - Ya los trae upstream, no son cambios del fork: `archive --skip-specs` y
   `skip_specs: true` en los metadatos del change (`.specagile.yaml` en el fork;
-  upstream lo llama `.openspec.yaml`).
+  upstream lo llama `.openspec.yaml`), las acciones de ciclo de vida
+  (`lifecycle:`, `specagile lifecycle actions`) y los presets
+  (`specagile preset add|update|extract`, `preset:` en `.specagile.yaml`). El
+  fork solo adapta rutas y nombres; ver "Lifecycle actions and presets" en
+  `FORK.md`.
+- El router de upstream (skill `openspec`) se instala como `specagile`, desde
+  `src/core/templates/workflows/router-fork.ts`; ver "The router skill" en
+  `FORK.md`. No tiene nombre anterior: nunca se migra ni se borra un `openspec`.
 - Paquete npm propio: `specagile` (`npm install -g specagile`), versión 2.1.0.
   Sin instalación standalone (`specagile install` solo indica npm) y sin
   telemetría; los enlaces y `feedback` van a `github.com/dariopalminio/specagile`.
   Publicar (`npm publish`) lo hace el mantenedor; no publicar desde un agente.
-- Desde 2.1, `init`/`update` descargan los skills de `skills/` en
-  `github.com/dariopalminio/specagile` en el tag `v<versión>` (o
-  `specagile@<versión>`), vía el paquete `skills` (`src/core/skill-installer.ts`).
-  Cada release necesita ese tag en un commit cuyo `skills/` coincida con el
-  paquete; crear tags y publicar lo hace el mantenedor.
+- Desde upstream 2.2, `init`/`update` instalan los skills con el texto que
+  genera la CLI, sin Git ni red, vía el paquete `skills`
+  (`src/core/skill-installer.ts`). La instalación global registra
+  `dariopalminio/specagile` en el tag `v<versión>` en el lock de `skills`, para
+  `npx skills update -g`: cada release debería tener ese tag en un commit cuyo
+  `skills/` coincida con el paquete. Crear tags y publicar lo hace el mantenedor.
+- Sincronizar con un release de upstream:
+  `node scripts/fork/sync-upstream.mjs --tag v<versión>` (trae el tag sin pisar
+  los tags del fork).
 - Identidad SpecAgile (CLI `specagile`, skills `sa-*`): la fuente única es
   `src/core/fork/identity.ts`; ver "SpecAgile identity" en `FORK.md`. No editar
   las plantillas de upstream (`src/core/templates/workflows/`): la identidad se

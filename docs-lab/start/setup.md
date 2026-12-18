@@ -16,7 +16,7 @@ cd <your-project>
 specagile init
 ```
 
-If prompted, select the coding tools you use. OpenSpec installs the skills they need.
+If prompted, select the coding tools you use. SpecAgile installs the skills they need.
 
 **Breaking change for setup scripts.** In 2.0, `specagile init --tools claude` wrote skill files into a new repo. It now installs them on the machine by default. If your script commits skills for teammates or CI, use `specagile init --scope project --tools claude`.
 
@@ -30,7 +30,7 @@ Created: Claude Code
 Config: specagile/config.yaml (schema: spec-driven)
 ```
 
-To keep skills in the repo, run `openspec init --scope project` instead. Here’s an example with Claude Code.
+To keep skills in the repo, run `specagile init --scope project` instead. Here’s an example with Claude Code.
 
 ```
 SpecAgile Setup Complete
@@ -154,9 +154,9 @@ Run `specagile update` to refresh the skills for your [workflow profile](../cust
 
 #### Move an existing project to the global skills
 
-1. Save any edits to built-in skills, and move out any file you added inside a built-in skill folder: update replaces those folders whole. Put team guidance under `rules` or `context` in `openspec/config.yaml`, or give a custom skill its own name.
-2. Run `openspec init --scope global` to install the skills on your machine and remove the repo copies.
-3. Commit the removals and any config changes. After pulling, teammates run `openspec update` and follow the prompts.
+1. Save any edits to built-in skills, and move out any file you added inside a built-in skill folder: update replaces those folders whole. Put team guidance under `rules` or `context` in `specagile/config.yaml`, or give a custom skill its own name.
+2. Run `specagile init --scope global` to install the skills on your machine and remove the repo copies.
+3. Commit the removals and any config changes. After pulling, teammates run `specagile update` and follow the prompts.
 
 Keep project skills for GitHub’s hosted Copilot agent. It can read committed files, but it can’t read your home folder. CI jobs that only run `specagile validate` don’t need skills. For jobs that install them, see [SPECAGILE_SKILLS_SCOPE](../reference/configuration/environment-variables.md#specagile_skills_scope).
 

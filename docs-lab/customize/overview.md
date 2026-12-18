@@ -28,7 +28,7 @@ Config and schemas are two levels of customization. Pick by how hands-on you wan
 flowchart LR
     config["Project configuration<br/>(config.yaml)"]
     lifecycle["Lifecycle actions<br/>(lifecycle: in config.yaml)"]
-    schema["Fork a schema<br/>(openspec schema fork)"]
+    schema["Fork a schema<br/>(specagile schema fork)"]
     a["The workflows should know my stack and conventions"] --> config
     b["One artifact needs an extra rule, like tasks always including tests"] --> config
     e["A discrete action should run at a specific checkpoint"] --> lifecycle

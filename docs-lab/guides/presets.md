@@ -14,14 +14,14 @@ The [Presets](../customize/presets.md) page shows how to create and link a prese
 | One plan for a feature that touches several repos | A [store](../multi-repo/stores.md) |
 | Both | A store that links presets |
 
-You can add presets to a store in its `openspec/config.yaml`. A repo that points to the store can't link to presets in its own `config.yaml`.
+You can add presets to a store in its `specagile/config.yaml`. A repo that points to the store can't link to presets in its own `config.yaml`.
 
 ## Decide what goes in a preset
 
 A change gets its preset's settings, then the repo's own. Split them like this:
 
 - **In the preset**: the schema, rules, operation guidance, and lifecycle actions that every repo follows.
-- **In each repo's `openspec/config.yaml`**: `context` that describes that repo, and rules only that repo needs.
+- **In each repo's `specagile/config.yaml`**: `context` that describes that repo, and rules only that repo needs.
 
 Give the preset's lifecycle actions names a repo won't pick, such as `acme-run-tests`. If a preset and a repo use the same name, your agent stops and tells you.
 
@@ -42,7 +42,7 @@ Put the preset most changes use first. New changes use it unless you [name anoth
 
 Keep the presets in one preset collection. Each repo then tracks one commit for all of them.
 
-To link a preset you added to the preset collection later, run `openspec preset update` in the repo first. Then run `openspec preset add`.
+To link a preset you added to the preset collection later, run `specagile preset update` in the repo first. Then run `specagile preset add`.
 
 ## Roll it out to a repo
 
@@ -53,16 +53,16 @@ To link a preset you added to the preset collection later, run `openspec preset 
 **3. Try it from a clone.** Link the preset from a folder on your machine, then create a change:
 
 ```bash
-openspec preset add strict-tdd ../openspec-presets
-openspec new change try-preset
+specagile preset add strict-tdd ../openspec-presets
+specagile new change try-preset
 ```
 
 The output has a `Preset:` line that names the preset.
 
-**4. Link the repo.** Run the command again with the preset collection's URL, and commit `openspec/config.yaml`:
+**4. Link the repo.** Run the command again with the preset collection's URL, and commit `specagile/config.yaml`:
 
 ```bash
-openspec preset add strict-tdd https://github.com/acme/openspec-presets
+specagile preset add strict-tdd https://github.com/acme/openspec-presets
 ```
 
 Changes already in progress stay as they are. Only new changes use the preset.
@@ -73,14 +73,14 @@ A repo keeps the commit it linked until someone updates it. A change to a preset
 
 **1. Change the preset collection.** Review the pull request the way you review code. Agents follow a preset's instructions, and run its `auto` lifecycle actions without asking.
 
-**2. Update each repo.** Run this in the repo, and commit `openspec/config.yaml`:
+**2. Update each repo.** Run this in the repo, and commit `specagile/config.yaml`:
 
 ```bash
-openspec preset update
+specagile preset update
 ```
 
 It prints what changed in the presets. Put that in the pull request.
 
 **3. Merge.** Changes in progress in that repo use the new version from then on.
 
-Don't rename or delete a preset that repos link. `openspec preset update` stops in those repos, and leaves `openspec/config.yaml` unchanged.
+Don't rename or delete a preset that repos link. `specagile preset update` stops in those repos, and leaves `specagile/config.yaml` unchanged.

@@ -77,7 +77,7 @@ store:
 | `checkout` | `shared` or `dedicated` | No | Which checkout of the store this project uses. Default `shared`. |
 
 - **`shared`**: use the registered checkout (default). A plain `store: team-plans` means the same.
-- **`dedicated`**: use a checkout bound to this project with [`openspec store bind`](../cli.md#openspec-store-bind).
+- **`dedicated`**: use a checkout bound to this project with [`specagile store bind`](../cli.md#specagile-store-bind).
 
 Unknown keys or checkout values are invalid. Older CLI versions do not support the map form.
 
@@ -164,15 +164,15 @@ Any of these makes the whole `lifecycle:` block invalid:
 
 An invalid block loads no actions:
 
-- `openspec lifecycle actions` exits 1 and lists each problem.
-- `openspec validate --all` reports the problems on a failing `config/lifecycle` item and exits 1.
-- `openspec instructions create`, `openspec instructions apply --change <id>`, and `openspec instructions archive --change <id>` report the invalid block and still exit 0. With `--json`, they return `lifecycleError` in place of `lifecycle` and leave the rest of the output unchanged. In text mode, they print the problems under `### Lifecycle Config Error`.
+- `specagile lifecycle actions` exits 1 and lists each problem.
+- `specagile validate --all` reports the problems on a failing `config/lifecycle` item and exits 1.
+- `specagile instructions create`, `specagile instructions apply --change <id>`, and `specagile instructions archive --change <id>` report the invalid block and still exit 0. With `--json`, they return `lifecycleError` in place of `lifecycle` and leave the rest of the output unchanged. In text mode, they print the problems under `### Lifecycle Config Error`.
 
-Commands that do not use lifecycle configuration (such as `openspec list`, `openspec status`, `openspec archive`, and artifact-specific `openspec instructions <artifact> --change <id>`) ignore the `lifecycle:` block, valid or not.
+Commands that do not use lifecycle configuration (such as `specagile list`, `specagile status`, `specagile archive`, and artifact-specific `specagile instructions <artifact> --change <id>`) ignore the `lifecycle:` block, valid or not.
 
 #### Stores
 
-For a project whose root is a [store](../../multi-repo/stores.md), `lifecycle:` is read from the store's `openspec/config.yaml` only. Repo and store configs are never merged.
+For a project whose root is a [store](../../multi-repo/stores.md), `lifecycle:` is read from the store's `specagile/config.yaml` only. Repo and store configs are never merged.
 
 A repo `config.yaml` that selects the store with `store:` can't carry `lifecycle:`. A block there is reported as invalid, with a message to move it into the store's config.
 
@@ -219,18 +219,18 @@ OpenSpec uses Git to download each commit once, into a `presets` folder in its d
 
 | Platform | Folder |
 | --- | --- |
-| macOS, Linux | `~/.local/share/openspec/presets/` |
+| macOS, Linux | `~/.local/share/specagile/presets/` |
 | Windows | `%LOCALAPPDATA%\openspec\presets\` |
 
 If `XDG_DATA_HOME` is set, the folder is `$XDG_DATA_HOME/openspec/presets/` on every platform. You can delete it at any time.
 
 #### Errors
 
-A problem with any linked preset stops commands that use the project, until you fix it or remove the link. That includes a value in a preset that OpenSpec would ignore with a warning in `config.yaml`, such as `rules` that aren't a list. With `--json`, the error's `code` starts with `preset_`. `openspec init`, `openspec update`, and `openspec doctor` still run.
+A problem with any linked preset stops commands that use the project, until you fix it or remove the link. That includes a value in a preset that OpenSpec would ignore with a warning in `config.yaml`, such as `rules` that aren't a list. With `--json`, the error's `code` starts with `preset_`. `specagile init`, `specagile update`, and `specagile doctor` still run.
 
 #### Stores
 
-For a project whose root is a [store](../../multi-repo/stores.md), `presets` is read from the store's `openspec/config.yaml`. A repo `config.yaml` that selects the store with `store:` can't set `presets`.
+For a project whose root is a [store](../../multi-repo/stores.md), `presets` is read from the store's `specagile/config.yaml`. A repo `config.yaml` that selects the store with `store:` can't set `presets`.
 
 ## Example
 

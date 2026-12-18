@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 248" width="640" height="248" role="img" aria-labelledby="delivery-title delivery-desc">
   <title id="delivery-title">Lifecycle action instruction delivery and execution</title>
-  <desc id="delivery-desc">When the agent starts Apply, it runs openspec instructions apply and the OpenSpec CLI returns workflow instructions plus configured lifecycle actions without executing the actions. Inside the same session, the agent reaches change.apply.before, updates the linked issue using its own tools, and then implements the change.</desc>
+  <desc id="delivery-desc">When the agent starts Apply, it runs specagile instructions apply and the OpenSpec CLI returns workflow instructions plus configured lifecycle actions without executing the actions. Inside the same session, the agent reaches change.apply.before, updates the linked issue using its own tools, and then implements the change.</desc>
   <defs>
     <style>
       .frame { fill: #fafafa; stroke: #dcdce0; }
@@ -51,7 +51,7 @@
   <!-- Request arrow: Agent -> OpenSpec CLI -->
   <line class="edge" x1="194" y1="43" x2="438" y2="43" />
   <polygon class="arrow" points="445,43 436,38 436,48" />
-  <text class="edge-label" x="320" y="34" text-anchor="middle">openspec instructions apply</text>
+  <text class="edge-label" x="320" y="34" text-anchor="middle">specagile instructions apply</text>
 
   <!-- Response arrow: OpenSpec CLI -> Agent -->
   <line class="edge-return" x1="446" y1="72" x2="202" y2="72" />
