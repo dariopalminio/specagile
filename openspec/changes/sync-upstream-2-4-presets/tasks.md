@@ -17,5 +17,6 @@
 ## 3. Documentación y verificación
 
 - [x] 3.1 `FORK.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md` y `docs-lab/`
-- [ ] 3.2 Suite completa en Windows comparada con la línea base, y en Linux (Docker)
-- [ ] 3.3 Prueba manual con `node bin/specagile.js` en una carpeta aislada
+- [x] 3.2 Suite completa en Windows comparada con la línea base
+- [ ] 3.3 Suite completa en Linux (Docker) y `pnpmDeps` de `flake.nix` para el lockfile nuevo
+- [x] 3.4 Prueba manual con `node bin/specagile.js` en una carpeta aislada
