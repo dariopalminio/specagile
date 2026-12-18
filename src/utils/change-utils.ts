@@ -1,3 +1,4 @@
+import { mkdir } from 'node:fs/promises';
 import path from 'path';
 import { FileSystemUtils } from './file-system.js';
 import { writeChangeMetadata, validateSchemaName } from './change-metadata.js';
@@ -5,6 +6,7 @@ import { formatLocalDate } from './date.js';
 import { readProjectConfig } from '../core/project-config.js';
 import { isKebabId } from '../core/id.js';
 import { resolveSchema } from '../core/artifact-graph/resolver.js';
+import { isNodeErrorCode } from '../core/file-state.js';
 import { isSpecsArtifactPath } from '../core/artifact-graph/outputs.js';
 import type { ChangeMetadata } from '../core/change-metadata/index.js';
 import { getArchiveDir, getChangesDir, getConfigFilePaths, getSpecsDir } from '../core/fork/layout.js';
@@ -160,14 +162,6 @@ export async function createChange(
   // Validate the resolved schema
   validateSchemaName(schemaName, projectRoot);
 
-  // Build the change directory path
-  const changeDir = path.join(options.changesDir ?? getChangesDir(projectRoot), name);
-
-  // Check if change already exists
-  if (await FileSystemUtils.directoryExists(changeDir)) {
-    throw new Error(`Change '${name}' already exists at ${changeDir}`);
-  }
-
   const schema = resolveSchema(schemaName, projectRoot);
   const skipsSpecs = !schema.artifacts.some(artifact =>
     isSpecsArtifactPath(artifact.generates)
@@ -179,8 +173,18 @@ export async function createChange(
   // specs/ and changes/archive/ exist, and write a config only when
   // none exists. The config records the PROJECT default schema, never
   // a one-change --schema override.
-  // Create the directory (including parent directories if needed)
-  await FileSystemUtils.createDirectory(changeDir);
+  const changesDir = options.changesDir ?? getChangesDir(projectRoot);
+  const changeDir = path.join(changesDir, name);
+  await FileSystemUtils.createDirectory(changesDir);
+  // Only the caller that creates the change may report a successful scaffold.
+  try {
+    await mkdir(changeDir);
+  } catch (error) {
+    if (isNodeErrorCode(error, 'EEXIST') && await FileSystemUtils.directoryExists(changeDir)) {
+      throw new Error(`Change '${name}' already exists at ${changeDir}`);
+    }
+    throw error;
+  }
   await FileSystemUtils.createDirectory(getSpecsDir(projectRoot));
   await FileSystemUtils.createDirectory(getArchiveDir(projectRoot));
   const [configPath, configYmlPath] = getConfigFilePaths(projectRoot);

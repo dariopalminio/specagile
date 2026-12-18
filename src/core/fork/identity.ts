@@ -241,6 +241,7 @@ export const CLI_SUBCOMMANDS: readonly string[] = [
   'templates',
   'schemas',
   'new',
+  'lifecycle',
 ];
 
 /**
