@@ -10,7 +10,8 @@ import { cliProjectRoot, runCLI } from '../helpers/run-cli.js';
 // real CLI through the `skills` package. Every case runs in a fresh process
 // with its own throwaway home, as the other install tests do.
 
-const ROUTER = 'openspec';
+// SpecAgile: upstream's `openspec` router installs as `specagile` (src/core/fork/identity.ts).
+const ROUTER = 'specagile';
 const REFERENCES = [
   'references/answers.md',
   'references/project-config.md',
@@ -63,7 +64,7 @@ describe('the router skill and its references', { timeout: 60_000 }, () => {
     return result;
   };
   const setWorkflows = async (workflows: string[]) => {
-    const file = path.join(home, '.config', 'openspec', 'config.json');
+    const file = path.join(home, '.config', 'specagile', 'config.json');
     await fs.mkdir(path.dirname(file), { recursive: true });
     await fs.writeFile(file, JSON.stringify({ profile: 'custom', workflows }));
   };
@@ -136,8 +137,9 @@ describe('the router skill and its references', { timeout: 60_000 }, () => {
 
       const update = await cli(dir, 'update');
 
-      expect(readdirSync(path.join(dir, '.agents', 'skills')).filter((name) => name.startsWith(ROUTER)).sort())
-        .toEqual([ROUTER, 'openspec-apply-change']);
+      // SpecAgile: the router is `specagile`, the workflows `sa-*`.
+      expect(readdirSync(path.join(dir, '.agents', 'skills')).filter((name) => name === ROUTER || name.startsWith('sa-')).sort())
+        .toEqual(['sa-implement', ROUTER]);
       expectPublished(path.join(dir, '.agents', 'skills', ROUTER));
       expectPublished(path.join(dir, '.claude', 'skills', ROUTER));
       expect(update.stdout).not.toContain('router');
@@ -210,7 +212,7 @@ describe('the router skill and its references', { timeout: 60_000 }, () => {
       await setWorkflows(['apply']);
       await cli(dir, 'update');
       expectPublished(globalRouter());
-      expect(existsSync(path.join(home, '.agents', 'skills', 'openspec-propose'))).toBe(false);
+      expect(existsSync(path.join(home, '.agents', 'skills', 'sa-propose'))).toBe(false);
 
       await setWorkflows([]);
       await cli(dir, 'update');

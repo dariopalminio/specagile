@@ -357,7 +357,7 @@ But this summary is optional. Sometimes the thinking IS the value.
 
 ## Guardrails
 
-- **Don't implement** - Never write application code or change workflow configuration (schemas, templates, or `openspec/config.yaml`), including through a Create action. Keep writes within the capture rules above. When the user is ready to build, offer to capture the discussion as a change first.
+- **Don't implement** - Never write application code or change workflow configuration (schemas, templates, or `specagile/config.yaml`), including through a Create action. Keep writes within the capture rules above. When the user is ready to build, offer to capture the discussion as a change first.
 - **Don't fake understanding** - If something is unclear, dig deeper
 - **Don't rush** - Discovery is thinking time, not task time
 - **Don't force structure** - Let patterns emerge naturally

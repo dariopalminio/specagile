@@ -248,8 +248,9 @@ describe('skill-generation', () => {
       const withRefs = { ...template, references: { 'detail.md': 'Use /opsx:apply here.\n' } };
       const files = generateSkillFiles(withRefs, '1.0.0', (text) => text.replace('/opsx:apply', 'openspec-apply-change'));
       expect([...files.keys()]).toEqual(['SKILL.md', 'references/detail.md']);
-      expect(files.get('references/detail.md')).toBe('Use openspec-apply-change here.\n');
-      expect(files.get('SKILL.md')).toContain('See openspec-apply-change.');
+      // SpecAgile: references get the fork's identity, as SKILL.md does.
+      expect(files.get('references/detail.md')).toBe('Use sa-implement here.\n');
+      expect(files.get('SKILL.md')).toContain('See sa-implement.');
     });
 
     it('records a digest of the references in SKILL.md, so a changed reference changes SKILL.md', () => {

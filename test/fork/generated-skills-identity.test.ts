@@ -107,12 +107,20 @@ describe.each(TARGETS)('skills generated for $label', ({ transformer, specifyRef
 });
 
 describe('propose skill commands', () => {
-  it('runs specagile and reads the config at specagile/config.yaml', () => {
+  it('runs specagile, and names no openspec/ path', () => {
     const propose = getSkillTemplates().find((entry) => entry.workflowId === 'propose')!;
     const content = generateSkillContent(propose.template, '9.9.9-test', transformToSharedSkillReferences);
+    expect(content).toContain('specagile instructions create --json');
     expect(content).toContain('specagile new change');
     expect(content).toContain('specagile status');
     expect(content).toContain('specagile instructions');
+    expect(content).not.toContain('openspec/');
+  });
+
+  it('specify reads the config at specagile/config.yaml', () => {
+    const specify = getSkillTemplates().find((entry) => entry.workflowId === 'specify')!;
+    const content = generateSkillContent(specify.template, '9.9.9-test', transformToSharedSkillReferences);
+    expect(content).toContain('specagile instructions create --json');
     expect(content).toContain('<root.path>/specagile/config.yaml');
     expect(content).not.toContain('openspec/');
   });

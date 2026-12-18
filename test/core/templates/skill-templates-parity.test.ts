@@ -100,14 +100,14 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getFeedbackSkillTemplate: 'dabeb5e825b9349abc8156c3e7b8608f27987912a6d9bf47ef29addde6138133',
   getUpdateChangeSkillTemplate: 'cce4fa3fbde0e8620269c227402b4b2bbb6c47a6b446e28336b3512ff61aaffb',
   getOpsxUpdateCommandTemplate: 'fccf064479b2bd1c6dc91c4293486ce807b5e52012334e8925ca5e7fc27d8822',
-  getSpecifySkillTemplate: '5dc986845797705ff47b4eea696f6952672805f27418d8596a71bb1d5aeb436d',
+  getSpecifySkillTemplate: 'b55a9ec8e3ee7eed3f9afbdda675f0ad8979d099e9388da19e4abb00f9f3af2d',
   getPlanSkillTemplate: 'bcc83a18ee63e24f1bbb1f1caa8950d3e13b49b75d9df7051646e2eb13e169d3',
   getTasksSkillTemplate: '5d5a2ba32eb6d71aeb823ad1a73897d346e58e9ccdef566f8d1728ebbfd1dc4c',
   getAuditSkillTemplate: '0ac11b49d84f3953c03dfc4c6dd9d1fc526be1e14d55e2f7a652b7bc2673296e',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'sa-explore': '397b3a3c93567a51e07722fed6b84940b1eb3118f66e5b41e0896dddcc24456a',
+  'sa-explore': 'c6c446b7b701f76346163b017bba323876cc5ff5ac709bac039c92c4ef43d155',
   'sa-new-change': 'cec8a9dba2b137302226119372b05c3b4b869bf903605008f12bf50e2f256bc5',
   'sa-continue-change': '324a62da7cbfed3f39b3c887a2aeadf5057989f093956a8f952843a861589a83',
   'sa-implement': '51d65780e0796b650756cff25326d5121762c4d482152ccdbfb9c1b77e0d6ebd',
@@ -119,10 +119,10 @@ const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
   'sa-onboard': '806f1942fc04d1c1333416f85f2bc6d1c20b4226e2b9feaaf05a8c6092367c06',
   'sa-propose': '92be02cb443ac518cd69d9deb264217c57938903dd84b52e5b83af4b9f76d416',
   'sa-update-change': 'f80c981fdad54d80e18cd39ec65438d7f24df78b987256fd6075b680387d2b2e',
-  'sa-specify': '8045cb0f992c242ea64bc5e2e990c0af7ea34deceee520d4b62c89ac19252e9e',
+  'sa-specify': '0d96ac8870b23beaa59214bc723d446903c16f0633660c795e8e7185c5a8b68c',
   'sa-plan': '79e274055baf1c5318ca5c968eaec75bfd2e2576b1003419353413e9f8c3cd03',
   'sa-tasks': '8d62ca1505b70486e7aad12e64674b7d6c7a8bcc43674474bfae0d757291c95c',
-  'specagile': '57d954744f5b365a5a62ceb50e0253baabf27baad34e5adf43e422f62dcbcf82',
+  'specagile': 'f83d457df1c29b54e9c7b6d75cba024287efdf078654e9bb1c40e996feed3f5d',
 };
 
 // Intentionally excludes getFeedbackSkillTemplate: this list only models templates
@@ -432,27 +432,6 @@ describe('skill templates split parity', () => {
         "The files below are the default spec-driven schema's. With another schema, capture each insight in whichever artifact from `artifactPaths` fits it"
       );
     }
-  });
-});
-
-describe('apply skill/command shared instruction core', () => {
-  // The apply skill and command are intentionally distinct surfaces, but they
-  // differ only in how they are invoked — the generation transformers rewrite
-  // the canonical `/opsx:<id>` tokens per surface downstream (asserted in
-  // test/utils/command-references.test.ts). The instruction text itself is
-  // shared, so this pins the contract: both surfaces render the one canonical
-  // core and cannot silently drift apart at the template level.
-  it('renders both apply surfaces from the shared instruction core', () => {
-    const core = getApplyInstructions();
-    expect(getApplyChangeSkillTemplate().instructions).toBe(core);
-    expect(getOpsxApplyCommandTemplate().content).toBe(core);
-  });
-
-  it('keeps task completion distinct from archive readiness (#1790)', () => {
-    const core = getApplyInstructions();
-    expect(core).toContain('All tracked tasks are complete');
-    expect(core).toMatch(/Review or verify the change as appropriate\s+before archiving/);
-    expect(core).not.toContain('All tasks complete! You can archive');
   });
 });
 

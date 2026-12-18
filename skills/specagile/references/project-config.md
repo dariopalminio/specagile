@@ -1,4 +1,4 @@
-# Write project guidance in `openspec/config.yaml`
+# Write project guidance in `specagile/config.yaml`
 
 Save guidance only when the user explicitly asks for a lasting project rule. A clear request needs no further approval.
 

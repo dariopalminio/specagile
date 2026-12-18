@@ -25,7 +25,25 @@ type Replacements = ReadonlyArray<readonly [upstream: string, fork: string]>;
  * OpenSpec's names (`/opsx:<id>`, `openspec <command>`), like every template:
  * generation translates them.
  */
-export const ROUTER_TEXT_REPLACEMENTS: Replacements = [];
+export const ROUTER_TEXT_REPLACEMENTS: Replacements = [
+  // The flow: the fork's long flow, and verify as the audit before the PR.
+  [
+    'A change usually goes: explore (optional), propose, apply, verify (optional), archive.',
+    'A change usually goes: explore (optional), propose (or, one stage at a time, specify, plan and tasks), apply, verify (an optional audit before the pull request), archive.',
+  ],
+  // The fork's workflows, beside the one-step propose they split in three.
+  [
+    '| describe what to build and get the whole plan: proposal, specs, design, tasks | `/opsx:propose` |\n',
+    '| describe what to build and get the whole plan: proposal, specs, design, tasks | `/opsx:propose` |\n' +
+      '| agree on what a change does first: write its proposal and specs, and stop before the plan | `/opsx:specify` |\n' +
+      '| design how to build a change that is already specified | `/opsx:plan` |\n' +
+      '| break a specified change into implementation tasks | `/opsx:tasks` |\n',
+  ],
+  [
+    '| check the code against a change before archiving it | `/opsx:verify` |',
+    '| audit a change against its artifacts before its pull request, read-only | `/opsx:verify` |',
+  ],
+];
 
 /** Text in the description, which is generated as an unquoted YAML scalar. */
 export const ROUTER_DESCRIPTION_REPLACEMENTS: Replacements = [

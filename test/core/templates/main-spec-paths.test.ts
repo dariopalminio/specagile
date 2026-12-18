@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { loadSchema } from '../../../src/core/artifact-graph/schema.js';
 import { withUpstreamIdentity } from '../../helpers/fork-identity.js';
 import { resolveCurrentPlanningHomeSync } from '../../../src/core/planning-home.js';
-import { getChangesDir, getSpecsDir } from '../../helpers/layout.js';
+import { getChangesDir, getSpecsDir, getToolDir } from '../../helpers/layout.js';
 
 // #1702: the `specs` instruction sent main-spec reads and edits to
 // `openspec/specs/<capability-path>/spec.md`, a cwd-relative path. When the
@@ -63,14 +63,23 @@ describe('main spec paths in the specs instruction (#1702)', () => {
       const specDir = path.join(getSpecsDir(tempDir), ...capability.split('/'));
       fs.mkdirSync(specDir, { recursive: true });
       fs.mkdirSync(getChangesDir(tempDir), { recursive: true });
+      // SpecAgile: the tool folder makes it a root (src/core/fork/layout.ts).
+      fs.mkdirSync(getToolDir(tempDir), { recursive: true });
       fs.writeFileSync(path.join(specDir, 'spec.md'), '# spec\n');
 
       const planningHome = resolveCurrentPlanningHomeSync({ startPath: tempDir });
       expect(planningHome.root, 'planningHome has no root field').toBeTypeOf('string');
 
+      // SpecAgile: the instruction as shipped, whose layout is the one on disk.
       const operations = mainSpecOperations(instructionFor('specs'));
       expect(operations).toHaveLength(2); // Purpose edit and MODIFIED lookup
-      for (const operation of operations) {
+      const shipped = defaultSchema.artifacts.find((entry) => entry.id === 'specs')?.instruction ?? '';
+      const shippedOperations = shipped
+        .split('\n')
+        .filter((line) => /<planningHome\.root>\/\S*<capability-path>\/spec\.md/.test(line))
+        .filter((line) => /\b(edit|Locate)\b/.test(line));
+      expect(shippedOperations).toHaveLength(operations.length);
+      for (const operation of shippedOperations) {
         const suffix = operation.match(/<planningHome\.root>\/(\S*?spec\.md)/)?.[1];
         expect(suffix, `no main-spec path found in: ${operation.trim()}`).toBeDefined();
 
