@@ -91,7 +91,13 @@ describe('config edit', () => {
   });
 
   afterEach(() => {
-    process.env = originalEnv;
+    // Restore in place: assigning a new object to process.env leaves the real
+    // environment behind, and newer Node versions (24+) hand that one to child
+    // processes, so the next test's editor would see this test's variables.
+    for (const key of Object.keys(process.env)) {
+      if (!(key in originalEnv)) delete process.env[key];
+    }
+    Object.assign(process.env, originalEnv);
     process.exitCode = originalExitCode;
     fs.rmSync(fixture.tempDir, { recursive: true, force: true });
     consoleErrorSpy.mockRestore();
