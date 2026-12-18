@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 7.2.0
+
 ### Minor Changes
 
 SpecAgile now includes OpenSpec 2.1.1 to 2.4.1. Their [release notes](https://github.com/Fission-AI/OpenSpec/blob/main/CHANGELOG.md) apply to SpecAgile too, with `specagile` in place of `openspec`, the `sa-*` skill names, and `specagile/config.yaml` and `.specagile.yaml` in place of `openspec/config.yaml` and `.openspec.yaml`. The main ones:
