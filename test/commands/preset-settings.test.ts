@@ -6,7 +6,8 @@ import * as path from 'node:path';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, writePreset, writeSchema } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
 
 /** A lifecycle block whose actions each run at one hook, like `{ lint: 'change.apply.before' }`. */
 const lifecycle = (actions: Record<string, string>): string =>
@@ -47,7 +48,7 @@ describe('preset settings', { timeout: 30_000 }, () => {
   const instructions = (what: string, change: string) =>
     json(['instructions', what, '--change', change]);
 
-  const configPath = () => path.join(root, 'openspec', 'config.yaml');
+  const configPath = () => getConfigFile(root);
   const presetPath = (name: string) => path.join(collection, 'presets', `${name}.yaml`);
   /** Writes presets and links them, in order. Each uses the spec-driven schema. */
   const usePresets = (presets: Record<string, string>, projectSettings = '') => {
@@ -60,10 +61,10 @@ describe('preset settings', { timeout: 30_000 }, () => {
     );
   };
   const addChange = (name: string, preset?: string) => {
-    const dir = path.join(root, 'openspec', 'changes', name);
+    const dir = path.join(getChangesDir(root), name);
     fs.mkdirSync(dir);
     fs.writeFileSync(
-      path.join(dir, '.openspec.yaml'),
+      path.join(dir, '.specagile.yaml'),
       preset ? `preset: ${preset}\n` : 'schema: spec-driven\n'
     );
   };
@@ -276,7 +277,7 @@ describe('preset settings', { timeout: 30_000 }, () => {
         expect(names(apply.lifecycle.before)).toEqual(['lint', 'verify-tests']);
       });
 
-      it('fail openspec validate --all', async () => {
+      it('fail specagile validate --all', async () => {
         const result = await run(['validate', '--all', '--json']);
         expect(result.exitCode).toBe(1);
         const item = JSON.parse(result.stdout).items.find((entry: any) => entry.type === 'config');
@@ -287,7 +288,7 @@ describe('preset settings', { timeout: 30_000 }, () => {
         expect(item.issues[0].message).toContain(configPath());
       });
 
-      it("have an error in place of the preset's in openspec lifecycle actions", async () => {
+      it("have an error in place of the preset's in specagile lifecycle actions", async () => {
         for (const args of [[], ['--at', 'change.apply.before']]) {
           const result = await run(['lifecycle', 'actions', ...args, '--json']);
           expect(result.exitCode).toBe(0);
@@ -309,7 +310,7 @@ describe('preset settings', { timeout: 30_000 }, () => {
       });
     });
 
-    describe('in openspec lifecycle actions', () => {
+    describe('in specagile lifecycle actions', () => {
       const list = async (...args: string[]) =>
         (await run(['lifecycle', 'actions', ...args])).stdout.replace(/\r\n/g, '\n');
 
@@ -401,7 +402,7 @@ describe('preset settings', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('openspec instructions create', () => {
+  describe('specagile instructions create', () => {
     const create = (...args: string[]) => run(['instructions', 'create', ...args, '--json']);
 
     beforeEach(() => {
@@ -461,15 +462,15 @@ describe('preset settings', { timeout: 30_000 }, () => {
           'instructions', what, '--change', 'with', '--preset', 'lightweight-tdd',
         ]);
         expect(result.exitCode).toBe(1);
-        expect(result.stderr).toContain('--preset works only with: openspec instructions create');
+        expect(result.stderr).toContain('--preset works only with: specagile instructions create');
       }
     });
 
     it('reads an artifact named create for a change', async () => {
-      writeSchema(path.join(root, 'openspec', 'schemas'), 'custom', ['create']);
-      const dir = path.join(root, 'openspec', 'changes', 'custom-change');
+      writeSchema(path.join(getToolDir(root), 'schemas'), 'custom', ['create']);
+      const dir = path.join(getChangesDir(root), 'custom-change');
       fs.mkdirSync(dir);
-      fs.writeFileSync(path.join(dir, '.openspec.yaml'), 'schema: custom\n');
+      fs.writeFileSync(path.join(dir, '.specagile.yaml'), 'schema: custom\n');
       const read = await instructions('create', 'custom-change');
       expect(read).toMatchObject({ artifactId: 'create', schemaName: 'custom' });
     });

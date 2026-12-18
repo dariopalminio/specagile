@@ -8,12 +8,13 @@ import { FakeGitHost } from '../helpers/fake-git-host.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, writePreset } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { getConfigFile, getToolDir } from '../helpers/layout.js';
 
 const GONE = '3f9c2e1a7b5d4c0e9f8a1b2c3d4e5f6a7b8c9d0e';
 const PRESET = 'schema: spec-driven\n';
 
-describe('openspec preset add', { timeout: 30_000 }, () => {
+describe('specagile preset add', { timeout: 30_000 }, () => {
   let tempDir: string;
   let root: string;
   let folder: string;
@@ -50,7 +51,7 @@ describe('openspec preset add', { timeout: 30_000 }, () => {
       'presets/lightweight-tdd.yaml': PRESET,
       ...files,
     });
-  const configPath = () => path.join(root, 'openspec', 'config.yaml');
+  const configPath = () => getConfigFile(root);
   const config = () => fs.readFileSync(configPath(), 'utf-8');
   const configure = (text: string) => fs.writeFileSync(configPath(), text);
   const links = () => parse(config()).presets;
@@ -184,7 +185,7 @@ describe('openspec preset add', { timeout: 30_000 }, () => {
     it.each([[[]], [['strict-tdd']]])('when it is given only %j', async (args) => {
       const error = await fails(...args);
       expect(error).toContain('at least one preset, and then the repo or path');
-      expect(error).toContain('openspec preset add <preset...> <repo-or-path>');
+      expect(error).toContain('specagile preset add <preset...> <repo-or-path>');
     });
 
     it.each([
@@ -208,14 +209,14 @@ describe('openspec preset add', { timeout: 30_000 }, () => {
         host.fail(failure);
         const error = await fails('strict-tdd', repo);
         expect(error).toContain(`Couldn't download the preset collection ${repo}: `);
-        expect(error).not.toContain('openspec list'); // It isn't linked yet.
+        expect(error).not.toContain('specagile list'); // It isn't linked yet.
       }
     );
 
     it('when a preset does not exist', async () => {
       const error = await fails('strict-tdd', 'gone', folder);
       expect(error).toContain("no preset named 'gone'");
-      expect(error).not.toContain('openspec preset update');
+      expect(error).not.toContain('specagile preset update');
     });
 
     it('when a preset is newer than the commit the project links', async () => {
@@ -227,7 +228,7 @@ describe('openspec preset add', { timeout: 30_000 }, () => {
       expect(error).toContain(
         `There's no preset named 'lightweight-tdd' in ${repo} at the commit this project links.`
       );
-      expect(error).toContain('run "openspec preset update", then this command again');
+      expect(error).toContain('run "specagile preset update", then this command again');
     });
 
     it.each([
@@ -259,7 +260,7 @@ describe('openspec preset add', { timeout: 30_000 }, () => {
       commit({ 'presets/strict-tdd.yaml': `${PRESET}rule: x\n` });
       const error = await fails('strict-tdd', repo);
       expect(error).toContain(
-        "Fix: Remove it from presets/strict-tdd.yaml in that repo. A preset can set schema, context, rules, operations, lifecycle. If you've already linked the preset, then run: openspec preset update"
+        "Fix: Remove it from presets/strict-tdd.yaml in that repo. A preset can set schema, context, rules, operations, lifecycle. If you've already linked the preset, then run: specagile preset update"
       );
       expect(error).not.toContain(path.join(tempDir, 'data'));
 
@@ -301,7 +302,7 @@ describe('openspec preset add', { timeout: 30_000 }, () => {
 
     it('when the use list it edits has an alias', async () => {
       // The folder is named after its preset, so that the alias resolves to it.
-      const named = path.join(root, 'openspec', 'strict-tdd');
+      const named = path.join(getToolDir(root), 'strict-tdd');
       writePreset(named, 'strict-tdd', PRESET);
       writePreset(named, 'lightweight-tdd', PRESET);
       configure('presets:\n  - path: &name strict-tdd\n    use: [*name, lightweight-tdd]\n');

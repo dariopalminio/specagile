@@ -15,7 +15,7 @@ export async function presetAddCommand(args: string[]): Promise<void> {
       throw new PresetError(
         'Give at least one preset, and then the repo or path to link it from.',
         'preset_arguments_missing',
-        { fix: 'Use: openspec preset add <preset...> <repo-or-path>' }
+        { fix: 'Use: specagile preset add <preset...> <repo-or-path>' }
       );
     }
 
@@ -66,7 +66,7 @@ export async function presetExtractCommand(name: string, folder: string): Promis
     console.log(
       `\nThe preset is linked by its path, which works only on this machine. ` +
         `Once you push ${plan.folder} to a git repo, link it from there:\n` +
-        `  openspec preset add ${name} <repo>`
+        `  specagile preset add ${name} <repo>`
     );
   });
 }

@@ -47,7 +47,7 @@ vi.mock('../../src/core/completion-tip.js', () => ({ maybeShowCompletionTip: asy
  * Runs the real `update` action in a mocked terminal with a newer CLI
  * available.
  */
-describe('openspec update: asks excludes the CLI upgrade prompt', () => {
+describe('specagile update: asks excludes the CLI upgrade prompt', () => {
   let testDir: string;
   let originalEnv: NodeJS.ProcessEnv;
   let stdout: string[];
@@ -64,7 +64,7 @@ describe('openspec update: asks excludes the CLI upgrade prompt', () => {
     process.env.HOME = path.join(testDir, 'home');
     process.env.USERPROFILE = path.join(testDir, 'home');
     process.env.XDG_CONFIG_HOME = path.join(testDir, 'xdg-config');
-    delete process.env.OPENSPEC_SKILLS_SCOPE;
+    delete process.env.SPECAGILE_SKILLS_SCOPE;
     const configPath = getGlobalConfigPath();
     await fs.mkdir(path.dirname(configPath), { recursive: true });
     await fs.writeFile(configPath, JSON.stringify({ profile: 'core', delivery: 'both' }));

@@ -185,7 +185,7 @@ describe('UpdateCommand', () => {
   });
 
   it('does not ask again after an explicit project install', async () => {
-    delete process.env.OPENSPEC_SKILLS_SCOPE;
+    delete process.env.SPECAGILE_SKILLS_SCOPE;
     await new InitCommand({ scope: 'project', tools: 'claude' }).execute(testDir);
     interactiveState.value = true;
 
@@ -249,10 +249,10 @@ describe('UpdateCommand', () => {
   it.each(['decline', 'cancel', 'approve'])('checks global edits after choosing Switch to global (%s)', async answer => {
     await new InitCommand({ tools: 'codex' }).execute(testDir);
     // A project created before the team could save its scope preference.
-    await fs.writeFile(path.join(testDir, 'openspec/config.yaml'), 'schema: spec-driven\n');
-    const local = path.join(testDir, '.agents/skills/openspec-propose/SKILL.md');
+    await fs.writeFile(path.join(testDir, 'specagile/config.yaml'), 'schema: spec-driven\n');
+    const local = path.join(testDir, '.agents/skills/sa-propose/SKILL.md');
     vi.spyOn(os, 'homedir').mockReturnValue(process.env.HOME!);
-    const shared = path.join(os.homedir(), '.agents/skills/openspec-propose/SKILL.md');
+    const shared = path.join(os.homedir(), '.agents/skills/sa-propose/SKILL.md');
     await fs.mkdir(path.dirname(shared), { recursive: true });
     await fs.writeFile(shared, 'my note');
     const install = vi.spyOn(skillInstaller, 'installReleaseSkills').mockResolvedValue(new Map());
@@ -263,7 +263,7 @@ describe('UpdateCommand', () => {
     if (answer === 'approve') {
       await updateCommand.execute(testDir);
       expect(install).toHaveBeenCalledWith(
-        expect.objectContaining({ scope: 'global' }), expect.arrayContaining(['openspec-propose']), expect.any(String)
+        expect.objectContaining({ scope: 'global' }), expect.arrayContaining(['sa-propose']), expect.any(String)
       );
       expect(await FileSystemUtils.fileExists(local)).toBe(false);
     } else {
@@ -444,7 +444,7 @@ describe('UpdateCommand', () => {
       await new InitCommand({ tools: 'dsh', force: true }).execute(testDir);
       const skillsDir = path.join(testDir, '.dsh', 'skills');
       expect(await FileSystemUtils.fileExists(
-        path.join(testDir, '.agents', 'skills', 'openspec-apply-change', 'SKILL.md')
+        path.join(testDir, '.agents', 'skills', 'sa-implement', 'SKILL.md')
       )).toBe(true);
 
       setMockConfig({ featureFlags: {}, profile: 'custom', workflows: ['explore'], delivery: 'both' });
@@ -454,7 +454,7 @@ describe('UpdateCommand', () => {
 
       // The user's skills stay in .dsh; OpenSpec's are the shared copy.
       const expectedSkills = ['my-custom-skill', 'openspec-user-notes'];
-      const expectedShared = ['shared-custom-skill', '.openspec-target', 'openspec', 'openspec-explore'];
+      const expectedShared = ['shared-custom-skill', '.openspec-target', 'specagile', 'sa-explore'];
       expect((await fs.readdir(skillsDir)).sort()).toEqual(expectedSkills.sort());
       expect(await FileSystemUtils.directoryExists(path.join(testDir, '.dsh', 'commands'))).toBe(false);
       expect((await fs.readdir(path.join(testDir, '.agents', 'skills'))).sort()).toEqual(expectedShared.sort());
@@ -1929,7 +1929,7 @@ Outside content
         path.join(testDir, '.cursor', 'commands', 'opsx-explore.md')
       )).toBe(false);
       expect(await FileSystemUtils.fileExists(
-        path.join(testDir, '.cursor', 'skills', 'openspec-explore', 'SKILL.md')
+        path.join(testDir, '.cursor', 'skills', 'sa-explore', 'SKILL.md')
       )).toBe(false);
       expect(consoleSpy).toHaveBeenCalledWith(
         expect.stringContaining('Restart your IDE to refresh skills.')
@@ -3185,7 +3185,8 @@ More user content after markers.
     });
 
     it('should repair an archive profile missing sync from a 1.x install', async () => {
-      const workflows = ['propose', 'explore', 'apply', 'archive'];
+      // SpecAgile: the core profile also has specify, plan, tasks and verify.
+      const workflows = ['propose', 'explore', 'specify', 'plan', 'tasks', 'apply', 'verify', 'archive'];
       setMockConfig({ featureFlags: {}, profile: 'custom', delivery: 'both', workflows });
 
       const archiveSkill = path.join(
@@ -3210,12 +3211,12 @@ More user content after markers.
         call.includes('Your custom profile is missing 1 core workflow: update')
       )).toBe(true);
       expect(calls.some(call =>
-        call.includes('openspec config profile core')
+        call.includes('specagile config profile core')
       )).toBe(true);
 
       // Sync is installed as a skill, never as a command.
       expect(await FileSystemUtils.fileExists(
-        path.join(testDir, '.claude', 'skills', 'openspec-sync-specs', 'SKILL.md')
+        path.join(testDir, '.claude', 'skills', 'sa-sync-specs', 'SKILL.md')
       )).toBe(true);
       expect(await FileSystemUtils.fileExists(
         path.join(testDir, '.claude', 'commands', 'opsx', 'sync.md')

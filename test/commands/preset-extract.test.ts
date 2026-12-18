@@ -9,7 +9,8 @@ import { resolveOpenSpecRoot } from '../../src/core/root-selection.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, writePreset, writeSchema } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
 
 const RULES = `rules: # for agents
   tests:
@@ -46,7 +47,7 @@ ${LIFECYCLE}
 skillsScope: project   # keep
 `;
 
-describe('openspec preset extract', { timeout: 30_000 }, () => {
+describe('specagile preset extract', { timeout: 30_000 }, () => {
   let tempDir: string;
   let root: string;
   let folder: string;
@@ -69,14 +70,14 @@ describe('openspec preset extract', { timeout: 30_000 }, () => {
       cwd: root,
       env: { XDG_DATA_HOME: dataDir, XDG_CONFIG_HOME: path.join(tempDir, 'config') },
     });
-  const configPath = () => path.join(root, 'openspec', 'config.yaml');
+  const configPath = () => getConfigFile(root);
   const config = () => fs.readFileSync(configPath(), 'utf-8');
   const configure = (text: string) => fs.writeFileSync(configPath(), text);
-  const schemasDir = () => path.join(root, 'openspec', 'schemas');
+  const schemasDir = () => path.join(getToolDir(root), 'schemas');
   const presetPath = (name = 'strict-tdd') => path.join(folder, 'presets', `${name}.yaml`);
   const preset = () => parse(fs.readFileSync(presetPath(), 'utf-8'));
   const metadataPath = (change: string) =>
-    path.join(root, 'openspec', 'changes', change, '.openspec.yaml');
+    path.join(getChangesDir(root), change, '.specagile.yaml');
   const addChange = (name: string, metadata: string | null) => {
     fs.mkdirSync(path.dirname(metadataPath(name)), { recursive: true });
     if (metadata !== null) {
@@ -145,7 +146,7 @@ describe('openspec preset extract', { timeout: 30_000 }, () => {
     expect(fs.readdirSync(schemasDir())).toEqual(['docs']);
 
     expect(stdout).toContain('works only on this machine');
-    expect(stdout).toContain('openspec preset add strict-tdd <repo>');
+    expect(stdout).toContain('specagile preset add strict-tdd <repo>');
   });
 
   it('gives new changes the same setup as before', async () => {
@@ -205,7 +206,7 @@ describe('openspec preset extract', { timeout: 30_000 }, () => {
   });
 
   it('copies a machine-wide schema', async () => {
-    const userSchemas = path.join(dataDir, 'openspec', 'schemas');
+    const userSchemas = path.join(getToolDir(dataDir), 'schemas');
     writeSchema(userSchemas, 'tdd', ['tests']);
     configure('schema: tdd\n');
     await extract('strict-tdd', folder);
@@ -250,7 +251,7 @@ describe('openspec preset extract', { timeout: 30_000 }, () => {
     it.each([
       ['a preset name with capital letters', ['Strict', '../presets'], 'kebab-case'],
       ['a URL', ['strict', 'https://github.com/acme/presets'], 'folder on this machine'],
-      ['a file', ['strict', 'openspec/config.yaml'], 'folder on this machine'],
+      ['a file', ['strict', 'specagile/config.yaml'], 'folder on this machine'],
     ])('when it is given %s', async (_, args, expected) => {
       expect(await fails(...args)).toContain(expected);
     });
@@ -284,14 +285,14 @@ describe('openspec preset extract', { timeout: 30_000 }, () => {
       setUp();
       addChange('add-login', '# Mine\nschema: tdd # why\ngoal: Log in\nx-tracker: 12   # id\n');
       addChange('old', null);
-      fs.mkdirSync(path.join(root, 'openspec', 'changes', 'archive', 'done'));
+      fs.mkdirSync(path.join(getChangesDir(root), 'archive', 'done'));
 
       const { stdout, stderr } = await extract('strict-tdd', folder);
       expect(metadata('add-login')).toBe(
         '# Mine\npreset: strict-tdd # why\ngoal: Log in\nx-tracker: 12   # id\n'
       );
       expect(parse(metadata('old'))).toEqual({ preset: 'strict-tdd' });
-      expect(fs.readdirSync(path.join(root, 'openspec', 'changes', 'archive', 'done'))).toEqual([]);
+      expect(fs.readdirSync(path.join(getChangesDir(root), 'archive', 'done'))).toEqual([]);
       expect(stdout).toContain('Changes that now use it: add-login, old');
       expect(stderr).not.toContain('Warning');
 
@@ -364,7 +365,7 @@ describe('openspec preset extract', { timeout: 30_000 }, () => {
   });
 
   it.each<[string, number, () => string]>([
-    ["a change's .openspec.yaml", -2, () => metadataPath('add-login')],
+    ["a change's .specagile.yaml", -2, () => metadataPath('add-login')],
     ['config.yaml', -3, () => configPath()],
     ["the project's schema", -1, () => path.join(schemasDir(), 'tdd')],
   ])('keeps the new preset and schema if %s cannot be put back', async (_, step, notPutBack) => {

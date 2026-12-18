@@ -10,6 +10,7 @@ import * as path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { getGlobalDataDir } from '../global-config.js';
+import { RELATIVE_CONFIG_FILE } from '../fork/layout.js';
 import { repoNameFromGitUrl } from '../store/git.js';
 import { PresetError } from './errors.js';
 import { downloadCommit, findLatestCommit, GIT_TIME_LIMIT_MS, GitError } from './git.js';
@@ -111,8 +112,8 @@ function toPresetError(error: unknown, repo: string, sha?: string): PresetError 
   const elsewhere =
     sha === undefined
       ? 'Run this command somewhere with internet access, such as your own terminal.'
-      : 'Run openspec list somewhere with internet access, such as your own terminal. ' +
-        'Or clone the repo yourself, and in openspec/config.yaml replace repo and sha with path.';
+      : 'Run specagile list somewhere with internet access, such as your own terminal. ' +
+        `Or clone the repo yourself, and in ${RELATIVE_CONFIG_FILE} replace repo and sha with path.`;
   const failed = (reason: string, fix: string) =>
     new PresetError(`${couldNot}: ${reason}`, 'preset_download_failed', { target: 'preset', fix });
 
@@ -136,7 +137,7 @@ function toPresetError(error: unknown, repo: string, sha?: string): PresetError 
       return new PresetError(
         `The preset collection ${repo} doesn't have the commit ${sha}.`,
         'preset_commit_missing',
-        { target: 'preset', fix: 'Move to its latest commit with: openspec preset update' }
+        { target: 'preset', fix: 'Move to its latest commit with: specagile preset update' }
       );
     case 'other':
       return failed(

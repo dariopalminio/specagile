@@ -11,6 +11,16 @@ import { REPOSITORY_URL } from './fork/identity.js';
 /** SpecAgile: `owner/repo` of the fork, which global installs record as their source. See FORK.md. */
 const SKILLS_REPOSITORY = new URL(REPOSITORY_URL).pathname.replace(/^\/|\/$/g, '');
 
+/**
+ * Whether a global lock entry's source is SpecAgile's: this release's record,
+ * or `owner/repo/skills`, the form releases up to 7.1.1 installed from GitHub.
+ */
+export function isSpecAgileSkillSource(source: unknown): boolean {
+  if (typeof source !== 'string') return false;
+  const repo = source.toLowerCase().replace(/\/skills\/?$/, '');
+  return repo === SKILLS_REPOSITORY.toLowerCase();
+}
+
 export type SkillScope = 'global' | 'project';
 
 const allFiles = new Map<string, Map<string, Map<string, string>>>();

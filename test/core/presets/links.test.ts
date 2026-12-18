@@ -4,11 +4,12 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { PresetError } from '../../../src/core/presets/errors.js';
-import { parsePresetLinks, readPresetLinks } from '../../../src/core/presets/links.js';
+import { parsePresetLinks, readPresetLinks } from '../../../src/core/presets/links.js';
+import { getToolDir } from '../../helpers/layout.js';
 
 const SHA = '3f9c2e1a7b5d4c0e9f8a1b2c3d4e5f6a7b8c9d0e';
 const REPO = 'https://github.com/acme/presets';
-const CONFIG = path.join('openspec', 'config.yaml');
+const CONFIG = path.join('specagile', 'config.yaml');
 
 function problem(entries: unknown): PresetError {
   try {
@@ -109,7 +110,7 @@ describe('readPresetLinks', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-preset-links-'));
-    fs.mkdirSync(path.join(root, 'openspec'));
+    fs.mkdirSync(getToolDir(root));
   });
 
   afterEach(() => {
@@ -135,8 +136,8 @@ presets:
 
   it.each([
     ['../../presets', ['..', 'presets']],
-    ['./presets', ['openspec', 'presets']],
-    ['presets/team', ['openspec', 'presets', 'team']],
+    ['./presets', ['specagile', 'presets']],
+    ['presets/team', ['specagile', 'presets', 'team']],
     // A teammate on Windows might write backslashes.
     ['..\\..\\presets', ['..', 'presets']],
   ])("reads the relative path %s from config.yaml's folder", (folder, parts) => {

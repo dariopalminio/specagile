@@ -7,6 +7,7 @@ import { isMap, isScalar, isSeq, parseDocument, YAMLSeq, type Document, type YAM
 import { FileSystemUtils } from '../../utils/file-system.js';
 import { isKebabId, KEBAB_ID_DESCRIPTION } from '../id.js';
 import { readProjectConfig, resolveConfigFilePath } from '../project-config.js';
+import { getConfigFilePaths } from '../fork/layout.js';
 import { checkPreset } from './check.js';
 import { getLatestCommit, getPresetCollection } from './download.js';
 import { cannotEdit, changeSettings, settingText } from './edit-yaml.js';
@@ -99,7 +100,7 @@ export async function addPresets(
           'preset_not_found',
           {
             target: 'preset',
-            fix: `If the preset is newer than that commit, run "openspec preset update", then this command again. Otherwise, check the name.`,
+            fix: `If the preset is newer than that commit, run "specagile preset update", then this command again. Otherwise, check the name.`,
           }
         );
       }
@@ -183,7 +184,7 @@ export function useList(entry: YAMLMap, filePath: string): YAMLSeq {
 /** Where a project's config is, or would be. */
 export function configFilePath(projectRoot: string): string {
   const filePath =
-    resolveConfigFilePath(projectRoot) ?? path.join(projectRoot, 'openspec', 'config.yaml');
+    resolveConfigFilePath(projectRoot) ?? getConfigFilePaths(projectRoot)[0];
   FileSystemUtils.assertProjectArtifactPath(projectRoot, filePath);
   return filePath;
 }

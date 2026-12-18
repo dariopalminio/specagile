@@ -657,7 +657,7 @@ describe('InitCommand', () => {
       const skillFile = path.join(testDir, '.agents', 'skills', 'sa-explore', 'SKILL.md');
       expect(await fileExists(skillFile)).toBe(true);
       expect(
-        await fileExists(path.join(testDir, '.codex', 'skills', 'openspec-explore', 'SKILL.md'))
+        await fileExists(path.join(testDir, '.codex', 'skills', 'sa-explore', 'SKILL.md'))
       ).toBe(false);
 
       const promptFile = path.join(process.env.CODEX_HOME!, 'prompts', 'opsx-explore.md');
@@ -798,7 +798,7 @@ describe('InitCommand', () => {
     it('removes a generated command file and keeps one the user edited', async () => {
       // `init --force` over a 1.x project reconciles the same way `update`
       // does: generated commands go, a hand-edited one stays and is listed.
-      await fs.mkdir(path.join(testDir, 'openspec'), { recursive: true });
+      await fs.mkdir(getToolDir(testDir), { recursive: true });
       await writeGeneratedCommands(testDir, 'claude', ['propose', 'apply']);
       const proposeCmd = path.join(testDir, '.claude', 'commands', 'opsx', 'propose.md');
       const applyCmd = path.join(testDir, '.claude', 'commands', 'opsx', 'apply.md');
@@ -811,7 +811,7 @@ describe('InitCommand', () => {
       expect(await fs.readFile(proposeCmd, 'utf-8')).toBe(edited);
       expect(await fileExists(applyCmd)).toBe(false);
       expect(
-        await fileExists(path.join(testDir, '.claude', 'skills', 'openspec-apply-change', 'SKILL.md'))
+        await fileExists(path.join(testDir, '.claude', 'skills', 'sa-implement', 'SKILL.md'))
       ).toBe(true);
       const output = getConsoleOutput();
       expect(output).toContain('Removed: 1 command file (OpenSpec 2.0 installs skills only)');
@@ -1485,8 +1485,8 @@ describe('InitCommand - profile and detection features', () => {
   });
 
   it('skips the welcome screen but keeps the tool picker when switching to project skills', async () => {
-    delete process.env.OPENSPEC_SKILLS_SCOPE;
-    const config = path.join(testDir, 'openspec', 'config.yml');
+    delete process.env.SPECAGILE_SKILLS_SCOPE;
+    const config = path.join(getToolDir(testDir), 'config.yml');
     const before = '# Team settings\nschema: spec-driven\ncontext: Existing project\n';
     await fs.mkdir(path.dirname(config));
     await fs.writeFile(config, before);
@@ -1500,13 +1500,13 @@ describe('InitCommand - profile and detection features', () => {
     expect(showWelcomeScreenMock).not.toHaveBeenCalled();
     expect(searchableMultiSelectMock).toHaveBeenCalledTimes(1);
     expect(await fs.readFile(config, 'utf8')).toBe(`${before}skillsScope: project\n`);
-    expect(getConsoleOutput()).toContain('Commit openspec/config.yml');
+    expect(getConsoleOutput()).toContain('Commit specagile/config.yml');
   });
 
   it('uses the team choice on a fresh checkout and still asks which tools to install', async () => {
-    delete process.env.OPENSPEC_SKILLS_SCOPE;
+    delete process.env.SPECAGILE_SKILLS_SCOPE;
     saveGlobalConfig({ featureFlags: {}, skillsScope: 'global' });
-    const config = path.join(testDir, 'openspec', 'config.yml');
+    const config = path.join(getToolDir(testDir), 'config.yml');
     const before = 'schema: spec-driven\nskillsScope:    project # shared\n';
     await fs.mkdir(path.dirname(config));
     await fs.writeFile(config, before);
@@ -1520,13 +1520,13 @@ describe('InitCommand - profile and detection features', () => {
     expect(selectMock).not.toHaveBeenCalled();
     expect(searchableMultiSelectMock).toHaveBeenCalledTimes(1);
     expect(installGlobalSkillsMock).not.toHaveBeenCalled();
-    expect(await fileExists(path.join(testDir, '.agents', 'skills', 'openspec-propose', 'SKILL.md'))).toBe(true);
+    expect(await fileExists(path.join(testDir, '.agents', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
     expect(await fs.readFile(config, 'utf8')).toBe(before);
     expect(getConsoleOutput()).not.toContain('Commit openspec/');
   });
 
   it('keeps the previous scope when the tool picker is cancelled', async () => {
-    const config = path.join(testDir, 'openspec', 'config.yaml');
+    const config = getConfigFile(testDir);
     const before = 'schema: spec-driven\nskillsScope: global\n';
     await fs.mkdir(path.dirname(config));
     await fs.writeFile(config, before);
@@ -1539,14 +1539,14 @@ describe('InitCommand - profile and detection features', () => {
   });
 
   it('explains how to save project scope when the config cannot be safely edited', async () => {
-    const config = path.join(testDir, 'openspec', 'config.yml');
+    const config = path.join(getToolDir(testDir), 'config.yml');
     await fs.mkdir(path.dirname(config));
     await fs.writeFile(config, '- not a mapping\n');
 
     await new InitCommand({ scope: 'project', tools: 'claude' }).execute(testDir);
 
     expect(await fs.readFile(config, 'utf8')).toBe('- not a mapping\n');
-    expect(getConsoleOutput()).toContain('Could not save the skills location in openspec/config.yml');
+    expect(getConsoleOutput()).toContain('Could not save the skills location in specagile/config.yml');
     expect(getConsoleOutput()).toContain('YAML mapping');
     expect(getConsoleOutput()).toContain('skillsScope: project');
   });
@@ -1606,8 +1606,8 @@ describe('InitCommand - profile and detection features', () => {
 
   it('keeps project skills if clearing the saved choice fails and lets the user retry', async () => {
     await new InitCommand({ scope: 'project', tools: 'claude' }).execute(testDir);
-    const config = path.join(testDir, 'openspec', 'config.yaml');
-    const skill = path.join(testDir, '.agents', 'skills', 'openspec-propose', 'SKILL.md');
+    const config = getConfigFile(testDir);
+    const skill = path.join(testDir, '.agents', 'skills', 'sa-propose', 'SKILL.md');
     const before = await fs.readFile(config, 'utf8');
     const contents = await fs.readFile(skill, 'utf8');
     const move = () => new InitCommand({ scope: 'global', tools: 'claude' }).execute(testDir);
@@ -1617,7 +1617,7 @@ describe('InitCommand - profile and detection features', () => {
       return rename(from, to);
     });
 
-    await expect(move()).rejects.toThrow(/skillsScope.*openspec\/config\.yaml.*EBUSY.*\nProject skills were kept.*retry/i);
+    await expect(move()).rejects.toThrow(/skillsScope.*specagile\/config\.yaml.*EBUSY.*\nProject skills were kept.*retry/i);
     expect(await fs.readFile(config, 'utf8')).toBe(before);
     expect(await fs.readFile(skill, 'utf8')).toBe(contents);
     expect(getConsoleOutput()).not.toContain('Commit the removed files');

@@ -701,7 +701,14 @@ export async function resolveOpenSpecRoot(
     if (enclosing) {
       return makeRoot(enclosing, 'store', options.store);
     }
-    const project = findQualifyingRootSync(startPath);
+    // SpecAgile: a project still on the former layout declares nothing yet, so
+    // --store keeps winning from it, as it does from any directory.
+    let project: string | null = null;
+    try {
+      project = findQualifyingRootSync(startPath);
+    } catch (error) {
+      if (!(error instanceof RootSelectionError && error.diagnostic.code === 'former_layout')) throw error;
+    }
     if (project) {
       const { hasPlanningShape, pointer } = classifyOpenSpecDir(project);
       if (!hasPlanningShape) {

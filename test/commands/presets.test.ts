@@ -8,7 +8,8 @@ import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, writePreset, writeSchema } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
 
 describe('presets', { timeout: 30_000 }, () => {
   let tempDir: string;
@@ -33,7 +34,7 @@ describe('presets', { timeout: 30_000 }, () => {
   const run = (args: string[], cwd = root): Promise<RunCLIResult> => runCLI(args, { cwd, env });
   const json = (result: RunCLIResult): any => JSON.parse(result.stdout);
   const configure = (content: string, dir = root) =>
-    fs.writeFileSync(path.join(dir, 'openspec', 'config.yaml'), content);
+    fs.writeFileSync(getConfigFile(dir), content);
   const link = (...use: string[]) => configure(presetsYaml([{ path: collection, use }]));
 
   describe('linking', () => {
@@ -57,7 +58,7 @@ describe('presets', { timeout: 30_000 }, () => {
       writePreset(collection, 'strict-tdd', 'schema: spec-driven\n');
       const relative = '../../presets';
       configure(presetsYaml([{ path: relative, use: ['strict-tdd'] }]));
-      const subfolder = path.join(root, 'openspec', 'changes');
+      const subfolder = getChangesDir(root);
       for (const cwd of [root, subfolder]) {
         const result = await runCLI(['new', 'change', `in-${path.basename(cwd)}`], { cwd, env });
         expect(result.exitCode, result.stderr).toBe(0);
@@ -79,7 +80,7 @@ describe('presets', { timeout: 30_000 }, () => {
       [
         'a missing folder',
         () => configure(presetsYaml([{ path: path.join(tempDir, 'gone'), use: ['a'] }])),
-        'openspec preset add a <repo>',
+        'specagile preset add a <repo>',
       ],
     ])('stops on %s', async (_, setUp, expected) => {
       setUp();
@@ -108,7 +109,7 @@ describe('presets', { timeout: 30_000 }, () => {
 
     it('stops archive before it changes anything', async () => {
       link('missing');
-      const change = path.join(root, 'openspec', 'changes', 'add-login');
+      const change = path.join(getChangesDir(root), 'add-login');
       fs.mkdirSync(change);
       fs.writeFileSync(path.join(change, 'proposal.md'), '# Login\n');
       const result = await run(['archive', 'add-login', '--yes', '--json']);
@@ -119,7 +120,7 @@ describe('presets', { timeout: 30_000 }, () => {
       expect(fs.existsSync(change)).toBe(true);
     });
 
-    it.each([['validate'], ['show']])('stops openspec change %s', async (command) => {
+    it.each([['validate'], ['show']])('stops specagile change %s', async (command) => {
       link('missing');
       const result = await run(['change', command, 'add-login', '--json']);
       expect(result.exitCode).toBe(1);
@@ -136,10 +137,10 @@ describe('presets', { timeout: 30_000 }, () => {
   });
 
   describe('a change that uses a preset', () => {
-    const changeDir = (name: string) => path.join(root, 'openspec', 'changes', name);
+    const changeDir = (name: string) => path.join(getChangesDir(root), name);
     const addChange = (name: string, metadata: string, files: Record<string, string> = {}) => {
       fs.mkdirSync(changeDir(name), { recursive: true });
-      fs.writeFileSync(path.join(changeDir(name), '.openspec.yaml'), metadata);
+      fs.writeFileSync(path.join(changeDir(name), '.specagile.yaml'), metadata);
       for (const [file, content] of Object.entries(files)) {
         fs.writeFileSync(path.join(changeDir(name), file), content);
       }
@@ -220,12 +221,12 @@ describe('presets', { timeout: 30_000 }, () => {
       const second = path.join(tempDir, 'second');
       writeSchema(path.join(collection, 'schemas'), 'tdd', ['tests'], 'first');
       writeSchema(path.join(second, 'schemas'), 'tdd', ['cases'], 'second');
-      writeSchema(path.join(root, 'openspec', 'schemas'), 'tdd', ['plan'], 'project');
+      writeSchema(path.join(getToolDir(root), 'schemas'), 'tdd', ['plan'], 'project');
       // Each one counts tasks in a file of its own.
       for (const [dir, id] of [
         [path.join(collection, 'schemas'), 'tests'],
         [path.join(second, 'schemas'), 'cases'],
-        [path.join(root, 'openspec', 'schemas'), 'plan'],
+        [path.join(getToolDir(root), 'schemas'), 'plan'],
       ]) {
         fs.appendFileSync(
           path.join(dir, 'tdd', 'schema.yaml'),
@@ -274,7 +275,7 @@ describe('presets', { timeout: 30_000 }, () => {
     });
 
     it("uses the built-in schema even if the project has one with its name", async () => {
-      writeSchema(path.join(root, 'openspec', 'schemas'), 'spec-driven', ['plan'], 'project');
+      writeSchema(path.join(getToolDir(root), 'schemas'), 'spec-driven', ['plan'], 'project');
       writePreset(collection, 'plain', 'schema: spec-driven\n');
       link('plain');
       addChange('a', 'preset: plain\n');
@@ -306,12 +307,12 @@ describe('presets', { timeout: 30_000 }, () => {
   describe('creating a change', () => {
     const create = (...args: string[]) => run(['new', 'change', 'add-login', ...args]);
     const metadataPath = () =>
-      path.join(root, 'openspec', 'changes', 'add-login', '.openspec.yaml');
+      path.join(getChangesDir(root), 'add-login', '.specagile.yaml');
     const metadata = () => parse(fs.readFileSync(metadataPath(), 'utf-8'));
 
     beforeEach(() => {
       writeSchema(path.join(collection, 'schemas'), 'tdd', ['tests']);
-      writeSchema(path.join(root, 'openspec', 'schemas'), 'docs', ['outline']);
+      writeSchema(path.join(getToolDir(root), 'schemas'), 'docs', ['outline']);
       writePreset(collection, 'strict-tdd', 'schema: tdd\n');
       writePreset(collection, 'lightweight-tdd', 'schema: spec-driven\n');
       link('strict-tdd', 'lightweight-tdd');
@@ -420,7 +421,7 @@ describe('presets', { timeout: 30_000 }, () => {
 
     it("can't be named by config.yaml", async () => {
       configure(`schema: tdd\n${presetsYaml([{ path: collection, use: ['strict'] }])}`);
-      fs.mkdirSync(path.join(root, 'openspec', 'changes', 'a'));
+      fs.mkdirSync(path.join(getChangesDir(root), 'a'));
       const result = await run(['status', '--change', 'a']);
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Schema 'tdd' not found");
@@ -431,7 +432,7 @@ describe('presets', { timeout: 30_000 }, () => {
       const result = await run(['new', 'change', 'add-login', '--schema', 'tdd']);
       expect(result.exitCode).toBe(1);
       expect(result.stderr).toContain("Schema 'tdd' not found");
-      expect(fs.existsSync(path.join(root, 'openspec', 'changes', 'add-login'))).toBe(false);
+      expect(fs.existsSync(path.join(getChangesDir(root), 'add-login'))).toBe(false);
     });
 
     it("aren't listed", async () => {
@@ -465,7 +466,7 @@ describe('presets', { timeout: 30_000 }, () => {
 
     it('stops when a repo that only points to a store links presets', async () => {
       const pointer = path.join(tempDir, 'pointer');
-      fs.mkdirSync(path.join(pointer, 'openspec'), { recursive: true });
+      fs.mkdirSync(getToolDir(pointer), { recursive: true });
       configure('store: team\n', pointer);
       expect((await run(['status', '--json'], pointer)).exitCode).toBe(0);
 
@@ -473,7 +474,7 @@ describe('presets', { timeout: 30_000 }, () => {
       const result = await run(['status', '--json'], pointer);
       expect(result.exitCode).toBe(1);
       expect(json(result).status[0].code).toMatch(/^preset_/);
-      expect(json(result).status[0].fix).toContain("store's openspec/config.yaml");
+      expect(json(result).status[0].fix).toContain("store's specagile/config.yaml");
     });
   });
 });

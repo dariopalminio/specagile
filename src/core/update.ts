@@ -365,7 +365,7 @@ export class UpdateCommand {
         dryRun: true,
       });
       if (!unchanged) {
-        this.log(chalk.dim('Global skills are out of date. Run openspec update outside this project to update them.'));
+        this.log(chalk.dim('Global skills are out of date. Run specagile update outside this project to update them.'));
       }
     } catch {
       // Only a hint: the project's update already succeeded.

@@ -51,7 +51,7 @@ export function shownPath(
 /** Finishes the fix for a problem in a preset collection, which might need a new commit. */
 export function withUpdateStep(fix: string, collection: PresetCollection): string {
   return collection.downloaded
-    ? `${fix} If you've already linked the preset, then run: openspec preset update`
+    ? `${fix} If you've already linked the preset, then run: specagile preset update`
     : fix;
 }
 

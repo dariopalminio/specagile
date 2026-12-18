@@ -4,7 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parse, stringify, type YAMLMap } from 'yaml';
 
-import { METADATA_FILENAME } from '../../utils/change-metadata.js';
+import { getChangeMetadataFile } from '../fork/layout.js';
 import { getActiveChangeIds } from '../../utils/item-discovery.js';
 import {
   getPackageSchemasDir,
@@ -304,7 +304,8 @@ async function planChanges(
   const updated = [];
   const others = [];
   for (const name of await getActiveChangeIds(root.path)) {
-    const filePath = path.join(root.changesDir, name, METADATA_FILENAME);
+    // SpecAgile: the file in force, `.specagile.yaml` or a former `.openspec.yaml`.
+    const filePath = getChangeMetadataFile(path.join(root.changesDir, name));
     if (!fs.existsSync(filePath)) {
       // Its schema is the project's default.
       updated.push({ name, filePath, text: stringify({ preset: presetName }) });

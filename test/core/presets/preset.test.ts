@@ -122,7 +122,7 @@ lifecycle:
       if (downloaded) {
         expect(diagnostic.fix).toContain(`${file} in that repo`);
         expect(diagnostic.fix).toMatch(
-          / If you've already linked the preset, then run: openspec preset update$/
+          / If you've already linked the preset, then run: specagile preset update$/
         );
         expect(`${message} ${diagnostic.fix}`).not.toContain(dir);
       } else {

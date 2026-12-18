@@ -10,7 +10,8 @@ import {
   parseTaskLines,
 } from '../../src/utils/task-progress.js';
 import { resolveArtifactOutputs } from '../../src/core/artifact-graph/index.js';
-import { getChangesDir, getProjectSchemasDir } from '../helpers/layout.js';
+import { getChangesDir, getProjectSchemasDir } from '../helpers/layout.js';
+import { getToolDir } from '../helpers/layout.js';
 
 /**
  * #1202 — task progress is resolved through the tracked-tasks artifact's
@@ -127,7 +128,7 @@ describe('getTaskProgressForChange (#1202 tracked-tasks resolution)', () => {
     const d1 = await getTaskProgressDetailForChange(changesDir, 'c1', projectRoot, cache);
     // The schema→glob lookup is now cached under the resolved schema's folder.
     expect([...cache]).toEqual([
-      [path.join(projectRoot, 'openspec', 'schemas', 'glob-tasks'), '**/tasks.md'],
+      [path.join(getToolDir(projectRoot), 'schemas', 'glob-tasks'), '**/tasks.md'],
     ]);
     expect(cache.size).toBe(1);
 

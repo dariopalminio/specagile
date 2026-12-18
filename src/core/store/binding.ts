@@ -15,6 +15,7 @@ import * as path from 'node:path';
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml';
 
 import { FileSystemUtils } from '../../utils/file-system.js';
+import { getToolDir } from '../fork/layout.js';
 
 const fs = nodeFs.promises;
 
@@ -35,7 +36,7 @@ export type StoreCheckoutBindingRead =
   | { kind: 'ok'; filePath: string; binding: StoreCheckoutBinding };
 
 export function getLocalStateDir(projectRoot: string): string {
-  return path.join(projectRoot, 'openspec', LOCAL_STATE_DIR_NAME);
+  return path.join(getToolDir(projectRoot), LOCAL_STATE_DIR_NAME);
 }
 
 export function getStoreCheckoutBindingPath(projectRoot: string): string {

@@ -16,7 +16,8 @@ import {
   readProjectConfig,
   readStorePointer,
 } from '../../src/core/project-config.js';
-import type { ResolvedOpenSpecRoot } from '../../src/core/root-selection.js';
+import type { ResolvedOpenSpecRoot } from '../../src/core/root-selection.js';
+import { getChangesDir, getConfigFile, getSpecsDir, getToolDir } from '../helpers/layout.js';
 
 const UNRESOLVED_ALIAS = `lifecycle:
   actions: *missing
@@ -74,7 +75,7 @@ describe('lifecycle config', () => {
 
   beforeEach(() => {
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-lifecycle-'));
-    fs.mkdirSync(path.join(tempDir, 'openspec'), { recursive: true });
+    fs.mkdirSync(getToolDir(tempDir), { recursive: true });
     warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
@@ -84,7 +85,7 @@ describe('lifecycle config', () => {
   });
 
   function writeConfig(content: string): void {
-    fs.writeFileSync(path.join(tempDir, 'openspec', 'config.yaml'), content);
+    fs.writeFileSync(getConfigFile(tempDir), content);
   }
 
   function issuesFor(lifecycle: string): string[] {
@@ -97,9 +98,9 @@ describe('lifecycle config', () => {
   function root(): ResolvedOpenSpecRoot {
     return {
       path: tempDir,
-      changesDir: path.join(tempDir, 'openspec', 'changes'),
-      specsDir: path.join(tempDir, 'openspec', 'specs'),
-      archiveDir: path.join(tempDir, 'openspec', 'changes', 'archive'),
+      changesDir: getChangesDir(tempDir),
+      specsDir: getSpecsDir(tempDir),
+      archiveDir: path.join(getChangesDir(tempDir), 'archive'),
       defaultSchema: 'spec-driven',
       source: 'nearest',
     };
@@ -166,7 +167,7 @@ describe('lifecycle config', () => {
 
     it('reads config.yml too', () => {
       fs.writeFileSync(
-        path.join(tempDir, 'openspec', 'config.yml'),
+        path.join(getToolDir(tempDir), 'config.yml'),
         `schema: spec-driven\n${VALID_LIFECYCLE}`
       );
       expect(readLifecycleConfig(tempDir).status).toBe('ok');
@@ -327,7 +328,7 @@ describe('lifecycle config', () => {
     it('rejects duplicate top-level lifecycle blocks', () => {
       expect(issuesFor(DUPLICATE_BLOCKS)).toEqual([
         expect.stringContaining(
-          `Duplicate top-level 'lifecycle' key in ${path.join(tempDir, 'openspec', 'config.yaml')}. Combine all actions and triggers under one 'lifecycle:' block.`
+          `Duplicate top-level 'lifecycle' key in ${getConfigFile(tempDir)}. Combine all actions and triggers under one 'lifecycle:' block.`
         ),
       ]);
     });
@@ -489,7 +490,7 @@ lifecycle:
       expect(fields.lifecycleError).toMatchObject({
         message: expect.stringContaining('Invalid lifecycle config'),
         issues: [expect.stringContaining("'missing' does not match")],
-        fix: expect.stringContaining('openspec lifecycle actions'),
+        fix: expect.stringContaining('specagile lifecycle actions'),
       });
     });
   });

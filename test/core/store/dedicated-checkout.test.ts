@@ -24,7 +24,8 @@ import {
   writeStoreMetadataState,
   writeStoreRegistryState,
 } from '../../../src/core/store/foundation.js';
-import { readProjectConfig, readStorePointer } from '../../../src/core/project-config.js';
+import { readProjectConfig, readStorePointer } from '../../../src/core/project-config.js';
+import { getChangesDir, getConfigFile, getSpecsDir, getToolDir } from '../../helpers/layout.js';
 
 const DEDICATED = 'store:\n  id: team-specs\n  checkout: dedicated\n';
 const symlinkIt = process.platform === 'win32' ? it.skip : it;
@@ -54,9 +55,10 @@ describe('store checkout: dedicated', () => {
   });
 
   async function storeCheckoutAt(root: string, id = 'team-specs'): Promise<string> {
-    fs.mkdirSync(path.join(root, 'openspec', 'specs'), { recursive: true });
-    fs.mkdirSync(path.join(root, 'openspec', 'changes', 'archive'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'openspec', 'config.yaml'), 'schema: spec-driven\n');
+    fs.mkdirSync(getSpecsDir(root), { recursive: true });
+    fs.mkdirSync(path.join(getChangesDir(root), 'archive'), { recursive: true });
+    fs.mkdirSync(getToolDir(root), { recursive: true });
+    fs.writeFileSync(getConfigFile(root), 'schema: spec-driven\n');
     await writeStoreMetadataState(root, { version: 1, id });
     return root;
   }
@@ -83,8 +85,8 @@ describe('store checkout: dedicated', () => {
 
   function project(name: string, config = DEDICATED, configName = 'config.yaml'): string {
     const root = path.join(tempDir, name);
-    fs.mkdirSync(path.join(root, 'openspec'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'openspec', configName), config);
+    fs.mkdirSync(getToolDir(root), { recursive: true });
+    fs.writeFileSync(path.join(getToolDir(root), configName), config);
     return root;
   }
 
@@ -106,7 +108,7 @@ describe('store checkout: dedicated', () => {
     resolveOpenSpecRoot({ startPath, globalDataDir, ...(store ? { store } : {}) });
   const bind = (cwd: string, targetPath: string) =>
     bindStoreCheckout({ cwd, targetPath, globalDataDir });
-  const bindingFile = (root: string) => path.join(root, 'openspec', '.local', 'store-checkout.yaml');
+  const bindingFile = (root: string) => path.join(getToolDir(root), '.local', 'store-checkout.yaml');
 
   describe('config', () => {
     it('plain id and the shared map forms use the registered checkout and need no binding', async () => {
@@ -128,7 +130,7 @@ describe('store checkout: dedicated', () => {
           source: 'declared',
           store_id: 'team-specs',
         });
-        expect(fs.existsSync(path.join(tempDir, name, 'openspec', '.local'))).toBe(false);
+        expect(fs.existsSync(path.join(tempDir, name, 'specagile', '.local'))).toBe(false);
       }
     });
 
@@ -137,7 +139,7 @@ describe('store checkout: dedicated', () => {
       await register({ 'team-specs': { root: registered } });
       const app = project('app');
       await bind(app, await storeCheckout('a'));
-      fs.writeFileSync(path.join(app, 'openspec', 'config.yaml'), 'store: team-specs\n');
+      fs.writeFileSync(getConfigFile(app), 'store: team-specs\n');
 
       expect((await resolve(app)).path).toBe(registered);
     });
@@ -147,7 +149,7 @@ describe('store checkout: dedicated', () => {
       expect(readStorePointer(app)).toEqual({
         value: 'team-specs',
         checkout: 'dedicated',
-        filePath: path.join(app, 'openspec', 'config.yml'),
+        filePath: path.join(getToolDir(app), 'config.yml'),
       });
       const unbound = await failure(resolve(app));
       expect(unbound.code).toBe('store_checkout_unbound');
@@ -177,7 +179,7 @@ describe('store checkout: dedicated', () => {
         const app = project(`bad-${bad.findIndex(([l]) => l === label)}`, config);
         const diagnostic = await failure(resolve(app));
         expect(diagnostic.code, label).toBe('invalid_store_pointer');
-        expect(diagnostic.message, label).toContain(path.join(app, 'openspec', 'config.yaml'));
+        expect(diagnostic.message, label).toContain(getConfigFile(app));
         expect(await codeOf(resolve(app, undefined)), label).toBe('invalid_store_pointer');
       }
     });
@@ -219,17 +221,17 @@ describe('store checkout: dedicated', () => {
       const app = project('app');
       await bind(app, await storeCheckout('a'));
 
-      const local = path.join(app, 'openspec', '.local');
+      const local = path.join(getToolDir(app), '.local');
       expect(fs.readdirSync(local).sort()).toEqual(['.gitignore', 'store-checkout.yaml']);
       expect(fs.readFileSync(path.join(local, '.gitignore'), 'utf-8')).toBe('*\n');
       // Nothing outside .local is touched, including the project .gitignore.
-      expect(fs.readdirSync(app)).toEqual(['openspec']);
-      expect(fs.readdirSync(path.join(app, 'openspec')).sort()).toEqual(['.local', 'config.yaml']);
+      expect(fs.readdirSync(app)).toEqual(['specagile']);
+      expect(fs.readdirSync(getToolDir(app)).sort()).toEqual(['.local', 'config.yaml']);
     });
 
     it('keeps an existing .gitignore in openspec/.local', async () => {
       const app = project('app');
-      const local = path.join(app, 'openspec', '.local');
+      const local = path.join(getToolDir(app), '.local');
       fs.mkdirSync(local, { recursive: true });
       fs.writeFileSync(path.join(local, '.gitignore'), '*\n!keep\n');
       await bind(app, await storeCheckout('a'));
@@ -256,8 +258,8 @@ describe('store checkout: dedicated', () => {
       expect(mismatch.message).toContain("'other-specs'");
 
       const noMetadata = path.join(tempDir, 'plain-root');
-      fs.mkdirSync(path.join(noMetadata, 'openspec', 'specs'), { recursive: true });
-      fs.mkdirSync(path.join(noMetadata, 'openspec', 'changes'), { recursive: true });
+      fs.mkdirSync(getSpecsDir(noMetadata), { recursive: true });
+      fs.mkdirSync(getChangesDir(noMetadata), { recursive: true });
       expect(await codeOf(bind(app, noMetadata))).toBe('store_bind_not_a_checkout');
 
       const unhealthy = path.join(tempDir, 'unhealthy');
@@ -271,7 +273,7 @@ describe('store checkout: dedicated', () => {
       fs.writeFileSync(file, '');
       expect(await codeOf(bind(app, file))).toBe('store_bind_not_a_checkout');
 
-      expect(fs.existsSync(path.join(app, 'openspec', '.local'))).toBe(false);
+      expect(fs.existsSync(path.join(getToolDir(app), '.local'))).toBe(false);
     });
 
     it('refuses the registered checkout, with no override', async () => {
@@ -281,7 +283,7 @@ describe('store checkout: dedicated', () => {
 
       const refused = await failure(bind(app, registered));
       expect(refused.code).toBe('store_bind_registered_checkout');
-      expect(fs.existsSync(path.join(app, 'openspec', '.local'))).toBe(false);
+      expect(fs.existsSync(path.join(getToolDir(app), '.local'))).toBe(false);
       expect(await codeOf(resolve(app))).toBe('store_checkout_unbound');
     });
 
@@ -301,7 +303,7 @@ describe('store checkout: dedicated', () => {
       const result = await bind(sub, await storeCheckout('a'));
       expect(result.project).toBe(app);
       expect(result.binding).toBe(bindingFile(app));
-      expect(fs.existsSync(path.join(app, 'packages', 'api', 'openspec'))).toBe(false);
+      expect(fs.existsSync(path.join(app, 'packages', 'api', 'specagile'))).toBe(false);
       expect(fs.readdirSync(sub)).toEqual([]);
     });
 
@@ -327,7 +329,7 @@ describe('store checkout: dedicated', () => {
       const before = fs.statSync(bindingFile(app)).mtimeMs;
       const content = fs.readFileSync(bindingFile(app), 'utf-8');
 
-      const again = await bind(path.join(app, 'openspec'), checkout);
+      const again = await bind(getToolDir(app), checkout);
       expect(again.changed).toBe(false);
       expect(again.binding).toBe(bindingFile(app));
       expect(fs.statSync(bindingFile(app)).mtimeMs).toBe(before);
@@ -352,7 +354,7 @@ describe('store checkout: dedicated', () => {
 
     it('refuses to bind over a binding it cannot read', async () => {
       const app = project('app');
-      fs.mkdirSync(path.join(app, 'openspec', '.local'), { recursive: true });
+      fs.mkdirSync(path.join(getToolDir(app), '.local'), { recursive: true });
       fs.writeFileSync(bindingFile(app), 'store: [unclosed');
       expect(await codeOf(bind(app, await storeCheckout('a')))).toBe('store_bind_already_bound');
       expect(fs.readFileSync(bindingFile(app), 'utf-8')).toBe('store: [unclosed');
@@ -368,11 +370,11 @@ describe('store checkout: dedicated', () => {
     it('leaves no partial binding behind when the write fails', async () => {
       const app = project('app');
       // openspec/.local exists as a file, so the binding cannot be written.
-      fs.writeFileSync(path.join(app, 'openspec', '.local'), 'in the way');
+      fs.writeFileSync(path.join(getToolDir(app), '.local'), 'in the way');
 
       await expect(bind(app, await storeCheckout('a'))).rejects.toThrow();
-      expect(fs.readFileSync(path.join(app, 'openspec', '.local'), 'utf-8')).toBe('in the way');
-      expect(fs.readdirSync(path.join(app, 'openspec')).sort()).toEqual(['.local', 'config.yaml']);
+      expect(fs.readFileSync(path.join(getToolDir(app), '.local'), 'utf-8')).toBe('in the way');
+      expect(fs.readdirSync(getToolDir(app)).sort()).toEqual(['.local', 'config.yaml']);
       expect(await codeOf(resolve(app))).toBe('store_checkout_unbound');
     });
 
@@ -409,7 +411,7 @@ describe('store checkout: dedicated', () => {
       ).toBe('store_bind_not_dedicated');
 
       const realRoot = project('real-root');
-      fs.mkdirSync(path.join(realRoot, 'openspec', 'specs'));
+      fs.mkdirSync(getSpecsDir(realRoot));
       expect(await codeOf(bind(realRoot, checkout))).toBe('store_bind_not_a_pointer_project');
 
       const nowhere = path.join(tempDir, 'nowhere');
@@ -417,7 +419,7 @@ describe('store checkout: dedicated', () => {
       expect(await codeOf(bind(nowhere, checkout))).toBe('store_bind_no_project');
 
       for (const name of ['plain', 'shared', 'no-store', 'bad', 'real-root']) {
-        expect(fs.existsSync(path.join(tempDir, name, 'openspec', '.local'))).toBe(false);
+        expect(fs.existsSync(path.join(tempDir, name, 'specagile', '.local'))).toBe(false);
       }
     });
 
@@ -429,16 +431,16 @@ describe('store checkout: dedicated', () => {
       await bind(b, checkout);
       expect((await resolve(a)).path).toBe(checkout);
       expect((await resolve(b)).path).toBe(checkout);
-      expect(fs.existsSync(path.join(checkout, 'openspec', '.local'))).toBe(false);
+      expect(fs.existsSync(path.join(getToolDir(checkout), '.local'))).toBe(false);
     });
 
     it('accepts a checkout inside the project', async () => {
       const app = project('app');
-      const checkout = await storeCheckoutAt(path.join(app, 'openspec', '.local', 'team-specs'));
-      await bind(app, path.join('openspec', '.local', 'team-specs'));
+      const checkout = await storeCheckoutAt(path.join(getToolDir(app), '.local', 'team-specs'));
+      await bind(app, path.join('specagile', '.local', 'team-specs'));
       expect((await resolve(app)).path).toBe(checkout);
       // From inside that checkout, the checkout itself is the nearest root.
-      const inside = await resolve(path.join(checkout, 'openspec', 'specs'));
+      const inside = await resolve(getSpecsDir(checkout));
       expect(inside.path).toBe(checkout);
       expect(inside.source).toBe('nearest');
     });
@@ -447,14 +449,14 @@ describe('store checkout: dedicated', () => {
   describe('store unbind', () => {
     it('forgets the binding and never deletes the checkout', async () => {
       const app = project('app');
-      const checkout = await storeCheckoutAt(path.join(app, 'openspec', '.local', 'team-specs'));
-      fs.writeFileSync(path.join(checkout, 'openspec', 'specs', 'unpushed.md'), 'work');
+      const checkout = await storeCheckoutAt(path.join(getToolDir(app), '.local', 'team-specs'));
+      fs.writeFileSync(path.join(getSpecsDir(checkout), 'unpushed.md'), 'work');
       await bind(app, checkout);
 
-      const result = await unbindStoreCheckout({ cwd: path.join(app, 'openspec') });
+      const result = await unbindStoreCheckout({ cwd: getToolDir(app) });
       expect(result).toEqual({ project: app, path: checkout, removed: true });
       expect(fs.existsSync(bindingFile(app))).toBe(false);
-      expect(fs.readFileSync(path.join(checkout, 'openspec', 'specs', 'unpushed.md'), 'utf-8')).toBe(
+      expect(fs.readFileSync(path.join(getSpecsDir(checkout), 'unpushed.md'), 'utf-8')).toBe(
         'work'
       );
       expect(await codeOf(resolve(app))).toBe('store_checkout_unbound');
@@ -471,13 +473,13 @@ describe('store checkout: dedicated', () => {
 
     it('removes a binding it cannot read, and one left behind by a config change', async () => {
       const broken = project('broken');
-      fs.mkdirSync(path.join(broken, 'openspec', '.local'), { recursive: true });
+      fs.mkdirSync(path.join(getToolDir(broken), '.local'), { recursive: true });
       fs.writeFileSync(bindingFile(broken), 'not: [valid');
       expect((await unbindStoreCheckout({ cwd: broken })).removed).toBe(true);
 
       const switched = project('switched');
       await bind(switched, await storeCheckout('a'));
-      fs.writeFileSync(path.join(switched, 'openspec', 'config.yaml'), 'store: team-specs\n');
+      fs.writeFileSync(getConfigFile(switched), 'store: team-specs\n');
       expect((await unbindStoreCheckout({ cwd: switched })).removed).toBe(true);
     });
 
@@ -498,14 +500,14 @@ describe('store checkout: dedicated', () => {
       await bind(a, checkoutA);
       await bind(b, checkoutB);
 
-      const rootA = await resolve(path.join(a, 'openspec'));
+      const rootA = await resolve(getToolDir(a));
       expect(toRootOutput(rootA)).toEqual({
         path: checkoutA,
         source: 'declared',
         store_id: 'team-specs',
         binding: bindingFile(a),
       });
-      expect(rootA.changesDir).toBe(path.join(checkoutA, 'openspec', 'changes'));
+      expect(rootA.changesDir).toBe(getChangesDir(checkoutA));
       expect((await resolve(b)).path).toBe(checkoutB);
     });
 
@@ -524,7 +526,7 @@ describe('store checkout: dedicated', () => {
       expect(diagnostic.message).toBe("This project needs its own checkout of 'team-specs'.");
       expect(diagnostic.recovery).toBe('agent');
       expect(diagnostic.fix).toBe(
-        `Create a new, separate checkout of the team-specs repository for this directory. You can base it on the registered checkout at ${registered} (remote: git@example.com:acme/team-specs.git), but that checkout itself cannot be bound. Do not reuse a checkout that already exists unless the user named it. If the user or project has not said where to put it, or you cannot write outside this project, clone it into ${path.join(app, 'openspec', '.local', 'team-specs')} (Git ignores that folder once bound). Then run: openspec store bind <new-path>. If you cannot create it, stop and tell the user.`
+        `Create a new, separate checkout of the team-specs repository for this directory. You can base it on the registered checkout at ${registered} (remote: git@example.com:acme/team-specs.git), but that checkout itself cannot be bound. Do not reuse a checkout that already exists unless the user named it. If the user or project has not said where to put it, or you cannot write outside this project, clone it into ${path.join(getToolDir(app), '.local', 'team-specs')} (Git ignores that folder once bound). Then run: specagile store bind <new-path>. If you cannot create it, stop and tell the user.`
       );
     });
 
@@ -554,7 +556,7 @@ describe('store checkout: dedicated', () => {
       const diagnostic = await failure(resolve(app));
       expect(diagnostic.code).toBe('store_checkout_unbound');
       expect(diagnostic.fix).not.toContain('registered checkout');
-      expect(diagnostic.fix).toContain('openspec store bind <new-path>');
+      expect(diagnostic.fix).toContain('specagile store bind <new-path>');
 
       // Another store being registered changes nothing.
       await register({ 'other-specs': { root: await storeCheckout('other', 'other-specs') } });
@@ -601,7 +603,7 @@ describe('store checkout: dedicated', () => {
         const checkout = await storeCheckout('a');
         await bind(app, checkout);
 
-        fs.rmSync(path.join(checkout, 'openspec'), { recursive: true });
+        fs.rmSync(getToolDir(checkout), { recursive: true });
         const unhealthy = await failure(resolve(app));
         expect(unhealthy.code).toBe('store_checkout_binding_invalid');
         expect(unhealthy.message).toContain('not a healthy OpenSpec root');
@@ -629,7 +631,7 @@ describe('store checkout: dedicated', () => {
         const app = project('app');
         await bind(app, await storeCheckout('a'));
         fs.writeFileSync(
-          path.join(app, 'openspec', 'config.yaml'),
+          getConfigFile(app),
           'store:\n  id: other-specs\n  checkout: dedicated\n'
         );
         const wrong = await failure(resolve(app));
@@ -662,7 +664,7 @@ describe('store checkout: dedicated', () => {
 
       it('binding file unreadable or incomplete', async () => {
         const app = project('app');
-        fs.mkdirSync(path.join(app, 'openspec', '.local'), { recursive: true });
+        fs.mkdirSync(path.join(getToolDir(app), '.local'), { recursive: true });
         for (const content of ['store: [unclosed', '', 'store: team-specs\n', '- a\n- b\n']) {
           fs.writeFileSync(bindingFile(app), content);
           expect(await codeOf(resolve(app)), JSON.stringify(content)).toBe(
@@ -777,7 +779,7 @@ describe('store checkout: dedicated', () => {
       await register({ 'team-specs': { root: registered } });
       const checkout = await storeCheckout('a');
 
-      for (const start of [checkout, path.join(checkout, 'openspec', 'changes')]) {
+      for (const start of [checkout, getChangesDir(checkout)]) {
         const root = await resolve(start, 'team-specs');
         expect(toRootOutput(root)).toEqual({ path: checkout, source: 'store', store_id: 'team-specs' });
       }
@@ -787,11 +789,11 @@ describe('store checkout: dedicated', () => {
 
     it('from inside a checkout that lives in a dedicated project: uses that checkout', async () => {
       const app = project('app');
-      const checkout = await storeCheckoutAt(path.join(app, 'openspec', '.local', 'team-specs'));
+      const checkout = await storeCheckoutAt(path.join(getToolDir(app), '.local', 'team-specs'));
       // Even before it is bound, a command run inside it must not jump elsewhere.
       expect((await resolve(checkout, 'team-specs')).path).toBe(checkout);
       await bind(app, checkout);
-      expect((await resolve(path.join(checkout, 'openspec'), 'team-specs')).path).toBe(checkout);
+      expect((await resolve(getToolDir(checkout), 'team-specs')).path).toBe(checkout);
     });
 
     it('elsewhere, and for other stores: uses the registered checkout as before', async () => {
@@ -834,7 +836,7 @@ describe('store checkout: dedicated', () => {
       const registered = await storeCheckout('registered');
       await register({ 'team-specs': { root: registered } });
       const app = project('app');
-      fs.mkdirSync(path.join(app, 'openspec', 'specs'));
+      fs.mkdirSync(getSpecsDir(app));
       expect((await resolve(app, 'team-specs')).path).toBe(registered);
     });
   });
@@ -887,7 +889,7 @@ describe('store checkout: dedicated', () => {
       const checkout = await storeCheckout('a');
       const link = path.join(tempDir, 'checkout-link');
       fs.symlinkSync(checkout, link, 'dir');
-      expect((await resolve(path.join(link, 'openspec'), 'team-specs')).path).toBe(checkout);
+      expect((await resolve(getToolDir(link), 'team-specs')).path).toBe(checkout);
     });
   });
 });

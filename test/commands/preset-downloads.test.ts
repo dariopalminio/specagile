@@ -7,7 +7,8 @@ import { FakeGitHost } from '../helpers/fake-git-host.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, schemaYaml } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { getChangesDir, getConfigFile } from '../helpers/layout.js';
 
 describe('presets linked from a git repo', { timeout: 30_000 }, () => {
   let tempDir: string;
@@ -42,13 +43,13 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
   const commit = (files: Record<string, string>) => host.commit('acme/presets', files);
   const link = (sha: string) =>
     fs.writeFileSync(
-      path.join(root, 'openspec', 'config.yaml'),
+      getConfigFile(root),
       presetsYaml([{ repo, sha, use: ['strict'] }])
     );
   const addChange = (name: string) => {
-    const dir = path.join(root, 'openspec', 'changes', name);
+    const dir = path.join(getChangesDir(root), name);
     fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, '.openspec.yaml'), 'preset: strict\n');
+    fs.writeFileSync(path.join(dir, '.specagile.yaml'), 'preset: strict\n');
     return dir;
   };
   /** The content of every file in a folder. */
@@ -81,7 +82,7 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
     expect(host.connections).toBe(connections);
   });
 
-  it.each([['validate'], ['show']])('are downloaded by openspec change %s', async (command) => {
+  it.each([['validate'], ['show']])('are downloaded by specagile change %s', async (command) => {
     link(commit({ 'presets/strict.yaml': 'schema: spec-driven\n' }));
     fs.writeFileSync(path.join(addChange('add-login'), 'proposal.md'), '# Login\n');
     const result = await run(['change', command, 'add-login']);
@@ -150,7 +151,7 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
     const result = await run(['list']);
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain(sha);
-    expect(result.stderr).toContain('openspec preset update');
+    expect(result.stderr).toContain('specagile preset update');
   });
 
   it.each([
@@ -160,7 +161,7 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
     const sha = commit({ 'presets/strict.yaml': `schema: spec-driven\nlifecycle: {${lifecycle}}\n` });
     link(sha);
     fs.appendFileSync(
-      path.join(root, 'openspec', 'config.yaml'),
+      getConfigFile(root),
       'lifecycle: {actions: {lint: {instructions: Go.}}}\n'
     );
     addChange('add-login');
@@ -171,7 +172,7 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
     for (const error of [apply.lifecycleError, presets[0].error]) {
       expect(error.issues[0]).toMatch(problem);
       expect(error.fix).toContain(inRepo);
-      expect(error.fix).toMatch(/linked.*, then run: openspec preset update$/);
+      expect(error.fix).toMatch(/linked.*, then run: specagile preset update$/);
     }
     const { items } = await json(['validate', '--all']);
     const item = items.find((entry: any) => entry.type === 'config');
@@ -182,7 +183,7 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
 
   it('stop commands when the URL contains a password', async () => {
     fs.writeFileSync(
-      path.join(root, 'openspec', 'config.yaml'),
+      getConfigFile(root),
       presetsYaml([
         { repo: 'https://s3cret@github.com/acme/presets', sha: 'f'.repeat(40), use: ['strict'] },
       ])
@@ -250,7 +251,7 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
       ).status;
     expect(await specsStatus()).toBe('skipped');
 
-    const metadata = path.join(root, 'openspec', 'changes', 'add-login', '.openspec.yaml');
+    const metadata = path.join(getChangesDir(root), 'add-login', '.specagile.yaml');
     const text = fs.readFileSync(metadata, 'utf-8');
     expect(text).toContain('skip_specs: true\n');
     fs.writeFileSync(metadata, text.replace('skip_specs: true\n', ''));

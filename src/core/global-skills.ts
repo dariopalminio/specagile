@@ -8,7 +8,7 @@ import { FORMER_SA_SKILL_NAMES } from './fork/identity.js';
 import { withRouter } from './profiles.js';
 import { getSkillTemplates } from './shared/skill-generation.js';
 import { getConfiguredTools } from './shared/tool-detection.js';
-import { expectedSkillFiles, installReleaseSkills, readGlobalSkillLock, removeManagedSkills, type SkillScope } from './skill-installer.js';
+import { expectedSkillFiles, installReleaseSkills, isSpecAgileSkillSource, readGlobalSkillLock, removeManagedSkills, type SkillScope } from './skill-installer.js';
 import { globalSkillChanges, type GlobalSkillChange } from './global-skill-changes.js';
 import { isInteractive } from '../utils/interactive.js';
 
@@ -131,7 +131,8 @@ export async function installGlobalSkills(input: GlobalInstallInput) {
         name, shared, remove, force: input.rewriteCurrent,
         directories: remove ? removalDirs : targetsByDir,
         released: released.get(name)!,
-        installedHash: record?.source === 'Fission-AI/OpenSpec' ? record.skillFolderHash : undefined,
+        // SpecAgile: the global lock records the fork's repository (src/core/skill-installer.ts).
+        installedHash: isSpecAgileSkillSource(record?.source) ? record.skillFolderHash : undefined,
       });
       if (files.length && !remove) install.push(name);
       changes.push(...files);

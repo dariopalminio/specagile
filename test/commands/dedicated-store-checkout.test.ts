@@ -14,7 +14,8 @@ import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { isolatedGitEnv } from '../helpers/store-git.js';
+import { isolatedGitEnv } from '../helpers/store-git.js';
+import { getChangesDir, getConfigFile, getSpecsDir, getToolDir } from '../helpers/layout.js';
 
 const STORE = 'team-specs';
 const DEDICATED_CONFIG = `store:\n  id: ${STORE}\n  checkout: dedicated\n`;
@@ -65,8 +66,8 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       ...isolatedGitEnv(tempDir),
       XDG_DATA_HOME: path.join(tempDir, 'xdg-data'),
       XDG_CONFIG_HOME: path.join(tempDir, 'xdg-config'),
-      OPEN_SPEC_INTERACTIVE: '0',
-      OPENSPEC_TELEMETRY: '0',
+      SPECAGILE_INTERACTIVE: '0',
+      SPECAGILE_TELEMETRY: '0',
     };
     // A machine that never registered the store: same checkouts, empty registry.
     unregisteredEnv = { ...env, XDG_DATA_HOME: path.join(tempDir, 'xdg-data-empty') };
@@ -87,8 +88,8 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
     git(app, 'add', '.');
     git(app, 'commit', '-qm', 'init');
     git(app, 'branch', 'old-branch');
-    fs.mkdirSync(path.join(app, 'openspec'));
-    fs.writeFileSync(path.join(app, 'openspec', 'config.yaml'), DEDICATED_CONFIG);
+    fs.mkdirSync(getToolDir(app));
+    fs.writeFileSync(getConfigFile(app), DEDICATED_CONFIG);
     git(app, 'add', '.');
     git(app, 'commit', '-qm', 'use dedicated store checkouts');
   });
@@ -145,21 +146,21 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
   const changesIn = (checkout: string) =>
     fs
-      .readdirSync(path.join(checkout, 'openspec', 'changes'))
+      .readdirSync(getChangesDir(checkout))
       .filter((name) => name !== 'archive' && !name.startsWith('.'))
       .sort();
   const specsIn = (checkout: string) =>
     fs
-      .readdirSync(path.join(checkout, 'openspec', 'specs'))
+      .readdirSync(getSpecsDir(checkout))
       .filter((name) => !name.startsWith('.'))
       .sort();
   const archivedIn = (checkout: string) =>
     fs
-      .readdirSync(path.join(checkout, 'openspec', 'changes', 'archive'))
+      .readdirSync(path.join(getChangesDir(checkout), 'archive'))
       .filter((name) => !name.startsWith('.'))
       .map((name) => name.replace(/^\d{4}-\d{2}-\d{2}-/, ''))
       .sort();
-  const bindingFile = (root: string) => path.join(root, 'openspec', '.local', 'store-checkout.yaml');
+  const bindingFile = (root: string) => path.join(getToolDir(root), '.local', 'store-checkout.yaml');
 
   /** Propose, apply, and archive one change through the CLI from `cwd`. */
   async function fullCycle(
@@ -171,7 +172,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
   ): Promise<void> {
     const created = await json(cwd, ['new', 'change', change, '--json', ...flag], withEnv);
     expect(created.status ?? []).toEqual([]);
-    const changeDir = path.join(created.root.path, 'openspec', 'changes', change);
+    const changeDir = path.join(getChangesDir(created.root.path), change);
 
     fs.writeFileSync(
       path.join(changeDir, 'proposal.md'),
@@ -213,7 +214,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
           expect(payload.status, label).toHaveLength(1);
           expect(payload.status[0].code, label).toBe('store_checkout_unbound');
           expect(payload.status[0].recovery, label).toBe('agent');
-          expect(payload.status[0].fix, label).toContain('openspec store bind <new-path>');
+          expect(payload.status[0].fix, label).toContain('specagile store bind <new-path>');
           if ('root' in payload) {
             expect(payload.root, label).toBeNull();
           }
@@ -228,7 +229,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
         expect(git(registered, 'status', '--porcelain')).toBe('');
         expect(changesIn(registered)).toEqual([]);
         expect(git(app, 'status', '--porcelain')).toBe('');
-        expect(fs.existsSync(path.join(app, 'openspec', '.local'))).toBe(false);
+        expect(fs.existsSync(path.join(getToolDir(app), '.local'))).toBe(false);
       }
     );
 
@@ -236,17 +237,17 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       const initialized = await cli(app, ['init', '.', '--tools', 'claude']);
       expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
       expect(
-        fs.existsSync(path.join(app, '.claude', 'skills', 'openspec-propose', 'SKILL.md'))
+        fs.existsSync(path.join(app, '.claude', 'skills', 'sa-propose', 'SKILL.md'))
       ).toBe(true);
-      expect(fs.readFileSync(path.join(app, 'openspec', 'config.yaml'), 'utf-8')).toBe(
+      expect(fs.readFileSync(getConfigFile(app), 'utf-8')).toBe(
         DEDICATED_CONFIG
       );
-      expect(fs.readdirSync(path.join(app, 'openspec'))).toEqual(['config.yaml']);
+      expect(fs.readdirSync(getToolDir(app))).toEqual(['config.yaml']);
       expect((await json(app, ['list', '--json'])).status[0].code).toBe('store_checkout_unbound');
 
       // The installed project check carries the rule agents act on.
       const skill = fs.readFileSync(
-        path.join(app, '.claude', 'skills', 'openspec-apply-change', 'SKILL.md'),
+        path.join(app, '.claude', 'skills', 'sa-implement', 'SKILL.md'),
         'utf-8'
       );
       expect(skill).toContain('has `recovery: agent`, follow its `fix`');
@@ -262,12 +263,12 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       const fresh = codeWorktree('fresh');
       const initialized = await cli(fresh, ['init', '.', '--tools', 'claude'], unregisteredEnv);
       expect(initialized.exitCode, initialized.stdout + initialized.stderr).toBe(0);
-      expect(fs.existsSync(path.join(fresh, '.claude', 'skills', 'openspec-propose'))).toBe(true);
+      expect(fs.existsSync(path.join(fresh, '.claude', 'skills', 'sa-propose'))).toBe(true);
     });
 
     it('init still refuses a store map it cannot trust', async () => {
       fs.writeFileSync(
-        path.join(app, 'openspec', 'config.yaml'),
+        getConfigFile(app),
         `store:\n  id: ${STORE}\n  checkout: isolated\n`
       );
       const result = await cli(app, ['init', '.', '--tools', 'claude']);
@@ -302,7 +303,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
           if (args[0] === 'new') {
             // `show` needs a proposal to read.
             fs.writeFileSync(
-              path.join(checkout, 'openspec', 'changes', 'demo', 'proposal.md'),
+              path.join(getChangesDir(checkout), 'demo', 'proposal.md'),
               '## Why\n\nDemo.\n\n## What Changes\n\n- Demo.\n'
             );
           }
@@ -362,8 +363,8 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
       // A shared project's report is unchanged: no binding lines or field.
       const plain = path.join(tempDir, 'plain');
-      fs.mkdirSync(path.join(plain, 'openspec'), { recursive: true });
-      fs.writeFileSync(path.join(plain, 'openspec', 'config.yaml'), `store: ${STORE}\n`);
+      fs.mkdirSync(getToolDir(plain), { recursive: true });
+      fs.writeFileSync(getConfigFile(plain), `store: ${STORE}\n`);
       const plainReport = await json(plain, ['doctor', '--json']);
       expect(plainReport.root.path).toBe(registered);
       expect('binding' in plainReport.root).toBe(false);
@@ -380,7 +381,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
       const checkout = storeWorktree('app');
       fs.writeFileSync(
-        path.join(checkout, 'openspec', 'config.yaml'),
+        getConfigFile(checkout),
         'schema: spec-driven\nreferences:\n  - upstream-specs\n'
       );
       await bind(app, checkout);
@@ -431,7 +432,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
         removed: true,
         status: [],
       });
-      expect(fs.existsSync(path.join(checkout, 'openspec', 'config.yaml'))).toBe(true);
+      expect(fs.existsSync(getConfigFile(checkout))).toBe(true);
 
       const nothing = await cli(app, ['store', 'unbind']);
       expect(nothing.exitCode).toBe(0);
@@ -440,8 +441,8 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
     it('store register refuses a pointer project with a bad store map', async () => {
       const bad = path.join(tempDir, 'bad');
-      fs.mkdirSync(path.join(bad, 'openspec'), { recursive: true });
-      fs.writeFileSync(path.join(bad, 'openspec', 'config.yaml'), 'store:\n  checkout: dedicated\n');
+      fs.mkdirSync(getToolDir(bad), { recursive: true });
+      fs.writeFileSync(getConfigFile(bad), 'store:\n  checkout: dedicated\n');
       const result = await json(bad, ['store', 'register', '.', '--id', 'bad', '--json']);
       expect(result.status[0].code).toBe('invalid_store_pointer');
       expect(result.status[0].message).toContain('a store map needs an id');
@@ -461,7 +462,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       const checkoutA = storeWorktree('a');
       // Worktree B: store checkout is a clone inside the project.
       const b = codeWorktree('wt-b');
-      const checkoutB = storeClone(path.join(b, 'openspec', '.local', STORE));
+      const checkoutB = storeClone(path.join(getToolDir(b), '.local', STORE));
       // A separate clone of the code repo, with a sibling clone of the store.
       const c = path.join(tempDir, 'app-clone');
       git(tempDir, 'clone', '-q', app, c);
@@ -473,7 +474,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
         );
       }
       await bind(a, checkoutA, withEnv);
-      await bind(b, path.join('openspec', '.local', STORE), withEnv);
+      await bind(b, path.join('specagile', '.local', STORE), withEnv);
       await bind(c, checkoutC, withEnv);
 
       // Interleaved, with --store on one of them, as agents do.
@@ -512,7 +513,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
       const unbound = await json(wt, ['list', '--json']);
       expect(unbound.status[0].code).toBe('store_checkout_unbound');
-      expect(unbound.status[0].fix).toContain(path.join(wt, 'openspec', '.local'));
+      expect(unbound.status[0].fix).toContain(path.join(getToolDir(wt), '.local'));
       // The main checkout is unaffected.
       expect((await json(app, ['list', '--json'])).root.path).toBe(mainCheckout);
     });
@@ -540,7 +541,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       // A branch from before the project opted in has no config, so it is not
       // a dedicated project there. The ignored binding survives the round trip.
       git(app, 'checkout', '-q', 'old-branch');
-      expect(fs.existsSync(path.join(app, 'openspec', 'config.yaml'))).toBe(false);
+      expect(fs.existsSync(getConfigFile(app))).toBe(false);
       expect(fs.existsSync(bindingFile(app))).toBe(true);
       const old = await json(app, ['list', '--json']);
       expect(old.root).toBeNull();
@@ -555,7 +556,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       await bind(app, storeWorktree('app'));
       const nested = path.join(app, '.worktrees', 'old');
       git(app, 'worktree', 'add', '-q', nested, 'old-branch');
-      expect(fs.existsSync(path.join(nested, 'openspec'))).toBe(false);
+      expect(fs.existsSync(getToolDir(nested))).toBe(false);
 
       for (const flag of [[], ['--store', STORE]]) {
         const payload = await json(nested, ['list', '--json', ...flag]);
@@ -587,10 +588,10 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
     it('a checkout inside the project is ignored by Git once bound and goes away with the worktree', async () => {
       const wt = codeWorktree('wt');
-      const inside = path.join(wt, 'openspec', '.local', STORE);
+      const inside = path.join(getToolDir(wt), '.local', STORE);
       storeClone(inside);
       // Before the bind, Git sees the new folder.
-      expect(git(wt, 'status', '--porcelain')).toContain('openspec/.local/');
+      expect(git(wt, 'status', '--porcelain')).toContain('specagile/.local/');
 
       await bind(wt, inside);
       expect(git(wt, 'status', '--porcelain')).toBe('');
@@ -600,7 +601,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
       // From inside the checkout, with and without the flag, stay in it.
       for (const flag of [[], ['--store', STORE]]) {
-        const payload = await json(path.join(inside, 'openspec'), ['list', '--json', ...flag]);
+        const payload = await json(getToolDir(inside), ['list', '--json', ...flag]);
         expect(payload.root.path).toBe(fs.realpathSync.native(inside));
       }
 
@@ -612,9 +613,9 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
 
     it('a project in a monorepo subfolder binds per worktree of the monorepo', async () => {
       const mono = path.join(tempDir, 'mono');
-      fs.mkdirSync(path.join(mono, 'packages', 'api', 'openspec'), { recursive: true });
+      fs.mkdirSync(path.join(mono, 'packages', 'api', 'specagile'), { recursive: true });
       fs.mkdirSync(path.join(mono, 'packages', 'web'), { recursive: true });
-      fs.writeFileSync(path.join(mono, 'packages', 'api', 'openspec', 'config.yaml'), DEDICATED_CONFIG);
+      fs.writeFileSync(path.join(mono, 'packages', 'api', 'specagile', 'config.yaml'), DEDICATED_CONFIG);
       fs.writeFileSync(path.join(mono, 'packages', 'web', 'index.js'), '');
       git(mono, 'init', '-q', '-b', 'main');
       git(mono, 'add', '.');
@@ -622,11 +623,11 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       const api = path.join(mono, 'packages', 'api');
       const checkout = storeWorktree('mono-api');
 
-      const bound = await bind(path.join(api, 'openspec'), checkout);
+      const bound = await bind(getToolDir(api), checkout);
       expect(bound.project).toBe(api);
       expect((await json(api, ['list', '--json'])).root.path).toBe(checkout);
       expect(git(mono, 'status', '--porcelain')).toBe('');
-      expect(fs.existsSync(path.join(mono, 'openspec'))).toBe(false);
+      expect(fs.existsSync(getToolDir(mono))).toBe(false);
 
       // The repo root and a sibling package are not the project.
       for (const dir of [mono, path.join(mono, 'packages', 'web')]) {
@@ -640,7 +641,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
       git(mono, 'worktree', 'add', '-q', monoWt, '-b', 'feat/x');
       const other = await json(path.join(monoWt, 'packages', 'api'), ['list', '--json']);
       expect(other.status[0].code).toBe('store_checkout_unbound');
-      expect(other.status[0].fix).toContain(path.join(monoWt, 'packages', 'api', 'openspec', '.local'));
+      expect(other.status[0].fix).toContain(path.join(monoWt, 'packages', 'api', 'specagile', '.local'));
     });
 
     it.skipIf(process.platform === 'win32')(
@@ -660,7 +661,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
   describe('--store from inside a checkout', () => {
     it('uses the enclosing checkout, not the registered one, for every command', async () => {
       const checkout = storeWorktree('standalone');
-      const inside = path.join(checkout, 'openspec');
+      const inside = getToolDir(checkout);
       const ordered = [
         ['new', 'change', 'demo', '--json'],
         ...JSON_ROOT_COMMANDS.filter((args) => args[0] !== 'new' && args[0] !== 'archive'),
@@ -670,7 +671,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
         if (args[0] === 'new') {
           // `show` needs a proposal to read.
           fs.writeFileSync(
-            path.join(checkout, 'openspec', 'changes', 'demo', 'proposal.md'),
+            path.join(getChangesDir(checkout), 'demo', 'proposal.md'),
             '## Why\n\nDemo.\n\n## What Changes\n\n- Demo.\n'
           );
         }
@@ -703,8 +704,8 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
         ['shared-map', `store:\n  id: ${STORE}\n  checkout: shared\n`],
       ] as const) {
         const project = path.join(tempDir, name);
-        fs.mkdirSync(path.join(project, 'openspec'), { recursive: true });
-        fs.writeFileSync(path.join(project, 'openspec', 'config.yaml'), config);
+        fs.mkdirSync(getToolDir(project), { recursive: true });
+        fs.writeFileSync(getConfigFile(project), config);
         git(project, 'init', '-q', '-b', 'main');
 
         for (const flag of [[], ['--store', STORE]]) {
@@ -717,7 +718,7 @@ describe('dedicated store checkouts: CLI and real Git', { timeout: 120_000 }, ()
         }
         const refused = await json(project, ['store', 'bind', storeWorktree(name), '--json']);
         expect(refused.status[0].code).toBe('store_bind_not_dedicated');
-        expect(fs.readdirSync(path.join(project, 'openspec'))).toEqual(['config.yaml']);
+        expect(fs.readdirSync(getToolDir(project))).toEqual(['config.yaml']);
       }
     });
   });

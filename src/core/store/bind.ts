@@ -8,6 +8,7 @@
 import * as path from 'node:path';
 
 import { classifyOpenSpecDir } from '../project-config.js';
+import { RELATIVE_CONFIG_FILE, getConfigFilePaths } from '../fork/layout.js';
 import {
   assertNotNestedGitCheckout,
   checkStoreCheckout,
@@ -45,7 +46,7 @@ function findProject(cwd: string): string {
       'store_bind_no_project',
       {
         target: TARGET,
-        fix: 'Run this from inside a project whose openspec/config.yaml declares a store.',
+        fix: `Run this from inside a project whose ${RELATIVE_CONFIG_FILE} declares a store.`,
       }
     );
   }
@@ -62,12 +63,12 @@ function requireDedicatedProject(cwd: string): { root: string; storeId: string }
       'store_bind_not_a_pointer_project',
       {
         target: TARGET,
-        fix: 'Run this from a project whose openspec/config.yaml declares a store.',
+        fix: `Run this from a project whose ${RELATIVE_CONFIG_FILE} declares a store.`,
       }
     );
   }
   if (pointer.value === undefined || pointer.checkout !== 'dedicated') {
-    const configPath = pointer.filePath ?? path.join(root, 'openspec', 'config.yaml');
+    const configPath = pointer.filePath ?? getConfigFilePaths(root)[0];
     throw new StoreError(
       `${configPath} does not declare a store with checkout: dedicated, so there is nothing to bind.`,
       'store_bind_not_dedicated',
@@ -145,7 +146,7 @@ export async function bindStoreCheckout(
     'store_bind_already_bound',
     {
       target: TARGET,
-      fix: 'Stop and tell the user. To switch checkouts on purpose, run openspec store unbind first.',
+      fix: 'Stop and tell the user. To switch checkouts on purpose, run specagile store unbind first.',
     }
   );
 }

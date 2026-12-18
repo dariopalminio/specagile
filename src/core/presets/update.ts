@@ -47,7 +47,7 @@ export async function updatePresets(
       fix:
         linked.length > 0
           ? `Use one of the repos it links: ${linked.map((link) => link.repo).join(', ')}`
-          : `It doesn't link any repos. Link one with: openspec preset add <preset> <repo>`,
+          : `It doesn't link any repos. Link one with: specagile preset add <preset> <repo>`,
     });
   }
 

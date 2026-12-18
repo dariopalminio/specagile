@@ -9,12 +9,13 @@ import { FakeGitHost } from '../helpers/fake-git-host.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, schemaYaml, writePreset } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { cleanupTempPath } from '../helpers/temp-cleanup.js';
+import { getConfigFile } from '../helpers/layout.js';
 
 const GONE = '3f9c2e1a7b5d4c0e9f8a1b2c3d4e5f6a7b8c9d0e';
 const PRESET = 'schema: spec-driven\n';
 
-describe('openspec preset update', { timeout: 30_000 }, () => {
+describe('specagile preset update', { timeout: 30_000 }, () => {
   let tempDir: string;
   let root: string;
   let host: FakeGitHost;
@@ -45,7 +46,7 @@ describe('openspec preset update', { timeout: 30_000 }, () => {
     });
   const commit = (files: Record<string, string | null>, name = 'acme/presets') =>
     host.commit(name, files);
-  const configPath = () => path.join(root, 'openspec', 'config.yaml');
+  const configPath = () => getConfigFile(root);
   const config = () => fs.readFileSync(configPath(), 'utf-8');
   const configure = (text: string) => fs.writeFileSync(configPath(), text);
   const link = (sha: string, ...use: string[]) =>
@@ -354,7 +355,7 @@ describe('openspec preset update', { timeout: 30_000 }, () => {
     });
   });
 
-  it("isn't done by openspec update", async () => {
+  it("isn't done by specagile update", async () => {
     link(commit({ 'presets/strict.yaml': PRESET }));
     commit({ 'presets/strict.yaml': `${PRESET}context: Hi\n` });
     const before = config();

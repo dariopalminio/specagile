@@ -6,6 +6,7 @@ import { isMap, parseDocument } from 'yaml';
 
 import { isKebabId } from '../id.js';
 import { resolveConfigFilePath } from '../project-config.js';
+import { RELATIVE_CONFIG_FILE } from '../fork/layout.js';
 import { sanitizeInline } from '../references.js';
 import { getPresetCollection, presetCollectionDir } from './download.js';
 import { PresetError } from './errors.js';
@@ -67,7 +68,7 @@ export function loadLinkedPreset(
       'preset_not_linked',
       {
         target: 'preset',
-        fix: `${changeName === undefined ? 'Link it' : 'Link it again'} with: openspec preset add ${isKebabId(name) ? name : '<preset>'} <repo-or-path>`,
+        fix: `${changeName === undefined ? 'Link it' : 'Link it again'} with: specagile preset add ${isKebabId(name) ? name : '<preset>'} <repo-or-path>`,
       }
     );
   }
@@ -102,7 +103,7 @@ export function assertPointerLinksNoPresets(pointerRoot: string, storeId: string
     throw new PresetError(
       `${filePath} only points to the store '${storeId}', so its presets would be ignored.`,
       'preset_link_invalid',
-      { target: 'config.presets', fix: "Move presets to the store's openspec/config.yaml." }
+      { target: 'config.presets', fix: `Move presets to the store's ${RELATIVE_CONFIG_FILE}.` }
     );
   }
 }
@@ -115,7 +116,7 @@ export function findPresetCollection(link: PresetLink): PresetCollection {
       throw new PresetError(
         `The preset collection ${link.repo} isn't downloaded yet.`,
         'preset_collection_missing',
-        { target: 'config.presets', fix: 'Download it with: openspec list' }
+        { target: 'config.presets', fix: 'Download it with: specagile list' }
       );
     }
     return { name: link.repo, dir, downloaded: true };
@@ -126,7 +127,7 @@ export function findPresetCollection(link: PresetLink): PresetCollection {
       'preset_collection_missing',
       {
         target: 'config.presets',
-        fix: `To link its presets from a git repo instead, run: openspec preset add ${link.use.join(' ')} <repo>`,
+        fix: `To link its presets from a git repo instead, run: specagile preset add ${link.use.join(' ')} <repo>`,
       }
     );
   }

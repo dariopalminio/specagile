@@ -189,7 +189,7 @@ describe('downloading preset collections', () => {
       expect(code).toBe('preset_download_failed');
       expect(message).toContain(repo);
       expect(message).toContain("can't reach its git host");
-      expect(fix).toContain('openspec list');
+      expect(fix).toContain('specagile list');
       expect(fix).toContain('replace repo and sha with path');
     });
 
@@ -207,7 +207,7 @@ describe('downloading preset collections', () => {
       expect(code).toBe('preset_commit_missing');
       expect(message).toContain(repo);
       expect(message).toContain(SHA);
-      expect(fix).toContain('openspec preset update');
+      expect(fix).toContain('specagile preset update');
     });
 
     it("say the repo doesn't exist", async () => {

@@ -7,7 +7,8 @@ import { parse } from 'yaml';
 
 import { LIFECYCLE_HOOKS } from '../src/core/lifecycle.js';
 import { runCLI, type RunCLIResult } from './helpers/run-cli.js';
-import { createOpenSpecRoot } from './helpers/openspec-fixtures.js';
+import { createOpenSpecRoot } from './helpers/openspec-fixtures.js';
+import { getConfigFile } from './helpers/layout.js';
 
 // Every `lifecycle:` snippet in the docs must work with the real CLI, and the
 // CLI output the docs show must match what the CLI prints. Hook resolution,
@@ -29,9 +30,9 @@ const PAGES = {
 };
 const GUIDE = readPage(PAGES.guide);
 const CLI = readPage(PAGES.cli);
-const CLI_LIFECYCLE = CLI.split('\n## openspec lifecycle\n')[1].split('\n## openspec ')[0];
-const CLI_INSTRUCTIONS = CLI.split('\n## openspec instructions\n')[1].split('\n## openspec ')[0];
-const CLI_VALIDATE = CLI.split('\n## openspec validate\n')[1].split('\n## openspec ')[0];
+const CLI_LIFECYCLE = CLI.split('\n## specagile lifecycle\n')[1].split('\n## openspec ')[0];
+const CLI_INSTRUCTIONS = CLI.split('\n## specagile instructions\n')[1].split('\n## openspec ')[0];
+const CLI_VALIDATE = CLI.split('\n## specagile validate\n')[1].split('\n## openspec ')[0];
 
 function fences(markdown: string, lang?: string): string[] {
   return [...markdown.matchAll(/^```(\w*)\n([\s\S]*?)^```$/gm)]
@@ -75,7 +76,7 @@ function snippetWith(page: string, ...actionIds: string[]): string {
 const GUIDE_EXAMPLE = () => snippetWith(PAGES.guide, 'start-issue');
 const REFERENCE_EXAMPLE = () => snippetWith(PAGES.configYaml, 'check-requirements');
 
-// The `openspec lifecycle actions --json` listing a snippet should produce:
+// The `specagile lifecycle actions --json` listing a snippet should produce:
 // hooks in order of their first trigger, actions in trigger order.
 function expectedHooks({ actions, triggers }: LifecycleBlock) {
   const hooks = [...new Set(triggers.map((trigger) => trigger.on))];
@@ -115,8 +116,8 @@ describe('lifecycle documentation', () => {
     env = {
       XDG_DATA_HOME: path.join(tempDir, 'data'),
       XDG_CONFIG_HOME: path.join(tempDir, 'config'),
-      OPEN_SPEC_INTERACTIVE: '0',
-      OPENSPEC_TELEMETRY: '0',
+      SPECAGILE_INTERACTIVE: '0',
+      SPECAGILE_TELEMETRY: '0',
     };
   });
 
@@ -127,7 +128,7 @@ describe('lifecycle documentation', () => {
   function project(config: string): string {
     const dir = path.join(tempDir, `project-${counter++}`);
     createOpenSpecRoot(dir);
-    fs.writeFileSync(path.join(dir, 'openspec', 'config.yaml'), `schema: spec-driven\n${config}`);
+    fs.writeFileSync(getConfigFile(dir), `schema: spec-driven\n${config}`);
     return dir;
   }
 

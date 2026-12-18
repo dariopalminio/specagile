@@ -9,7 +9,8 @@ import { parsePresetLinks } from '../src/core/presets/links.js';
 import { createOpenSpecRoot } from './helpers/openspec-fixtures.js';
 import { presetsYaml, writePreset } from './helpers/presets.js';
 import { runCLI, type RunCLIResult } from './helpers/run-cli.js';
-import { cleanupTempPath } from './helpers/temp-cleanup.js';
+import { cleanupTempPath } from './helpers/temp-cleanup.js';
+import { getConfigFile } from './helpers/layout.js';
 
 // The presets and links shown in the docs must work with the real CLI. The
 // rules behind them are covered by the runtime suites.
@@ -70,7 +71,7 @@ describe('presets documentation', () => {
       writePreset(collection, 'strict-tdd', JSON.stringify(preset));
       const dir = project();
       fs.writeFileSync(
-        path.join(dir, 'openspec', 'config.yaml'),
+        getConfigFile(dir),
         presetsYaml([{ path: collection, use: ['strict-tdd'] }])
       );
       const result = await run(['status', '--json'], dir);
@@ -94,7 +95,7 @@ describe('presets documentation', () => {
         writePreset(collection, name, 'schema: spec-driven\n');
       }
       const dir = project();
-      const config = path.join(dir, 'openspec', 'config.yaml');
+      const config = getConfigFile(dir);
       fs.writeFileSync(config, presetsYaml([{ ...entry, path: collection }]));
       const linked = await run(['status', '--json'], dir);
       expect(linked.exitCode, linked.stdout + linked.stderr).toBe(0);

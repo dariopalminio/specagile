@@ -835,7 +835,7 @@ program
       const isCreate = artifactId === 'create' && !options.change;
       if (options.preset !== undefined && !isCreate) {
         throw new Error(
-          '--preset works only with: openspec instructions create. A change already has its preset or schema.'
+          '--preset works only with: specagile instructions create. A change already has its preset or schema.'
         );
       }
       if (isCreate) {

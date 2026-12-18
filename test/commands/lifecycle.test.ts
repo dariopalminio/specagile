@@ -5,7 +5,8 @@ import * as path from 'node:path';
 
 import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
-import { createOpenSpecRoot, writeSpec } from '../helpers/openspec-fixtures.js';
+import { createOpenSpecRoot, writeSpec } from '../helpers/openspec-fixtures.js';
+import { getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
 
 const LIFECYCLE = `lifecycle:
   actions:
@@ -109,13 +110,13 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
     env = {
       XDG_DATA_HOME: path.join(tempDir, 'data'),
       XDG_CONFIG_HOME: path.join(tempDir, 'config'),
-      OPEN_SPEC_INTERACTIVE: '0',
-      OPENSPEC_TELEMETRY: '0',
+      SPECAGILE_INTERACTIVE: '0',
+      SPECAGILE_TELEMETRY: '0',
     };
     projectDir = path.join(tempDir, 'project');
     createOpenSpecRoot(projectDir);
     writeSpec(projectDir, 'auth', SPEC);
-    const changeDir = path.join(projectDir, 'openspec', 'changes', 'add-login');
+    const changeDir = path.join(getChangesDir(projectDir), 'add-login');
     fs.mkdirSync(changeDir, { recursive: true });
     fs.writeFileSync(path.join(changeDir, 'proposal.md'), '## Why\nNeed login.\n\n## What Changes\n- Login\n');
   });
@@ -126,7 +127,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
 
   function writeConfig(dir: string, extra: string): void {
     fs.writeFileSync(
-      path.join(dir, 'openspec', 'config.yaml'),
+      getConfigFile(dir),
       `schema: spec-driven\ncontext: Project context\n${extra}`
     );
   }
@@ -139,7 +140,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
     return JSON.parse(result.stdout);
   }
 
-  describe('openspec lifecycle actions', () => {
+  describe('specagile lifecycle actions', () => {
     it('lists configured hooks and triggers for humans', async () => {
       writeConfig(projectDir, LIFECYCLE);
       const result = await run(['lifecycle', 'actions']);
@@ -248,7 +249,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('openspec instructions create|apply|archive', () => {
+  describe('specagile instructions create|apply|archive', () => {
     it('omits lifecycle when nothing is configured', async () => {
       for (const args of [
         ['instructions', 'create', '--json'],
@@ -292,7 +293,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
         { id: 'link-issue', mode: 'suggest', title: 'link-issue', instructions: 'Link the new change to its issue.' },
         { id: 'upstream-feedback', mode: 'auto', title: 'upstream-feedback', instructions: 'Draft feedback.' },
       ]);
-      expect(create.lifecycle.handling).toContain('after `openspec new change` succeeds, before writing any planning artifacts');
+      expect(create.lifecycle.handling).toContain('after `specagile new change` succeeds, before writing any planning artifacts');
 
       const apply = json(await run(['instructions', 'apply', '--change', 'add-login', '--json']));
       expect(apply.lifecycle.before.map((a: any) => a.id)).toEqual([
@@ -365,7 +366,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
     });
 
     it('reads a custom schema artifact named create when --change or --schema is set', async () => {
-      const schemaDir = path.join(projectDir, 'openspec', 'schemas', 'create-flow');
+      const schemaDir = path.join(getToolDir(projectDir), 'schemas', 'create-flow');
       fs.mkdirSync(path.join(schemaDir, 'templates'), { recursive: true });
       fs.writeFileSync(
         path.join(schemaDir, 'schema.yaml'),
@@ -385,7 +386,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
       );
       fs.writeFileSync(path.join(schemaDir, 'templates', 'create.md'), '## Notes\n');
       fs.writeFileSync(
-        path.join(projectDir, 'openspec', 'changes', 'add-login', '.openspec.yaml'),
+        path.join(getChangesDir(projectDir), 'add-login', '.specagile.yaml'),
         'schema: create-flow\n'
       );
       writeConfig(projectDir, LIFECYCLE);
@@ -426,7 +427,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('openspec validate', () => {
+  describe('specagile validate', () => {
     it('checks lifecycle config in --all only', async () => {
       writeConfig(projectDir, BROKEN);
 
@@ -468,7 +469,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
 
     it('reports valid lifecycle config as a passing item', async () => {
       writeConfig(projectDir, LIFECYCLE);
-      fs.rmSync(path.join(projectDir, 'openspec', 'changes', 'add-login'), { recursive: true });
+      fs.rmSync(path.join(getChangesDir(projectDir), 'add-login'), { recursive: true });
       const all = await run(['validate', '--all', '--json']);
       expect(all.exitCode).toBe(0);
       expect(json(all).items).toContainEqual(
@@ -484,7 +485,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
 
     it('rejects duplicate non-lifecycle keys immediately after a lifecycle block', async () => {
       fs.writeFileSync(
-        path.join(projectDir, 'openspec', 'config.yaml'),
+        getConfigFile(projectDir),
         'schema: spec-driven\ncontext: first\nlifecycle: {}\ncontext: second\n'
       );
       const all = await run(['validate', '--all', '--json']);
@@ -507,8 +508,8 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
       });
 
       pointerRepo = path.join(tempDir, 'app-repo');
-      fs.mkdirSync(path.join(pointerRepo, 'openspec'), { recursive: true });
-      fs.writeFileSync(path.join(pointerRepo, 'openspec', 'config.yaml'), 'store: team-context\n');
+      fs.mkdirSync(getToolDir(pointerRepo), { recursive: true });
+      fs.writeFileSync(getConfigFile(pointerRepo), 'store: team-context\n');
     });
 
     it('resolves lifecycle from the store with --store', async () => {
@@ -538,7 +539,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
 
     it('fails loudly when a pointer-only repo config sets lifecycle', async () => {
       fs.writeFileSync(
-        path.join(pointerRepo, 'openspec', 'config.yaml'),
+        getConfigFile(pointerRepo),
         `store: team-context\n${LIFECYCLE}`
       );
 
@@ -559,7 +560,7 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
 
     it('resolves the store but fails loudly when a pointer-only repo has a broken lifecycle alias', async () => {
       fs.writeFileSync(
-        path.join(pointerRepo, 'openspec', 'config.yaml'),
+        getConfigFile(pointerRepo),
         `store: team-context\n${UNRESOLVED_ALIAS}`
       );
 

@@ -158,6 +158,7 @@ const ALLOWED_FILES: Record<string, string> = {
 
 /** Texts that name `openspec` without being a path into the layout, with the reason. */
 const ALLOWED_TEXTS: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [
+  { file: 'src/utils/command-references.ts', text: /'router': 'openspec',/, reason: "the router skill's upstream name, which generation translates to specagile" },
   { file: 'src/cli/commands/store.ts', text: /~\/openspec\/<id>/, reason: 'suggested location for a store, outside any project' },
   { file: 'src/commands/store.ts', text: /\['~', 'openspec', id\]|~\/openspec\//, reason: 'suggested location for a store' },
   { file: 'src/core/store/operations.ts', text: /~\/openspec\/\$\{id\}/, reason: 'suggested location for a store' },

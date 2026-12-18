@@ -7,7 +7,8 @@ import { InitCommand } from '../../src/core/init.js';
 import { getGlobalConfigPath } from '../../src/core/global-config.js';
 import { CommandAdapterRegistry, generateCommands } from '../../src/core/command-generation/index.js';
 import { getCommandContents } from '../../src/core/shared/skill-generation.js';
-import { releasedCodexPrompt } from '../helpers/released-codex-prompt.js';
+import { releasedCodexPrompt } from '../helpers/released-codex-prompt.js';
+import { getConfigFile } from '../helpers/layout.js';
 
 const { prompts, terminal } = vi.hoisted(() => ({
   prompts: { asked: 0 },
@@ -43,7 +44,7 @@ vi.mock('../../src/utils/interactive.js', async (importOriginal) => {
  * user. Each case compares it with the prompts the real update shows in a
  * mocked terminal.
  */
-describe('openspec update --dry-run: asks', () => {
+describe('specagile update --dry-run: asks', () => {
   let testDir: string;
   let originalEnv: NodeJS.ProcessEnv;
 
@@ -61,9 +62,9 @@ describe('openspec update --dry-run: asks', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
 
     // A machine preference installs project skills without making a choice for the team.
-    process.env.OPENSPEC_SKILLS_SCOPE = 'project';
+    process.env.SPECAGILE_SKILLS_SCOPE = 'project';
     await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
-    delete process.env.OPENSPEC_SKILLS_SCOPE;
+    delete process.env.SPECAGILE_SKILLS_SCOPE;
   });
 
   afterEach(async () => {
@@ -74,7 +75,7 @@ describe('openspec update --dry-run: asks', () => {
 
   /** Records where the project's skills live, so update does not prompt for it. */
   async function keepSkillsInProject(): Promise<void> {
-    await fs.appendFile(path.join(testDir, 'openspec', 'config.yaml'), 'skillsScope: project\n');
+    await fs.appendFile(getConfigFile(testDir), 'skillsScope: project\n');
   }
 
   /** A pre-opsx command file the user has edited: update removes it only on a yes. */

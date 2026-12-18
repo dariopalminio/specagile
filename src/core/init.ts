@@ -554,7 +554,7 @@ export class InitCommand {
     }
     if (movesProject) {
       if (!globalSkills?.count) {
-        throw new Error('This project kept its skills. Choose a workflow with "openspec config profile" before switching to global skills.');
+        throw new Error('This project kept its skills. Choose a workflow with "specagile config profile" before switching to global skills.');
       }
       if (migration) migrateIfNeeded(projectPath, context.detectedTools);
       if (this.copilotCloudOption === false) {

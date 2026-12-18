@@ -246,7 +246,7 @@ export function combineLifecycleConfigs(
       fix:
         `Rename or remove ${names} in one of these files: ${read.filePath}, ${project.filePath}.` +
         (preset.collection.downloaded
-          ? " If you change the preset and it's already linked, then run: openspec preset update"
+          ? " If you change the preset and it's already linked, then run: specagile preset update"
           : ''),
     };
   }
