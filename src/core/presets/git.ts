@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import * as path from 'node:path';
 import { promisify } from 'node:util';
 
-import { envWithoutGitRepoLocation } from '../store/git.js';
+import { envWithoutGitRepoLocation } from '../fork/git-env.js';
 
 const execFileAsync = promisify(execFile);
 

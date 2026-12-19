@@ -16,7 +16,6 @@ These are SpecAgile's own settings: OpenSpec's config, in its `openspec` folder,
 | `delivery` | string: `both`, `skills`, or `commands` | No | Retired in 2.0: read, but no longer changes anything |
 | `workflows` | list of strings | No | The workflow list a `custom` profile installs |
 | `featureFlags` | map: flag → boolean | No | Boolean feature toggles |
-| `defaultStore` | string | No | Machine-level fallback store for root resolution |
 | `skillsScope` | string: `global` or `project` | No | Where `specagile init` puts skills in a project that has none |
 | `openers` | map: tool id → settings | No | The tools worksets open in, and how each is launched |
 | `telemetry` | map | No | Telemetry opt-out, anonymous id, and notice-seen state |
@@ -36,10 +35,6 @@ The workflows a `custom` profile installs; ignored when the profile is `core`. V
 ### featureFlags
 
 Boolean toggles keyed by flag name, set with `specagile config set featureFlags.<flag> true`. No flag is read by the CLI today.
-
-### defaultStore
-
-The machine-level fallback store id for root resolution, consulted only when no `--store` flag, local `specagile/`, or project `store:` pointer resolves. The full ladder is [Root resolution](../../multi-repo/stores.md#where-artifacts-get-created-when-using-stores).
 
 ### skillsScope
 

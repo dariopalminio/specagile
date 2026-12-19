@@ -7,7 +7,7 @@ compatibility: Requires specagile CLI.
 metadata:
   author: openspec
   version: "1.0"
-  references: "28f13115b49b"
+  references: "a243caef8ec6"
 ---
 
 OpenSpec helps people and coding agents agree on what software should do, and keeps that agreement true as the code changes. Each change is planned as an update to the specs, reviewed before code is written, and merged into them once it is built.
@@ -20,18 +20,16 @@ Use the reference or workflow skill that matches the request.
 - `changes/<name>/` holds one planned change: its proposal, spec updates, design and tasks.
 - A change usually goes: explore (optional), propose (or, one stage at a time, specify, plan and tasks), apply, verify (an optional audit before the pull request), archive. Archiving updates the specs and moves the change to `changes/archive/`.
 
-**Project check:** General help, setup, and troubleshooting (`references/answers.md`) do not require a project root. For project-specific requests, check the root before answering, deciding whether OpenSpec applies, or choosing a workflow: run `specagile list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
-
-If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop and show the user the error and its fix.
+**Project check:** General help, setup, and troubleshooting (`references/answers.md`) do not require a project root. For project-specific requests, check the root before answering, deciding whether OpenSpec applies, or choosing a workflow: run `specagile list --json`. Read the JSON even if the command exits non-zero.
 
 If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized. Commands such as `specagile new change` can create a root as a side effect.
 
-If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names this project's `specagile/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be resolved. Stop and show the user that error's `message` and `fix`. Do not follow the branches below.
+If `"root": null` and the `status` error's `code` is not `no_openspec_root`, something needs fixing before OpenSpec can be used here. Stop and show the user that error's `message` and `fix`. Do not follow the branches below.
 
 Otherwise, with no root, what happens next depends on how this workflow was reached:
 
 - **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do not ask them to set anything up and do not mention OpenSpec setup.
-- **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop and ask how to proceed: set this project up (`specagile init`), target a store they already have (`--store <id>`), or continue without OpenSpec for this request. Wait for their answer.
+- **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop and ask how to proceed: set this project up (`specagile init`) or continue without OpenSpec for this request. Wait for their answer.
 
 In both branches, never create the root as a side effect: do not run `specagile init` until the user asks for it, do not hand-create `specagile/`, `specs/` or `changes/` files, and do not let a command create it.
 

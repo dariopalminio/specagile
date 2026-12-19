@@ -21,20 +21,16 @@ It never creates design.md or tasks.md (the technical plan), never edits project
 
 ---
 
-**Store selection:** If the user names a store (a store is a standalone OpenSpec repo registered on this machine) or the work lives in one, run `specagile store list --json` to discover registered store ids, then pass `--store <id>` on the commands that read or write specs and changes (`new change`, `status`, `instructions`, `lifecycle actions`, `list`, `show`, `validate`, `archive`, `doctor`, `context`, `schemas`, `view`). Once selected, treat `--store <id>` as sticky for the rest of the workflow. Every unscoped example of those commands below is shorthand: before running it, append the flag. For example, run `specagile status --change "<name>" --json --store "<id>"`, not the unscoped form shown below. Other commands do not take the flag. Hints printed by commands already carry the flag; keep it on follow-ups. Without a store, commands act on the nearest local `specagile/` root.
-
-**Project check:** These steps expect a project that already uses OpenSpec. Before the first step that writes anything (`new change`, `archive`, `sync specs`, or authoring an artifact file), confirm the project has a root: run `specagile list --json` (with `--store <id>` when a store is selected). Read the JSON even if the command exits non-zero.
-
-If an OpenSpec JSON error has `recovery: agent`, follow its `fix`, tell the user what you did, and retry the failed command. If recovery fails or requires permissions you don't have, stop and report the error. If `recovery: user`, stop and show the user the error and its fix.
+**Project check:** These steps expect a project that already uses OpenSpec. Before the first step that writes anything (`new change`, `archive`, `sync specs`, or authoring an artifact file), confirm the project has a root: run `specagile list --json`. Read the JSON even if the command exits non-zero.
 
 If `root` is an object, continue. If `"root": null`, check the status before assuming the project is uninitialized. Commands such as `specagile new change` can create a root as a side effect.
 
-If `"root": null` and a `status` error message starts with `Declared in` or `Invalid store declaration in` and names this project's `specagile/config.yaml` (or `config.yml`), the project uses OpenSpec but its declared store cannot be resolved. Stop before writing and show the user that error's `message` and `fix`. Do not follow the branches below.
+If `"root": null` and the `status` error's `code` is not `no_openspec_root`, something needs fixing before OpenSpec can be used here. Stop before writing and show the user that error's `message` and `fix`. Do not follow the branches below.
 
 Otherwise, with no root, what happens next depends on how this workflow was reached:
 
 - **Auto-selected**: you chose this workflow yourself, without the user naming OpenSpec, naming this skill, or invoking this skill by name. Stop using OpenSpec and answer the request normally, as you would with no OpenSpec installed. Do not ask them to set anything up and do not mention OpenSpec setup.
-- **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop before writing and ask how to proceed: set this project up (`specagile init`), target a store they already have (`--store <id>`), or continue without OpenSpec for this request. Wait for their answer.
+- **Explicit OpenSpec request**: the user named OpenSpec, named this skill, or invoked this skill by name. Stop before writing and ask how to proceed: set this project up (`specagile init`) or continue without OpenSpec for this request. Wait for their answer.
 
 In both branches, never create the root as a side effect: do not run `specagile init` until the user asks for it, do not hand-create `specagile/`, `specs/` or `changes/` files, and do not let a command create it.
 
@@ -59,7 +55,7 @@ In both branches, never create the root as a side effect: do not run `specagile 
 
 2. **Load project context**
 
-   Run `specagile instructions create --json` from the current working directory (or `specagile instructions create --json --store "<store-id>"` when a registered store was explicitly selected). Use the returned `root.path` as the authoritative OpenSpec root. If it reports `no_openspec_root`, stop without creating or changing any files and follow the **Project check** above for how this workflow was reached. Offer `specagile init` only for an explicit OpenSpec request, and wait for the user to request initialization. Do not initialize automatically or run `specagile new change`. After initialization, rerun this check before continuing. For any other root failure, stop and report the error; do not fall back to the current directory or run later OpenSpec commands without the selected store.
+   Run `specagile instructions create --json` from the current working directory. Use the returned `root.path` as the authoritative OpenSpec root. If it reports `no_openspec_root`, stop without creating or changing any files and follow the **Project check** above for how this workflow was reached. Offer `specagile init` only for an explicit OpenSpec request, and wait for the user to request initialization. Do not initialize automatically or run `specagile new change`. After initialization, rerun this check before continuing. For any other root failure, stop and report the error; do not fall back to the current directory or run later OpenSpec commands.
 
    If the JSON has no `root` field, the CLI predates `instructions create` and reports a change or artifact error instead. Run `specagile context --json` the same way, apply the root checks above to its result, and continue without early project context or lifecycle actions. Each artifact's instructions still carry `context`.
 
@@ -80,17 +76,17 @@ In both branches, never create the root as a side effect: do not run `specagile 
 
    **Use a different schema only if the user:**
    - Explicitly requests a specific schema by name → use `--schema <schema-name>`
-   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running `specagile context --json` from the current working directory. If the user explicitly selected a registered store, use `specagile context --json --store "<store-id>"`. Then run `specagile schemas --json` with its working directory set to the returned `root.path` and let them choose. This preserves roots selected by a local `store:` pointer or the global `defaultStore`; when a registered store was explicitly selected, append `--store "<store-id>"` to `specagile schemas --json` as well. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
+   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running `specagile context --json` from the current working directory. Then run `specagile schemas --json` with its working directory set to the returned `root.path` and let them choose. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
 
    Otherwise, omit `--schema` to preserve the configured default.
 
-   Before creating anything, confirm the schema defines an artifact with id `specs`. If step 2 reported a `preset` and the user requested no schema, the change takes that preset's schema: skip this check here and make it on the `status` output in step 6 instead. Otherwise the schema is the one the user requested, otherwise the `schema` field of `<root.path>/specagile/config.yaml` (or `config.yml` when `config.yaml` does not exist), otherwise `spec-driven`. Run `specagile schemas --json` with its working directory set to `root.path` (same `--store` rule as above) and read that schema's `artifacts` list. If `specs` is not in it, stop without creating the change and follow **Schema without a specs artifact** in step 6.
+   Before creating anything, confirm the schema defines an artifact with id `specs`. If step 2 reported a `preset` and the user requested no schema, the change takes that preset's schema: skip this check here and make it on the `status` output in step 6 instead. Otherwise the schema is the one the user requested, otherwise the `schema` field of `<root.path>/specagile/config.yaml` (or `config.yml` when `config.yaml` does not exist), otherwise `spec-driven`. Run `specagile schemas --json` with its working directory set to `root.path` and read that schema's `artifacts` list. If `specs` is not in it, stop without creating the change and follow **Schema without a specs artifact** in step 6.
 
 5. **Create the change directory (create mode)**
 
    If `lifecycleError` is present, report its `issues` and `fix` and stop before creating any files. If `lifecycle.before` is present, handle those actions once following `lifecycle.handling`.
 
-   Choose one schema form below. If a registered store is selected, append `--store "<store-id>"` to that command and each later OpenSpec command shown below that accepts `--store`.
+   Choose one schema form below.
 
    Using the configured default:
    ```bash

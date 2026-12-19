@@ -1,6 +1,6 @@
 import { Command, Option } from 'commander';
 import { COMMAND_REGISTRY } from '../../core/completions/command-registry.js';
-import type { StoreDiagnostic } from '../../core/store/errors.js';
+import type { StoreDiagnostic } from '../../core/fork/diagnostics.js';
 import { printJson } from '../../commands/shared-output.js';
 import type {
   WorksetCommand,

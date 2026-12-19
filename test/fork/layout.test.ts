@@ -3,8 +3,6 @@ import os from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { getStoreMetadataPath } from '../../src/core/store/foundation.js';
-
 import {
   ARCHIVE_DIR_NAME,
   CHANGE_METADATA_FILE_NAME,
@@ -152,6 +150,7 @@ const TEMPLATES = path.join(srcRoot, 'core', 'templates', 'workflows');
 const ALLOWED_FILES: Record<string, string> = {
   'src/core/fork/layout.ts': 'defines the former folder name, for detection and migration',
   'src/core/fork/layout-migration.ts': 'moves the former layout into the new one',
+  'src/core/fork/store-text.ts': "quotes upstream's skill text to take the stores out",
   'src/core/shared/released-generated-fingerprints.ts':
     'generated record of the files earlier releases wrote, tool command folders included',
 };
@@ -159,10 +158,6 @@ const ALLOWED_FILES: Record<string, string> = {
 /** Texts that name `openspec` without being a path into the layout, with the reason. */
 const ALLOWED_TEXTS: ReadonlyArray<{ file: string; text: RegExp; reason: string }> = [
   { file: 'src/utils/command-references.ts', text: /'router': 'openspec',/, reason: "the router skill's upstream name, which generation translates to specagile" },
-  { file: 'src/cli/commands/store.ts', text: /~\/openspec\/<id>/, reason: 'suggested location for a store, outside any project' },
-  { file: 'src/commands/store.ts', text: /\['~', 'openspec', id\]|~\/openspec\//, reason: 'suggested location for a store' },
-  { file: 'src/core/store/operations.ts', text: /~\/openspec\/\$\{id\}/, reason: 'suggested location for a store' },
-  { file: 'src/core/references.ts', text: /path\.join\(os\.homedir\(\), 'openspec', id\)/, reason: 'suggested location for a store' },
   { file: 'src/core/command-generation/adapters/costrict.ts', text: /'\.cospec', 'openspec', 'commands'/, reason: "CoStrict's command folder" },
   { file: 'src/core/legacy-cleanup.ts', text: /\.cospec\/openspec\/commands\//, reason: "CoStrict's legacy command folder" },
   { file: 'src/commands/install-standalone.ts', text: /'openspec\.exe' : 'openspec'|'Programs', 'openspec'/, reason: "OpenSpec's standalone install; SpecAgile never runs it" },
@@ -286,7 +281,7 @@ describe('detectFormerLayout and isLayoutRoot', () => {
     expect(isLayoutRoot(box)).toBe(true);
   });
 
-  it('names the store metadata file as store/foundation.ts does', () => {
-    expect(path.join(box, ...STORE_METADATA_FILE)).toBe(getStoreMetadataPath(box));
+  it('recognizes the metadata file OpenSpec writes in a store', () => {
+    expect(path.join(box, ...STORE_METADATA_FILE)).toBe(path.join(box, '.openspec-store', 'store.yaml'));
   });
 });

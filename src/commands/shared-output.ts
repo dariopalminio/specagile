@@ -4,7 +4,7 @@
  * contract: exit code 1, Error:/Fix: lines in human mode, a status
  * array in JSON mode.
  */
-import { StoreError, type StoreDiagnostic } from '../core/store/errors.js';
+import { StoreError, type StoreDiagnostic } from '../core/fork/diagnostics.js';
 
 export function printJson(payload: unknown): void {
   console.log(JSON.stringify(payload, null, 2));

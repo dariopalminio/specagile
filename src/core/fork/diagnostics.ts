@@ -1,3 +1,12 @@
+/**
+ * The error and diagnostic shapes the CLI reports, in text and in JSON.
+ *
+ * Moved here from upstream's `src/core/store/errors.ts`, which the fork
+ * removed. The names are upstream's and no longer have anything to do with
+ * stores: they stay so that each shared file differs from upstream only in its
+ * import line. See "No stores" in `FORK.md`.
+ */
+
 export type StoreDiagnosticSeverity = 'error' | 'warning' | 'info';
 
 export interface StoreDiagnostic {

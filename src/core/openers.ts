@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { z } from 'zod';
 
-import { StoreError } from './store/errors.js';
+import { StoreError } from './fork/diagnostics.js';
 import { formatZodIssues } from './zod-issues.js';
 import type { WorksetMember } from './worksets.js';
 import { ENV_VAR_NAMES } from './fork/identity.js';

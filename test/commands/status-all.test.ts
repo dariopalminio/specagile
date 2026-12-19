@@ -131,7 +131,7 @@ describe('status --all', () => {
   });
 
   it('honors the JSON null-shape when root selection fails under --all', async () => {
-    const result = await runCLI(['status', '--all', '--json', '--store', 'no-such-store'], {
+    const result = await runCLI(['status', '--all', '--json', '--store', 'team'], {
       cwd: tempDir,
     });
     expect(result.exitCode).toBe(1);

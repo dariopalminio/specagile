@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
+import { getGlobalDataDir } from '../../src/core/index.js';
 import { getWorksetsDir } from '../../src/core/worksets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
@@ -13,12 +13,11 @@ import {
   readLaunchLog,
 } from '../helpers/fake-tool.js';
 import { snapshotDirectory as snapshot } from '../helpers/fs-snapshot.js';
-import { getConfigFile, getToolDir } from '../helpers/layout.js';
 
 /**
  * The 7.1 journey: compose -> list -> open (both styles) -> remove,
  * proving the feature leaves no footprint - member folders are
- * byte-untouched, the relationship surfaces (context/doctor) are
+ * byte-untouched, what context and doctor say is
  * byte-identical before and after, and a teammate's machine sees
  * nothing.
  */
@@ -26,11 +25,11 @@ describe('workset journey (7.1 e2e)', () => {
   let tempDir: string;
   let env: NodeJS.ProcessEnv;
   let globalDataDir: string;
-  let storeRoot: string;
+  let teamRoot: string;
   let appRepo: string;
   let scratchFolder: string;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     process.env.SPECAGILE_ENABLE_CLI_AGENT_OPENERS = '1';
     tempDir = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-workset-e2e-'))
@@ -44,22 +43,12 @@ describe('workset journey (7.1 e2e)', () => {
     };
     globalDataDir = getGlobalDataDir({ env });
 
-    // A real relationship topology so independence is provable.
-    storeRoot = path.join(tempDir, 'team-context');
-    createOpenSpecRoot(storeRoot);
-    await registerStore({
-      id: 'team-context',
-      localPath: storeRoot,
-      globalDataDir,
-    });
+    // Two projects, so independence is provable.
+    teamRoot = path.join(tempDir, 'team-context');
+    createOpenSpecRoot(teamRoot);
 
     appRepo = path.join(tempDir, 'web-app');
     createOpenSpecRoot(appRepo);
-    fs.mkdirSync(getToolDir(appRepo), { recursive: true });
-    fs.writeFileSync(
-      getConfigFile(appRepo),
-      'schema: spec-driven\nreferences:\n  - team-context\n'
-    );
 
     scratchFolder = path.join(tempDir, 'notes');
     fs.mkdirSync(scratchFolder, { recursive: true });
@@ -83,7 +72,7 @@ describe('workset journey (7.1 e2e)', () => {
     const launchEnv = envWithFakeTools(env, [fakeCode, fakeClaude]);
 
     const memberSnapshots = [
-      snapshot(storeRoot),
+      snapshot(teamRoot),
       snapshot(appRepo),
       snapshot(scratchFolder),
     ];
@@ -104,7 +93,7 @@ describe('workset journey (7.1 e2e)', () => {
         'create',
         'platform',
         '--member',
-        storeRoot,
+        teamRoot,
         '--member',
         appRepo,
         '--member',
@@ -139,7 +128,7 @@ describe('workset journey (7.1 e2e)', () => {
     expect(generatedPath.endsWith('platform.code-workspace')).toBe(true);
     expect(JSON.parse(fs.readFileSync(generatedPath, 'utf-8'))).toEqual({
       folders: [
-        { name: 'team-context', path: storeRoot },
+        { name: 'team-context', path: teamRoot },
         { name: 'web-app', path: appRepo },
         { name: 'notes', path: scratchFolder },
       ],
@@ -155,13 +144,13 @@ describe('workset journey (7.1 e2e)', () => {
     const claudeLaunch = readLaunchLog(fakeClaude.logPath);
     expect(claudeLaunch.args).toEqual([
       '--add-dir',
-      storeRoot,
+      teamRoot,
       '--add-dir',
       appRepo,
       '--add-dir',
       scratchFolder,
     ]);
-    expect(fs.realpathSync.native(claudeLaunch.cwd)).toBe(storeRoot);
+    expect(fs.realpathSync.native(claudeLaunch.cwd)).toBe(teamRoot);
 
     // Remove: only the saved view goes.
     const removed = await runCLI(
@@ -172,7 +161,7 @@ describe('workset journey (7.1 e2e)', () => {
 
     // No footprint: members byte-untouched, relationship surfaces
     // byte-identical, and deleting the worksets dir removes every trace.
-    expect(snapshot(storeRoot)).toEqual(memberSnapshots[0]);
+    expect(snapshot(teamRoot)).toEqual(memberSnapshots[0]);
     expect(snapshot(appRepo)).toEqual(memberSnapshots[1]);
     expect(snapshot(scratchFolder)).toEqual(memberSnapshots[2]);
 
@@ -203,7 +192,7 @@ describe('workset journey (7.1 e2e)', () => {
       XDG_DATA_HOME: path.join(tempDir, 'teammate-data'),
       XDG_CONFIG_HOME: path.join(tempDir, 'teammate-config'),
     };
-    const checkoutBefore = snapshot(storeRoot);
+    const checkoutBefore = snapshot(teamRoot);
 
     const mine = await runCLI(
       [
@@ -211,7 +200,7 @@ describe('workset journey (7.1 e2e)', () => {
         'create',
         'mine',
         '--member',
-        storeRoot,
+        teamRoot,
         '--member',
         scratchFolder,
         '--json',
@@ -221,7 +210,7 @@ describe('workset journey (7.1 e2e)', () => {
     expect(mine.exitCode).toBe(0);
 
     const theirs = await runCLI(
-      ['workset', 'create', 'theirs', '--member', storeRoot, '--json'],
+      ['workset', 'create', 'theirs', '--member', teamRoot, '--json'],
       { cwd: tempDir, env: teammateEnv }
     );
     expect(theirs.exitCode).toBe(0);
@@ -255,6 +244,6 @@ describe('workset journey (7.1 e2e)', () => {
         })
       ).worksets
     ).toHaveLength(1);
-    expect(snapshot(storeRoot)).toEqual(checkoutBefore);
+    expect(snapshot(teamRoot)).toEqual(checkoutBefore);
   }, 60_000);
 });

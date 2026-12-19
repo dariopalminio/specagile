@@ -4,7 +4,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { parse } from 'yaml';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { presetsYaml, writePreset, writeSchema } from '../helpers/presets.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
@@ -443,38 +442,16 @@ describe('presets', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('stores', () => {
-    let store: string;
+  // SpecAgile has no stores: a repo that only points to one stops before its
+  // presets are read (src/core/fork/removed-stores.ts).
+  it('stops in a repo that only points to a store, also when it links presets', async () => {
+    const pointer = path.join(tempDir, 'pointer');
+    fs.mkdirSync(getToolDir(pointer), { recursive: true });
+    configure(`store: team\n${presetsYaml([{ path: collection, use: ['a'] }])}`, pointer);
 
-    beforeEach(async () => {
-      store = path.join(tempDir, 'team');
-      createOpenSpecRoot(store);
-      await registerStore({
-        id: 'team',
-        localPath: store,
-        globalDataDir: getGlobalDataDir({ env }),
-      });
-    });
+    const result = await run(['status', '--json'], pointer);
 
-    it('reads presets from the selected store', async () => {
-      configure(presetsYaml([{ path: collection, use: ['missing'] }]), store);
-      expect((await run(['status', '--json'])).exitCode).toBe(0);
-      const result = await run(['status', '--store', 'team', '--json']);
-      expect(result.exitCode).toBe(1);
-      expect(json(result).status[0].code).toBe('preset_not_found');
-    });
-
-    it('stops when a repo that only points to a store links presets', async () => {
-      const pointer = path.join(tempDir, 'pointer');
-      fs.mkdirSync(getToolDir(pointer), { recursive: true });
-      configure('store: team\n', pointer);
-      expect((await run(['status', '--json'], pointer)).exitCode).toBe(0);
-
-      configure(`store: team\n${presetsYaml([{ path: collection, use: ['a'] }])}`, pointer);
-      const result = await run(['status', '--json'], pointer);
-      expect(result.exitCode).toBe(1);
-      expect(json(result).status[0].code).toMatch(/^preset_/);
-      expect(json(result).status[0].fix).toContain("store's specagile/config.yaml");
-    });
+    expect(result.exitCode).toBe(1);
+    expect(json(result).status[0].code).toBe('stores_not_supported');
   });
 });

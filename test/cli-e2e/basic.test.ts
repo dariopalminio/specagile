@@ -6,7 +6,6 @@ import { execFileSync } from 'node:child_process';
 import { runCLI, cliProjectRoot, testBinary } from '../helpers/run-cli.js';
 import { isolatedGitEnv } from '../helpers/store-git.js';
 import { AI_TOOLS } from '../../src/core/config.js';
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { getArchiveDir, getChangesDir, getConfigFile, getProjectSchemasDir, getSpecsDir, getToolDir } from '../helpers/layout.js';
 
@@ -679,75 +678,21 @@ describe('openspec CLI e2e basics', () => {
       expect(await fileExists(path.join(getChangesDir(projectDir), 'add-greeting', 'proposal.md'))).toBe(true);
     });
 
-    it('keeps --store in the suggested rerun for a store-rooted change', async () => {
-      // The rerun has to name the same root the blocked run used, or pasting
-      // it archives from the wrong place - or from nowhere.
-      const base = await fs.mkdtemp(path.join(tmpdir(), 'openspec-archive-store-e2e-'));
-      tempRoots.push(base);
-      const env = {
-        XDG_DATA_HOME: path.join(base, 'data'),
-        XDG_CONFIG_HOME: path.join(base, 'config'),
-      };
-      const storeRoot = path.join(base, 'team-store');
-      createOpenSpecRoot(storeRoot);
-      await registerStore({
-        id: 'team-store',
-        localPath: storeRoot,
-        globalDataDir: getGlobalDataDir({ env }),
-      });
-
-      const changeDir = path.join(getChangesDir(storeRoot), 'add-greeting');
+    it('puts a dash-leading change name behind the `--` in the suggested rerun', async () => {
+      // A name starting with a dash is read as an option unless it comes after
+      // the `--` that ends option parsing.
+      const projectDir = await fs.mkdtemp(path.join(tmpdir(), 'openspec-archive-dash-e2e-'));
+      tempRoots.push(projectDir);
+      createOpenSpecRoot(projectDir);
+      const changeDir = path.join(getChangesDir(projectDir), '--force');
       await fs.mkdir(changeDir, { recursive: true });
       await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [ ] Task 1\n');
 
-      const scratch = path.join(base, 'no-root-here');
-      await fs.mkdir(scratch, { recursive: true });
-
-      const result = await runCLI(['archive', 'add-greeting', '--store', 'team-store'], {
-        cwd: scratch,
-        env,
-      });
+      const result = await runCLI(['archive', '--', '--force'], { cwd: projectDir });
 
       const output = `${result.stdout}${result.stderr}`;
       expect(result.exitCode).toBe(1);
-      expect(output).toContain('specagile archive add-greeting --yes --store team-store');
-    });
-
-    it('keeps --store in front of the `--` for a dash-leading change name', async () => {
-      // `rerunCommand` has two branches and the other tests only ever cover
-      // one at a time, so dropping the store flag from just this one went
-      // unnoticed. Both halves have to be right at once: the store flag stays
-      // an option (in front of `--`) while the name stays an argument
-      // (behind it).
-      const base = await fs.mkdtemp(path.join(tmpdir(), 'openspec-archive-store-dash-e2e-'));
-      tempRoots.push(base);
-      const env = {
-        XDG_DATA_HOME: path.join(base, 'data'),
-        XDG_CONFIG_HOME: path.join(base, 'config'),
-      };
-      const storeRoot = path.join(base, 'team-store');
-      createOpenSpecRoot(storeRoot);
-      await registerStore({
-        id: 'team-store',
-        localPath: storeRoot,
-        globalDataDir: getGlobalDataDir({ env }),
-      });
-
-      const changeDir = path.join(getChangesDir(storeRoot), '--force');
-      await fs.mkdir(changeDir, { recursive: true });
-      await fs.writeFile(path.join(changeDir, 'tasks.md'), '- [ ] Task 1\n');
-
-      const scratch = path.join(base, 'no-root-here');
-      await fs.mkdir(scratch, { recursive: true });
-
-      const result = await runCLI(['archive', '--store', 'team-store', '--', '--force'], {
-        cwd: scratch,
-        env,
-      });
-
-      const output = `${result.stdout}${result.stderr}`;
-      expect(result.exitCode).toBe(1);
-      expect(output).toContain('specagile archive --yes --store team-store -- --force');
+      expect(output).toContain('specagile archive --yes -- --force');
     });
   });
 });

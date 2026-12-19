@@ -9,7 +9,6 @@ import { registerSpecCommand } from './commands/spec.js';
 import { registerConfigCommand } from './commands/config.js';
 import { registerPresetCommand } from './commands/preset.js';
 import { registerSchemaCommand } from './commands/schema.js';
-import { registerStoreCommand } from './commands/store.js';
 import { registerDoctorCommand } from './commands/doctor.js';
 import { registerContextCommand } from './commands/context.js';
 import { registerWorksetCommand } from './commands/workset.js';
@@ -21,27 +20,14 @@ import type {
   SchemasOptions,
   NewChangeOptions,
 } from '../commands/workflow/index.js';
-import { COMMON_FLAGS } from '../core/completions/shared-flags.js';
 import { CLI_NAME, ENV_VAR_NAMES, PACKAGE_NAME } from '../core/fork/identity.js';
 import { getToolDir } from '../core/fork/layout.js';
+import { addRemovedStoreOptions, storeCommandProblem } from '../core/fork/removed-stores.js';
 
 // Startup cost: every command's implementation, and the packages it uses,
 // loads with `await import()` inside its action. This module and
 // ./commands/ only define commands (names, options, help), so `--version`,
 // `--help`, and each command load no other command's implementation.
-
-const STORE_OPTION_DESCRIPTION = COMMON_FLAGS.store.description;
-
-// Deliberate rejection path: --store-path stays registered (hidden) so the
-// resolver can explain that registering the path is the supported route,
-// instead of Commander emitting a generic unknown-option error (or, for
-// `show`, silently ignoring it via allowUnknownOption).
-function hiddenStorePathOption(): Option {
-  return new Option(
-    '--store-path <path>',
-    'Not supported; register the path with "specagile store register <path>" and use --store <id>'
-  ).hideHelp();
-}
 
 async function failWithError(
   error: unknown,
@@ -63,7 +49,7 @@ async function failWithError(
   }
   const { default: ora } = await import('ora');
   ora().fail(`Error: ${(error as Error).message}`);
-  // Resolution and store errors carry a pasteable fix - never drop it.
+  // Resolution errors carry a pasteable fix - never drop it.
   const fix = (error as { diagnostic?: { fix?: string } }).diagnostic?.fix;
   if (fix) {
     console.error(`Fix: ${fix}`);
@@ -465,8 +451,20 @@ program
     process.exitCode = 1;
   });
 
+// SpecAgile has no stores: `store` stays registered, hidden, and says how to
+// plan for several repositories. It takes anything after it, `--help` too.
 program
-  .command('list')
+  .command('store [args...]', { hidden: true })
+  .description('Not available: SpecAgile has no stores')
+  .allowUnknownOption(true)
+  .helpOption(false)
+  .action(async (_args: string[], _options: unknown, command: Command) => {
+    const { StoreError } = await import('../core/fork/diagnostics.js');
+    const { message, code, target, fix } = storeCommandProblem();
+    await failWithError(new StoreError(message, code, { target, fix }), { enabled: isJsonRun(command) });
+  });
+
+addRemovedStoreOptions(program.command('list'))
   .description('List items (changes by default). Use --specs to list specs.')
   .option('--specs', 'List specs instead of changes')
   .option('--changes', 'List changes explicitly (default)')
@@ -474,8 +472,6 @@ program
   .option('--all', 'Show both active and archived changes')
   .option('--sort <order>', 'Sort order: "recent" (default) or "name"', 'recent')
   .option('--json', 'Output as JSON (for programmatic use)')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (options?: { specs?: boolean; changes?: boolean; archived?: boolean; all?: boolean; sort?: string; json?: boolean; store?: string; storePath?: string }) => {
     try {
       if (options?.specs && (options.archived || options.all)) {
@@ -488,8 +484,7 @@ program
       const root = await resolveRootForCommand(options ?? {}, {
         json: options?.json,
         failurePayload: options?.specs ? { specs: [], root: null } : { changes: [], root: null },
-        // Preserve the cwd fallback for pre-config.yaml projects. The resolver
-        // still lets a registered/default store take precedence over it.
+        // Preserve the cwd fallback for pre-config.yaml projects.
         allowImplicitRoot: existsSync(path.join(getToolDir(process.cwd()), 'project.md')),
       });
       if (!root) {
@@ -515,11 +510,8 @@ program
     }
   });
 
-program
-  .command('view')
+addRemovedStoreOptions(program.command('view'))
   .description('Display an interactive dashboard of specs and changes')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (options?: { store?: string; storePath?: string }) => {
     try {
       // Implicit cwd fallback stays enabled so `view` keeps accepting the same
@@ -607,8 +599,7 @@ changeCmd
     }
   });
 
-program
-  .command('archive [change-name]')
+addRemovedStoreOptions(program.command('archive [change-name]'))
   .description('Archive a completed change and update main specs')
   .addHelpText(
     'after',
@@ -618,8 +609,6 @@ program
   .option('--skip-specs', 'Skip spec update operations (useful for infrastructure, tooling, or doc-only changes)')
   .option('--no-validate', 'Skip validation (not recommended, requires confirmation)')
   .option('--json', 'Output as JSON (non-interactive)')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (changeName?: string, options?: ArchiveOptions) => {
     try {
       const { ArchiveCommand } = await import('../core/archive.js');
@@ -635,14 +624,12 @@ registerSpecCommand(program);
 registerConfigCommand(program);
 registerPresetCommand(program);
 registerSchemaCommand(program);
-registerStoreCommand(program);
 registerDoctorCommand(program);
 registerContextCommand(program);
 registerWorksetCommand(program);
 
 // Top-level validate command
-program
-  .command('validate [item-name]')
+addRemovedStoreOptions(program.command('validate [item-name]'))
   .description('Validate changes and specs')
   .option('--all', 'Validate all changes and specs')
   .option('--changes', 'Validate all changes')
@@ -654,8 +641,6 @@ program
   .option('--json', 'Output validation results as JSON')
   .option('--concurrency <n>', `Max concurrent validations (defaults to env ${ENV_VAR_NAMES.concurrency} or 6)`)
   .option('--no-interactive', 'Disable interactive prompts')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (itemName?: string, options?: { all?: boolean; changes?: boolean; specs?: boolean; archived?: boolean; report?: string; type?: string; strict?: boolean; json?: boolean; noInteractive?: boolean; concurrency?: string; store?: string; storePath?: string }) => {
     try {
       const { ValidateCommand } = await import('../commands/validate.js');
@@ -668,8 +653,7 @@ program
   });
 
 // Top-level show command
-program
-  .command('show [item-name]')
+addRemovedStoreOptions(program.command('show [item-name]'))
   .description('Show a change or spec')
   .option('--json', 'Output as JSON')
   .option('--type <type>', 'Specify item type when ambiguous: change|spec')
@@ -682,10 +666,6 @@ program
   .option('--requirements', 'JSON only: Show only requirements (exclude scenarios)')
   .option('--no-scenarios', 'JSON only: Exclude scenario content')
   .option('-r, --requirement <id>', 'JSON only: Show specific requirement by ID (1-based)')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  // Explicit registration required: allowUnknownOption would otherwise
-  // silently swallow --store-path instead of rejecting it deliberately.
-  .addOption(hiddenStorePathOption())
   // allow unknown options to pass-through to underlying command implementation
   .allowUnknownOption(true)
   .action(async (itemName?: string, options?: { json?: boolean; type?: string; noInteractive?: boolean; [k: string]: any }) => {
@@ -784,15 +764,12 @@ program
 // ═══════════════════════════════════════════════════════════
 
 // Status command
-program
-  .command('status')
+addRemovedStoreOptions(program.command('status'))
   .description('Display artifact completion status for a change')
   .option('--change <id>', 'Change name to show status for')
   .option('--all', 'Show status for all active changes')
   .option('--schema <name>', 'Schema override (auto-detected from config.yaml)')
   .option('--json', 'Output as JSON')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (options: StatusOptions) => {
     try {
       const { statusCommand } = await import('../commands/workflow/status.js');
@@ -812,15 +789,12 @@ program
   });
 
 // Instructions command
-program
-  .command('instructions [artifact]')
+addRemovedStoreOptions(program.command('instructions [artifact]'))
   .description('Output enriched instructions for artifacts, create, apply, or archive')
   .option('--change <id>', 'Change name')
   .option('--schema <name>', 'Schema override (auto-detected from config.yaml)')
   .option('--preset <name>', 'Linked preset to use, for create (default: the first linked preset)')
   .option('--json', 'Output as JSON')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (artifactId: string | undefined, options: InstructionsOptions) => {
     try {
       const {
@@ -858,13 +832,10 @@ const lifecycleCmd = program
   .command('lifecycle')
   .description('Inspect lifecycle actions configured for workflow hooks');
 
-lifecycleCmd
-  .command('actions')
+addRemovedStoreOptions(lifecycleCmd.command('actions'))
   .description('List lifecycle actions by hook (read-only; runs nothing)')
   .option('--at <hook>', 'Show the actions for one hook, in trigger order')
   .option('--json', 'Output as JSON')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (options: LifecycleActionsOptions) => {
     try {
       const { lifecycleActionsCommand } = await import('../commands/lifecycle.js');
@@ -896,12 +867,9 @@ program
   });
 
 // Schemas command
-program
-  .command('schemas')
+addRemovedStoreOptions(program.command('schemas'))
   .description('List available workflow schemas with descriptions')
   .option('--json', 'Output as JSON (for agent use)')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   .action(async (options: SchemasOptions) => {
     try {
       const { schemasCommand } = await import('../commands/workflow/schemas.js');
@@ -919,16 +887,13 @@ program
 // New command group with change subcommand
 const newCmd = program.command('new').description('Create new items');
 
-newCmd
-  .command('change <name>')
+addRemovedStoreOptions(newCmd.command('change <name>'))
   .description('Create a new change directory')
   .option('--description <text>', 'Description to add to README.md')
   .option('--goal <text>', 'Optional goal metadata to store with the change')
   .option('--preset <name>', 'Linked preset to use (default: the first linked preset)')
   .option('--schema <name>', `Workflow schema to use, with no preset (default: ${DEFAULT_SCHEMA})`)
   .option('--json', 'Output as JSON')
-  .option('--store <id>', STORE_OPTION_DESCRIPTION)
-  .addOption(hiddenStorePathOption())
   // Removed options kept registered (hidden) so users get a deliberate
   // explanation instead of a generic unknown-option error.
   .addOption(new Option('--initiative <id>', 'No longer supported').hideHelp())

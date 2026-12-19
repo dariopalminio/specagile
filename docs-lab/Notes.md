@@ -83,8 +83,8 @@ Product issues found while verifying the schema system (all file refs current as
   (new-change.ts:118): "Creating change 'x' with schema 'spec-driven'..." then "Schema: lite".
 - `schema fork` re-serializes schema.yaml (literal `instruction: |` becomes folded `>`,
   comments dropped), so diffing a fork against upstream is noisy (schema.ts:706-712).
-- All `specagile schema` subcommands plus `specagile schemas`/`templates` use process.cwd()
-  and take no --store; they silently see nothing when run from a subdirectory, unlike
+- All `specagile schema` subcommands plus `specagile templates` use process.cwd();
+  they silently see nothing when run from a subdirectory, unlike
   root-resolved commands (schema.ts:383/485/634/768).
 - `suggestSchemas` fuzzy "did you mean" helper exists but is wired to nothing
   (project-config.ts:420).

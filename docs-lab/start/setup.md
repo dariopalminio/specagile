@@ -5,7 +5,7 @@
 ## Pick where OpenSpec lives
 
 - **In your repo (the default)**: specs and changes sit next to the code they describe and are versioned with it. The rest of this page follows this path.
-- **In a store**: a separate planning repo shared by the repos that use it, for multi-repo setups or keeping planning out of the repo entirely. [Stores (beta)](../multi-repo/stores.md) covers when that's worth it and how to set one up.
+- **In a folder that contains your packages or repositories**: one plan for all of them. [Plan for several packages or repositories](#plan-for-several-packages-or-repositories) shows how.
 
 ## Initialize your project
 
@@ -159,5 +159,38 @@ Run `specagile update` to refresh the skills for your [workflow profile](../cust
 3. Commit the removals and any config changes. After pulling, teammates run `specagile update` and follow the prompts.
 
 Keep project skills for GitHub’s hosted Copilot agent. It can read committed files, but it can’t read your home folder. CI jobs that only run `specagile validate` don’t need skills. For jobs that install them, see [SPECAGILE_SKILLS_SCOPE](../reference/configuration/environment-variables.md#specagile_skills_scope).
+
+## Plan for several packages or repositories
+
+Commands use the nearest project: the closest folder with `specagile/`, starting where you run them and going up. So the planning goes in the folder that contains everything it is about.
+
+**A monorepo.** Run `specagile init` at the root. From any package inside it, commands use that planning.
+
+**Several repositories that share a plan.** Put them in a *metarepo*: a repository with the planning, and your code repos cloned inside it.
+
+```text
+shop/                  a repository of its own, with the planning
+├── specs/
+├── changes/
+├── specagile/config.yaml
+├── web-app/           a code repo, with its own Git history
+└── api-server/        another one
+```
+
+```bash
+# create it, and clone the code repos inside
+mkdir shop && cd shop
+git init
+specagile init
+git clone git@github.com:acme/web-app.git
+git clone git@github.com:acme/api-server.git
+
+# leave the code repos out of the outer repository
+printf '/web-app/\n/api-server/\n' >> .gitignore
+```
+
+Run `specagile list` in `web-app`, or ask your agent for a change there: both use the planning of `shop`. It is shared like any repository, with commits, pushes and pull requests.
+
+A code repo with its own `specagile/` keeps planning on its own, because that folder is nearer. One cloned outside the metarepo doesn't find its planning: clone it inside.
 
 Setup is done. The [Quickstart](quickstart.md) takes your first change from here.

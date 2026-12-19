@@ -74,9 +74,7 @@ settings (config.json)"): the left edge is what the eye disambiguates in the
 sidebar, and the filename keeps the title matching what readers search for and
 see on disk. A file whose name is the term readers use keeps the filename
 alone as the title (`schema.yaml`), and a page owning one product term takes
-that term as the title (`spec-driven`), and
-a page covering several files takes the concept alone (Stores), naming its
-files in the job line.
+that term as the title (`spec-driven`).
 
 **FAQ is one-liners.** Every FAQ entry is a short answer, a few lines at most, or a
 router link to the page that owns the topic. How-to content never lives in the FAQ:
@@ -122,12 +120,11 @@ the page or rewriting the goal in both places, never letting them drift.
 | [Schemas](customize/schemas.md) | Change what OpenSpec produces: the artifacts, their order, and their templates. |
 | [Presets](customize/presets.md) | Use the same OpenSpec setup in many projects. |
 
-### Multi-repo (beta): plan across repository boundaries
+### Multi-repo (beta): work across repository boundaries
 
 | Page | Goal |
 |---|---|
-| [Stores (beta)](multi-repo/stores.md) | Plan changes that span repositories: one store, many repos. |
-| [Worksets (beta)](multi-repo/worksets.md) | Open the store and the repos that use it in one editor window, so your agent sees both. |
+| [Worksets (beta)](multi-repo/worksets.md) | Open several folders together in one editor window, so your agent sees all of them. |
 
 ### Reference: look it up, exact and complete
 
@@ -143,7 +140,6 @@ the page or rewriting the goal in both places, never letting them drift.
 | [Configuration › Change metadata (.specagile.yaml)](reference/configuration/change-metadata.md) | The supported fields and validation rules for the metadata stored with each change. |
 | [Configuration › CLI settings (config.json)](reference/configuration/config-json.md) | Every field of config.json: how the openspec CLI behaves on your machine. |
 | [Configuration › Environment variables](reference/configuration/environment-variables.md) | Every environment variable OpenSpec reads. |
-| [Configuration › Stores](reference/configuration/stores.md) | The files behind multi-repo stores: registry.yaml and store.yaml, and which root a command uses. |
 | [Supported tools](reference/supported-tools.md) | Which AI coding tools OpenSpec supports, and each one's command syntax. |
 | [Glossary](reference/glossary.md) | Every OpenSpec term, one line each. |
 | [Architecture](reference/architecture/index.md) (held back from the site until drafted) | How OPSX is built: internals for the curious. |
@@ -157,6 +153,7 @@ the page or rewriting the goal in both places, never letting them drift.
 | [FAQ](help/faq.md) | Short answers to the questions that don't need a page. |
 | [Troubleshooting](help/troubleshooting.md) | When OpenSpec doesn't do what you expected: symptoms and their fixes. |
 | [Move to the SpecAgile layout](help/move-to-the-specagile-layout.md) | SpecAgile keeps your specs and changes at the root of the project, not inside `openspec/`. What moves, and how to move a project over. |
+| [Move off stores](help/move-off-stores.md) | SpecAgile has no stores. Where your planning goes now, and how to move a project over. |
 | [Upgrade to 2.1](help/upgrade-to-2-1.md) (published now, under Upgrading, ahead of the rest of Help) | OpenSpec 2.1 supports global skills for coding agents. What changes, and what to do about it. |
 | [Upgrade to 2.0](help/upgrade-to-2.md) (published now, under Upgrading, ahead of the rest of Help) | What changes in 2.0, and how to move a project over. |
 
@@ -216,27 +213,17 @@ file's [Cutover](sources.md#cutover) section.
   `schemas/spec-driven/templates/design.md` carries only four headers. The docs show
   both verbatim; the mismatch belongs upstream. Noted 2026-08-14 while consolidating
   the spec-driven page.
-- Product feedback, not a docs task: `specagile store setup --remote` writes the URL
-  into `store.yaml` but never configures a git `origin`, so "setup --remote, then
-  `git push -u origin main`" fails as written; the Stores page shows `git remote add`
-  instead. The pasteable missing-store fix in `specagile doctor` is powered by
-  `references:` remotes, not `store.yaml`. Noted 2026-08-21 while porting the Stores
-  page.
-- Style guide follow-up (`.agents/skills/write-openspec-docs/writing.md`), from the
-  Stores page's review rounds, 2026-08-21: never use a term the page hasn't shown
-  (say "the `store:` line", not "the pointer"; define by showing the artifact first);
+- Style guide follow-up (`.agents/skills/write-openspec-docs/writing.md`), 2026-08-21:
+  never use a term the page hasn't shown (define by showing the artifact first);
   when behavior depends on the reader's starting state, enumerate the states and walk
   each to its outcome; sentence subjects are you, OpenSpec, or your agent, never an
-  implementation unit ("the resolver picks") or a class of things ("store-only
-  projects make..."); when a defined term is reused a section later, re-gloss it in
+  implementation unit ("the resolver picks"); when a defined term is reused a section later, re-gloss it in
   one parenthetical at the point of use.
-- Fence convention follow-up, 2026-08-21: the Stores page puts commands in `bash`
+- Fence convention follow-up, 2026-08-21: the Worksets page puts commands in `bash`
   fences with a one-line `#` comment and OpenSpec output in a separate `yaml` fence.
   `customize/schemas.md` still uses `console` fences with `$` prompts (lines 78, 114,
   137, 145; prompts at 24 and 115); the style guide should name the convention and
   that page should adopt it.
-- Monorepo: message-map row 37 is still a Gap. "Packages treated as separate repos"
-  may land on the Stores page later; not part of the current page.
 
 - `reference/cli.md` is fully drafted: the command table plus one section per real
   command, facts captured from working-tree runs (2026-08-11). The `delivery` key that

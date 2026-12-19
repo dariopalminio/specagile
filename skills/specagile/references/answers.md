@@ -27,15 +27,11 @@ Check an answer against the CLI's own help (`openspec <command> --help`) before 
 
 ### Set up checks and actions
 
-Configure `lifecycle` in the project's `specagile/config.yaml`, or in the selected store's config. Define each action under `actions` with `instructions` and an optional `title` and `description`. Under `triggers`, add `on`, `action` (the action ID), and `mode`.
+Configure `lifecycle` in the project's `specagile/config.yaml`. Define each action under `actions` with `instructions` and an optional `title` and `description`. Under `triggers`, add `on`, `action` (the action ID), and `mode`.
 
 Choose `on` based on when the user wants the action to run. Use `change.create.before` or `change.create.completed` for creation, `change.apply.before` or `change.apply.completed` for implementation, and `change.archive.before` or `change.archive.completed` for archiving. Create completes before the first planning artifact. Use `auto` to run the action automatically or `suggest` to ask first.
 
-Preserve existing actions and triggers. Confirm the proposed configuration with the user before editing. Validate it with `specagile lifecycle actions`, adding `--store <id>` for a selected store.
-
-## Stores
-
-A store is a separate OpenSpec repository registered on this machine, for specs that live outside the code. `specagile store --help` lists its commands. Most commands accept `--store <id>` to work in a store instead of this project.
+Preserve existing actions and triggers. Confirm the proposed configuration with the user before editing. Validate it with `specagile lifecycle actions`.
 
 ## Something is wrong
 

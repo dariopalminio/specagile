@@ -47,7 +47,7 @@ Your agent should propose the action and its trigger, then ask before editing yo
 
 ### Configure it yourself
 
-Add the following to `specagile/config.yaml` (or your [store's config](../multi-repo/stores.md)):
+Add the following to `specagile/config.yaml`:
 
 ```yaml
 lifecycle:
@@ -69,7 +69,7 @@ lifecycle:
 
 Include the issue URL in a change's proposal, then ask your agent to implement the change as usual. Before implementation edits begin, the agent is instructed to update the issue. You don't need to invoke the action separately.
 
-If you already have a `lifecycle:` block, add the action and trigger to it rather than creating a second block. Run `specagile lifecycle actions` to inspect your configuration; add `--store <id>` when targeting a specific store. The command lists actions without executing them.
+If you already have a `lifecycle:` block, add the action and trigger to it rather than creating a second block. Run `specagile lifecycle actions` to inspect your configuration. The command lists actions without executing them.
 
 ## What your agent receives
 

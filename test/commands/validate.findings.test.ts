@@ -239,22 +239,19 @@ describe('validate findings reports', () => {
     expect(validateChange).not.toHaveBeenCalled();
   });
 
-  it.each([{ all: true }, { archived: true }])('preserves selected-store records, root, verdict, and full output (%j)', async (scope) => {
+  it.each([{ all: true }, { archived: true }])('preserves records, root, verdict, and full output (%j)', async (scope) => {
     await seed();
-    root.source = 'store';
-    root.storeId = 'team';
-    const options = { ...scope, store: 'team' };
+    const options = { ...scope };
     const full = await json(options);
     expect(await json({ ...options, report: 'full' })).toEqual(full);
     expect(await run({ ...options, report: 'full' })).toEqual(await run(options));
     const result = await json({ ...options, report: 'findings' });
-    expect(resolveRootForCommand).toHaveBeenLastCalledWith(expect.objectContaining({ store: 'team' }), expect.any(Object));
     expect(result.document.root).toEqual(toRootOutput(root));
     expect(result.document.itemFindings).toEqual(full.document.items.filter((item: { issues: unknown[] }) => item.issues.length));
     expect(result.exitCode).toBe(full.exitCode);
     if ('all' in scope) {
       const human = await run({ ...options, report: 'findings' });
-      expect(human.stdout.at(-1)).toContain('--store team');
+      expect(human.stdout.at(-1)).toContain('Details: specagile ');
     }
   });
 

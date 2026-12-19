@@ -2,11 +2,8 @@
 
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { isMap, parseDocument } from 'yaml';
 
 import { isKebabId } from '../id.js';
-import { resolveConfigFilePath } from '../project-config.js';
-import { RELATIVE_CONFIG_FILE } from '../fork/layout.js';
 import { sanitizeInline } from '../references.js';
 import { getPresetCollection, presetCollectionDir } from './download.js';
 import { PresetError } from './errors.js';
@@ -81,31 +78,6 @@ export function loadLinkedPresets(projectRoot: string): Preset[] {
     const collection = findPresetCollection(link);
     return link.use.map((name) => readPreset(name, collection));
   });
-}
-
-/**
- * Stops if a repo that only points to a store links presets itself. The
- * store's config.yaml decides which presets are linked, so these would be
- * ignored.
- */
-export function assertPointerLinksNoPresets(pointerRoot: string, storeId: string): void {
-  const filePath = resolveConfigFilePath(pointerRoot);
-  if (filePath === null) {
-    return;
-  }
-  let config;
-  try {
-    config = parseDocument(fs.readFileSync(filePath, 'utf-8')).contents;
-  } catch {
-    return;
-  }
-  if (isMap(config) && config.has('presets')) {
-    throw new PresetError(
-      `${filePath} only points to the store '${storeId}', so its presets would be ignored.`,
-      'preset_link_invalid',
-      { target: 'config.presets', fix: `Move presets to the store's ${RELATIVE_CONFIG_FILE}.` }
-    );
-  }
 }
 
 /** Finds a link's preset collection on this machine. */

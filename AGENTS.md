@@ -36,6 +36,9 @@ flujo corto comandos (`propose` → `implement` → `archive`)
 
 - `website/` — sitio de documentación, fuera de alcance del fork.
 - `test/website-preview.test.ts` — test del sitio, huérfano tras eliminarlo.
+- Los stores: `src/core/store/`, `src/commands/store.ts`, `src/cli/commands/store.ts`,
+  `relationship-health.ts`, `working-set.ts`, `shared-gather.ts`, sus páginas de
+  `docs-lab/` y sus tests. La lista completa, en `removed-paths.mjs`.
 
 La lista canónica vive en `scripts/fork/removed-paths.mjs` (`FORK_REMOVED_PATHS`).
 Si se añade una ruta, actualizar también la tabla de `FORK.md`:
@@ -100,6 +103,13 @@ El fork está sincronizado con upstream 2.4.1, que no trae `specify` ni `plan`. 
   `FORK.md`. Las rutas del layout en `src/` se arman con ese módulo:
   `test/fork/layout.test.ts` falla si se arma una a mano. Los tests usan
   `test/helpers/layout.ts`, y `createFormerLayout` para el layout anterior.
+- Sin stores: SpecAgile se orienta a monorepos y metarepos, y un comando usa la
+  raíz más cercana, de la carpeta actual hacia arriba. `--store`, `store:`,
+  `references:` y `defaultStore` solo existen en
+  `src/core/fork/removed-stores.ts`, que los rechaza o avisa que se ignoran, y
+  `src/core/fork/store-text.ts` los quita del texto de los skills al generarlos.
+  `test/fork/no-stores.test.ts` falla si vuelven a entrar. En cada sync, revisar
+  los tres archivos que indica "No stores" en `FORK.md`.
 - Metadatos de cada change en `.specagile.yaml` (`CHANGE_METADATA_FILE_NAME` en
   `layout.ts`). Se lee también `.openspec.yaml` si el change no tiene
   `.specagile.yaml` (`getChangeMetadataFile`), y `update`/`init` lo renombran en

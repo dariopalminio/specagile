@@ -94,31 +94,6 @@ describe('change status policy - next step', () => {
     });
   });
 
-  describe('store selection', () => {
-    it('carries --store in both the command and the sentence', () => {
-      for (const allArtifactsComplete of [false, true]) {
-        const step = resolveNextStep(
-          input({
-            artifactStatuses: allArtifactsComplete
-              ? artifacts(['proposal', 'done'])
-              : artifacts(['proposal', 'ready']),
-            allArtifactsComplete,
-            storeId: 'team-context',
-          })
-        );
-
-        // A command that drops the flag resolves against the pointer repo
-        // instead of the store the status was read from.
-        expect(step?.command).toContain('--store team-context --json');
-        expect(step?.sentence).toContain('--store team-context --json');
-      }
-    });
-
-    it('omits the flag entirely for a repo-local root', () => {
-      expect(resolveNextStep(input())?.command).not.toContain('--store');
-    });
-  });
-
   describe('no next step', () => {
     it('resolves to undefined when nothing is ready and planning is unfinished', () => {
       const step = resolveNextStep(
@@ -148,7 +123,6 @@ describe('change status policy - next step', () => {
       for (const candidate of [
         input(),
         input({ artifactStatuses: artifacts(['proposal', 'done']), allArtifactsComplete: true }),
-        input({ storeId: 'team-context' }),
       ]) {
         const step = resolveNextStep(candidate);
         const steps = buildNextSteps(candidate);

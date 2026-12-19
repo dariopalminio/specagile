@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+### Breaking Changes
+
+**SpecAgile has no stores.** A store was a planning repository registered on each machine, for code repositories that don't share a folder. SpecAgile is for monorepos and metarepos, where the repository that contains the others already has the planning, and commands find it from any folder or repository inside it. If you use `store:`, `references:`, `--store` or `defaultStore`, follow [Move off stores](docs-lab/help/move-off-stores.md). SpecAgile changes nothing on your machine: a repository that was a store works as a normal project, and 7.2.0 still finds everything where it was.
+
+- **`specagile store` is gone**, with every subcommand. Running it explains how to plan for several repositories, and exits 1.
+- **`--store <id>` is rejected** by the commands that accepted it, without reading or writing anything. Run `specagile update` in each project to get skills that no longer pass it.
+- **`store:` in `specagile/config.yaml` no longer selects a store.** In a repo with no `specs/` or `changes/` of its own, commands and `specagile init` stop, so nothing is written in another place without notice. To continue, remove the line to plan in that repo, or remove its `specagile/` folder and clone the repo inside the one that has the planning. In a repo with its own planning, the line is ignored with a warning, as before.
+- **`references:` is ignored**, with a warning. Instructions no longer include the index of referenced stores. Remove the key; to read the specs of another repository, use a metarepo or a [workset](docs-lab/multi-repo/worksets.md).
+- **`defaultStore` is gone** from the global config. If it is saved, commands outside a project stop until you run `specagile config unset defaultStore`.
+- **`specagile context` and `specagile doctor` describe one root.** Their JSON no longer has `members`, `store`, `references`, `root.store_id` or `root.binding`, and `root.source` is `nearest` or `implicit` in every command. `context` loses `--code-workspace` and `--force`: use `specagile workset` to open several folders together. `doctor` reports the config keys that are ignored.
+- **The package no longer exports** the store modules.
+
+### Minor Changes
+
+- The `sa-*` skills, the `specagile` router and the `spec-driven` instructions are shorter: they no longer teach stores. Every skill still checks for a project before it writes. If the check fails for any reason other than a missing project, such as one that still has the `openspec/` layout, the skill stops and shows the error with its fix.
+
 ## 7.2.0
 
 ### Minor Changes

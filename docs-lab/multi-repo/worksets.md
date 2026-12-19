@@ -1,27 +1,27 @@
 # Worksets (beta)
 
-> Open the store and the repos that use it in one editor window, so your agent sees both.
+> Open several folders together in one editor window, so your agent sees all of them.
 
-With a store, the context your agent needs is split across folders. The specs and changes live in the store, and the code lives in each repo. An agent started in one repo can read and grep that repo and nothing else, so it works from half the picture.
+Some work needs more than one folder. A feature touches the web app and the API, or the code is in one repo and the specs it follows are in another. An agent started in one repo can read and grep that repo and nothing else, so it works from half the picture.
 
-Worksets are the utility OpenSpec provides for this. A workset is a saved, named list of folders you open together. This page assumes the store is already set up and registered on your machine. [Stores (beta)](stores.md) covers that.
+A workset is a saved, named list of folders you open together.
 
 ## How it works
 
 - **What it is**: a named list of folders, saved on your machine only. Nothing is written into the member folders, and nothing is committed.
 - **What opening does**: OpenSpec generates a `.code-workspace` file from the list and launches your editor on it. Every member folder sits in one window.
-- **What you get**: your editor's search, and any agent you run inside that window, can read every member folder. The agent can grep the store's specs and the repo's code in one session.
-- **What it doesn't change**: which project or store root a command uses. That still follows [Where artifacts get created](stores.md#where-artifacts-get-created-when-using-stores).
+- **What you get**: your editor's search, and any agent you run inside that window, can read every member folder.
+- **What it doesn't change**: which project a command uses. That is still the nearest one, from the folder you run it in. See [Set up your project](../start/setup.md#plan-for-several-packages-or-repositories).
 
 ## Set it up
 
-1. **Save the workset** (once per machine). List the repo and the store as members, and the tool to open them with:
+1. **Save the workset** (once per machine). List the folders as members, and the tool to open them with:
 
    ```bash
    # save a named list of folders you open together
    specagile workset create platform \
      --member ~/src/web-app \
-     --member ~/openspec/team-plans \
+     --member ~/src/api-server \
      --tool code
    ```
 
@@ -42,18 +42,20 @@ Worksets are the utility OpenSpec provides for this. A workset is a saved, named
 ```yaml
 platform  (opens in VS Code)
   web-app     /Users/you/src/web-app
-  team-plans  /Users/you/openspec/team-plans
+  api-server  /Users/you/src/api-server
 ```
 
 ## Use it: one change, two folders
 
-Say the `add-login` change lives in the `team-plans` store, and the code for it lives in `web-app`. Open the `platform` workset and ask your agent to implement the change. In that one session it can:
+Say the `add-login` change is planned in `web-app`, and it also needs work in `api-server`. Open the `platform` workset and ask your agent to implement the change. In that one session it can:
 
-- read `team-plans/changes/add-login/` and the specs next to it
-- edit the code in `web-app/`
-- run `specagile` commands from inside `web-app`
+- read `web-app/changes/add-login/` and the specs next to it
+- edit the code in both repos
+- run `specagile` commands from inside `web-app`, the project that has the plan
 
 Without the workset, the agent only sees whichever folder it was started in.
+
+If the repos share their planning all the time, put it in a repository that contains them instead: [Set up your project](../start/setup.md#plan-for-several-packages-or-repositories) shows how. Every command then finds it, with nothing to open.
 
 ## Tools out of the box
 

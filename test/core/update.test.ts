@@ -25,7 +25,6 @@ import { execFileSync } from 'node:child_process';
 import { isolatedGitEnv } from '../helpers/store-git.js';
 import { CHANGE_METADATA_FILE_NAME, RELATIVE_CONFIG_FILE, RELATIVE_TOOL_DIR, createFormerLayout, getToolDir } from '../helpers/layout.js';
 import { snapshotDirectory } from '../helpers/fs-snapshot.js';
-import { readStorePointer } from '../../src/core/project-config.js';
 import { listSchemas } from '../../src/core/artifact-graph/resolver.js';
 import { getActiveChangeIds } from '../../src/utils/item-discovery.js';
 
@@ -3744,15 +3743,30 @@ content
       expect(listSchemas(testDir)).toContain('my-flow');
     });
 
-    it('moves a repo whose only planning is a config that declares a store', async () => {
+    it('moves a repo whose only planning is a config that points to a store, and leaves its content', async () => {
       await formerProject({ 'config.yaml': 'store: team\n' });
 
-      // The repo points at an unregistered store: the update itself may stop
-      // there, after the move.
-      await updateCommand.execute(testDir).catch(() => undefined);
+      await updateCommand.execute(testDir);
 
       expect(await read('specagile', 'config.yaml')).toBe('store: team\n');
-      expect(readStorePointer(testDir).value).toBe('team');
+    });
+
+    // SpecAgile has no stores, and update does not use the planning: it is how
+    // such a repo gets skills that no longer mention them.
+    it('refreshes the skills of a repo that only points to a store, and leaves its config', async () => {
+      await fs.writeFile(path.join(getToolDir(testDir), 'config.yaml'), 'store: team\n');
+      const skill = path.join(testDir, '.agents', 'skills', 'sa-propose', 'SKILL.md');
+      await fs.mkdir(path.dirname(skill), { recursive: true });
+      await fs.writeFile(skill, '---\nname: sa-propose\nmetadata:\n  generatedBy: "7.2.0"\n---\n\n**Store selection:** pass `--store <id>`.\n');
+      await fs.writeFile(path.join(testDir, '.agents', 'skills', '.openspec-target'), 'agents\n');
+
+      await updateCommand.execute(testDir);
+
+      const refreshed = await fs.readFile(skill, 'utf-8');
+      expect(refreshed).toContain('**Project check:**');
+      expect(refreshed).not.toMatch(/\bstores?\b/i);
+      expect(await read('specagile', 'config.yaml')).toBe('store: team\n');
+      expect(await exists('changes')).toBe(false);
     });
 
     it('leaves openspec/ untouched beside the layout in force, and says it is not used', async () => {

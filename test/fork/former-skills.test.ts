@@ -17,7 +17,11 @@ import { migrateFormerSkills } from '../../src/core/fork/former-skills.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { realFileOps } from '../../src/core/update-plan.js';
 import { DISK_VIEW } from '../../src/core/file-view.js';
-import { generateSkillContent, getSkillTemplates } from '../../src/core/shared/skill-generation.js';
+import {
+  generateSkillContent,
+  getSkillTemplates,
+  getSkillTemplatesWithStoreText,
+} from '../../src/core/shared/skill-generation.js';
 import { getVerifyChangeSkillTemplate } from '../../src/core/templates/skill-templates.js';
 import { transformToSharedSkillReferences } from '../../src/utils/command-references.js';
 import type { GlobalConfig } from '../../src/core/global-config.js';
@@ -225,6 +229,39 @@ describe('migration of skills under their former openspec-* names', () => {
 
     expect(readFileSync(shared('openspec-propose', 'SKILL.md'), 'utf-8')).toBe(newer);
     expect(output).toContain('.agents/skills/openspec-propose');
+  });
+
+  describe('a skill of OpenSpec 2.4.1, whose text teaches stores', () => {
+    /** openspec-propose as OpenSpec 2.4.1 writes it: the fork takes the stores out of its own. */
+    const openspecPropose = () => {
+      const { template } = getSkillTemplatesWithStoreText().find(({ workflowId }) => workflowId === 'propose')!;
+      const text = withUpstreamIdentity(generateSkillContent(template, '2.4.1', transformToSharedSkillReferences));
+      expect(text).toContain('**Store selection:**');
+      expect(text).toContain('--store <id>');
+      return text;
+    };
+
+    it('is removed when it is not edited', async () => {
+      await openspecProject('shared-only');
+      await write(shared('openspec-propose', 'SKILL.md'), openspecPropose());
+
+      await update();
+
+      expect(existsSync(shared('openspec-propose'))).toBe(false);
+      const installed = readFileSync(shared('sa-propose', 'SKILL.md'), 'utf-8');
+      expect(installed).not.toMatch(/\bstores?\b/i);
+    });
+
+    it('is kept and reported when it is edited', async () => {
+      await openspecProject('shared-only');
+      const edited = `${openspecPropose()}\nOur team step.\n`;
+      await write(shared('openspec-propose', 'SKILL.md'), edited);
+
+      const output = await update();
+
+      expect(readFileSync(shared('openspec-propose', 'SKILL.md'), 'utf-8')).toBe(edited);
+      expect(output).toContain('.agents/skills/openspec-propose');
+    });
   });
 
   it("leaves the user's link to another place alone, without reporting it", async () => {

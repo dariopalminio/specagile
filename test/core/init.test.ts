@@ -97,10 +97,9 @@ describe('InitCommand', () => {
       expect(await FileSystemUtils.fileExists(path.join(testDir, '.claude', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
     });
 
-    it('moves a config that declares a store, so the pointer guard reads specagile/config.yaml', async () => {
+    it('moves a config that only points to a store, then stops without setting anything up', async () => {
       createFormerLayout(testDir, { 'config.yaml': 'store: team\n' });
 
-      // No store is registered here: the guard resolves the pointer it read and stops.
       await expect(new InitCommand({ tools: 'claude', force: true }).execute(testDir)).rejects.toThrow(
         path.join('specagile', 'config.yaml')
       );
@@ -108,6 +107,53 @@ describe('InitCommand', () => {
       expect(await fs.readFile(getConfigFile(testDir), 'utf-8')).toBe('store: team\n');
       expect(await FileSystemUtils.directoryExists(path.join(testDir, 'openspec'))).toBe(false);
       expect(await FileSystemUtils.directoryExists(getChangesDir(testDir))).toBe(false);
+      expect(await FileSystemUtils.directoryExists(getSpecsDir(testDir))).toBe(false);
+      expect(await FileSystemUtils.directoryExists(path.join(testDir, '.claude'))).toBe(false);
+      expect(await FileSystemUtils.directoryExists(path.join(testDir, '.agents'))).toBe(false);
+    });
+  });
+
+  // SpecAgile has no stores (src/core/fork/removed-stores.ts).
+  describe('a repo that only points to a store', () => {
+    const config = 'store: team\n';
+
+    beforeEach(async () => {
+      await fs.mkdir(getToolDir(testDir), { recursive: true });
+      await fs.writeFile(getConfigFile(testDir), config);
+    });
+
+    it.each([['project'], ['global']])('stops before anything is written, with --scope %s', async (scope) => {
+      const error = await new InitCommand({ tools: 'claude', force: true, scope })
+        .execute(testDir)
+        .catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({
+        message: expect.stringContaining(getConfigFile(testDir)),
+        diagnostic: { code: 'stores_not_supported', fix: expect.stringContaining('remove the store: line') },
+      });
+      expect(await fs.readdir(testDir)).toEqual([path.basename(getToolDir(testDir))]);
+      expect(await fs.readdir(getToolDir(testDir))).toEqual(['config.yaml']);
+      expect(await fs.readFile(getConfigFile(testDir), 'utf-8')).toBe(config);
+      expect(installGlobalSkillsMock).not.toHaveBeenCalled();
+    });
+
+    it('stops in a subfolder too, which would otherwise become a nested project', async () => {
+      const nested = path.join(testDir, 'packages', 'web');
+      await fs.mkdir(nested, { recursive: true });
+
+      await expect(new InitCommand({ tools: 'claude', force: true }).execute(nested)).rejects.toThrow(
+        'SpecAgile has no stores'
+      );
+      expect(await fs.readdir(nested)).toEqual([]);
+    });
+
+    it('is set up once the store: line is gone', async () => {
+      await fs.writeFile(getConfigFile(testDir), 'schema: spec-driven\n');
+
+      await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+
+      expect(await FileSystemUtils.directoryExists(getChangesDir(testDir))).toBe(true);
+      expect(await FileSystemUtils.fileExists(path.join(testDir, '.claude', 'skills', 'sa-propose', 'SKILL.md'))).toBe(true);
     });
   });
 

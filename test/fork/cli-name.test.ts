@@ -29,6 +29,8 @@ const EXCEPTIONS: Record<string, string> = {
   'src/commands/install-standalone.ts':
     "OpenSpec's standalone installer; SpecAgile never calls it (`specagile install` points to npm)",
   'src/core/standalone-tip.ts': "OpenSpec's standalone tip; SpecAgile never shows it",
+  'src/core/fork/store-text.ts':
+    "quotes upstream's skill text to take the stores out; generation translates what is left",
 };
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

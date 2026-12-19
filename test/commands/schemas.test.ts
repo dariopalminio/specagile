@@ -4,7 +4,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { cleanupTempPath } from '../helpers/temp-cleanup.js';
@@ -28,27 +27,19 @@ const SCHEMAS_MATRIX_TIMEOUT_MS = 30_000;
 describe('openspec schemas root selection', () => {
   let tempDir: string;
   let env: NodeJS.ProcessEnv;
-  let globalDataDir: string;
   let localRoot: string;
-  let storeRoot: string;
   let scratch: string;
 
-  beforeEach(async () => {
+  beforeEach(() => {
     tempDir = fs.realpathSync.native(
       fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-schemas-root-'))
     );
     env = isolatedEnv('selected');
-    globalDataDir = getGlobalDataDir({ env });
-
-    localRoot = path.join(tempDir, 'local-project');
-    createOpenSpecRoot(localRoot);
-    writeProjectSchema(localRoot, 'local-only', 'Local-only workflow');
 
     // A native path containing spaces catches shell-composition and separator assumptions.
-    storeRoot = path.join(tempDir, 'team store root');
-    createOpenSpecRoot(storeRoot);
-    writeProjectSchema(storeRoot, 'store-only', 'Store-only workflow');
-    await registerStore({ id: 'team-context', localPath: storeRoot, globalDataDir });
+    localRoot = path.join(tempDir, 'local project');
+    createOpenSpecRoot(localRoot);
+    writeProjectSchema(localRoot, 'local-only', 'Local-only workflow');
 
     scratch = path.join(tempDir, 'scratch');
     fs.mkdirSync(scratch, { recursive: true });
@@ -112,75 +103,49 @@ describe('openspec schemas root selection', () => {
     );
   }
 
-  it('uses an explicit store instead of the cwd root and preserves success output shapes', async () => {
-    const json = await runCLI(['schemas', '--json', '--store', 'team-context'], {
-      cwd: localRoot,
-      env,
-    });
+  it('lists the schemas of the project from a subfolder, in both output shapes', async () => {
+    const nested = path.join(localRoot, 'services', 'api');
+    fs.mkdirSync(nested, { recursive: true });
 
+    const json = await runCLI(['schemas', '--json'], { cwd: nested, env });
     expect(json.exitCode).toBe(0);
     expect(json.stderr).toBe('');
-    const schemas = parseSchemas(json);
-    const names = schemaNames(schemas);
-    expect(names).toContain('store-only');
-    expect(names).not.toContain('local-only');
-    expect(schemas).toContainEqual({
-      name: 'store-only',
-      description: 'Store-only workflow',
+    expect(parseSchemas(json)).toContainEqual({
+      name: 'local-only',
+      description: 'Local-only workflow',
       artifacts: ['proposal'],
       source: 'project',
     });
 
-    const human = await runCLI(['schemas', '--store', 'team-context'], {
-      cwd: localRoot,
-      env,
-    });
+    const human = await runCLI(['schemas'], { cwd: nested, env });
     expect(human.exitCode).toBe(0);
     expect(human.stdout).toContain('Available schemas:');
-    expect(human.stdout).toContain('store-only');
-    expect(human.stdout).not.toContain('local-only');
-    expect(human.stderr).toContain('Using OpenSpec root: team-context');
-    expect(human.stderr).toContain(fs.realpathSync.native(storeRoot));
+    expect(human.stdout).toContain('local-only');
   }, SCHEMAS_MATRIX_TIMEOUT_MS);
 
-  it('rejects --store-path through the standard machine-readable diagnostic', async () => {
-    const result = await runCLI(['schemas', '--json', '--store-path', storeRoot], {
-      cwd: localRoot,
-      env,
-    });
+  it.each([['--store', 'team-context'], ['--store-path', 'team-context']])(
+    'rejects %s through the standard machine-readable diagnostic',
+    async (...option) => {
+      const result = await runCLI(['schemas', '--json', ...option], { cwd: localRoot, env });
 
-    expect(result.exitCode).toBe(1);
-    expect(parseFailure(result).status[0].code).toBe('store_path_not_supported');
-  });
+      expect(result.exitCode).toBe(1);
+      expect(parseFailure(result).status[0].code).toBe('stores_not_supported');
+    }
+  );
 
-  it('honors declared pointers and global defaults while keeping nearest-root precedence', async () => {
-    const pointerRoot = path.join(tempDir, 'pointer-project');
-    fs.mkdirSync(getToolDir(pointerRoot), { recursive: true });
-    fs.writeFileSync(
-      getConfigFile(pointerRoot),
-      'store: team-context\n'
-    );
-    writeProjectSchema(pointerRoot, 'pointer-only', 'Pointer-only workflow');
-
-    const declared = await runCLI(['schemas', '--json'], { cwd: pointerRoot, env });
-    expect(declared.exitCode).toBe(0);
-    const declaredNames = schemaNames(parseSchemas(declared));
-    expect(declaredNames).toContain('store-only');
-    expect(declaredNames).not.toContain('pointer-only');
-
+  it('fails without a root while defaultStore is saved, and ignores it with one', async () => {
     setDefaultStore('team-context');
-    const globalDefault = await runCLI(['schemas', '--json'], { cwd: scratch, env });
-    expect(globalDefault.exitCode).toBe(0);
-    expect(schemaNames(parseSchemas(globalDefault))).toContain('store-only');
+
+    const rootless = await runCLI(['schemas', '--json'], { cwd: scratch, env });
+    expect(rootless.exitCode).toBe(1);
+    expect(parseFailure(rootless).status[0].fix).toContain('specagile config unset defaultStore');
 
     const nearest = await runCLI(['schemas', '--json'], { cwd: localRoot, env });
     expect(nearest.exitCode).toBe(0);
-    const nearestNames = schemaNames(parseSchemas(nearest));
-    expect(nearestNames).toContain('local-only');
-    expect(nearestNames).not.toContain('store-only');
+    expect(schemaNames(parseSchemas(nearest))).toContain('local-only');
   }, SCHEMAS_MATRIX_TIMEOUT_MS);
 
-  it('keeps rootless schema listing compatible when no stores are registered', async () => {
+  it('keeps rootless schema listing compatible', async () => {
     const rootlessEnv = isolatedEnv('rootless');
     const rootlessDir = path.join(tempDir, 'rootless-project');
     fs.mkdirSync(rootlessDir, { recursive: true });
@@ -191,37 +156,4 @@ describe('openspec schemas root selection', () => {
     expect(schemaNames(parseSchemas(result))).toContain('spec-driven');
   });
 
-  it('fails closed with one JSON document when stores exist but none is selected', async () => {
-    const result = await runCLI(['schemas', '--json'], { cwd: scratch, env });
-
-    expect(result.exitCode).toBe(1);
-    const failure = parseFailure(result);
-    expect(failure.status[0].code).toBe('no_root_with_registered_stores');
-    expect(failure.status[0].fix).toContain('--store <id>');
-  });
-
-  it('reports unknown and unavailable stores through canonical diagnostics', async () => {
-    const unknown = await runCLI(['schemas', '--json', '--store', 'ghost-context'], {
-      cwd: localRoot,
-      env,
-    });
-    expect(unknown.exitCode).toBe(1);
-    expect(parseFailure(unknown).status[0].code).toBe('unknown_store');
-
-    const unavailableRoot = path.join(tempDir, 'unavailable-store');
-    createOpenSpecRoot(unavailableRoot);
-    await registerStore({
-      id: 'unavailable-context',
-      localPath: unavailableRoot,
-      globalDataDir,
-    });
-    cleanupTempPath(unavailableRoot);
-
-    const unavailable = await runCLI(
-      ['schemas', '--json', '--store', 'unavailable-context'],
-      { cwd: localRoot, env }
-    );
-    expect(unavailable.exitCode).toBe(1);
-    expect(parseFailure(unavailable).status[0].code).toBe('store_identity_mismatch');
-  }, SCHEMAS_MATRIX_TIMEOUT_MS);
 });

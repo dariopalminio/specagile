@@ -15,13 +15,7 @@ import { isMap, isScalar, isSeq, parseDocument } from 'yaml';
 
 import { isKebabId } from './id.js';
 import { resolveConfigFilePath, topLevelLifecyclePairs } from './project-config.js';
-import { RELATIVE_CONFIG_FILE } from './fork/layout.js';
-import {
-  findDeclaringProjectRoot,
-  isStoreSelectedRoot,
-  withStoreFlag,
-  type ResolvedOpenSpecRoot,
-} from './root-selection.js';
+import type { ResolvedOpenSpecRoot } from './root-selection.js';
 import { shownPath, withUpdateStep, type Preset } from './presets/preset.js';
 import { loadLinkedPresets } from './presets/project.js';
 
@@ -177,32 +171,6 @@ function readLifecycleFile(filePath: string): LifecycleConfigRead {
     : { status: 'ok', config, filePath };
 }
 
-/**
- * Lifecycle config for a resolved root. A Store root's own config decides,
- * with no repo-plus-store merging. A `lifecycle:` block in the pointer-only
- * repo config that selected the Store would otherwise be silently ignored,
- * so it is reported as invalid instead.
- */
-export function readLifecycleConfigForRoot(
-  root: ResolvedOpenSpecRoot,
-  startPath: string = process.cwd()
-): LifecycleConfigRead {
-  if (isStoreSelectedRoot(root)) {
-    const pointerRepo = findDeclaringProjectRoot(root.storeId, startPath);
-    const filePath = pointerRepo ? resolveConfigFilePath(pointerRepo) : null;
-    if (filePath && hasLifecycleKey(filePath)) {
-      return {
-        status: 'invalid',
-        issues: [
-          `${filePath} only points at store '${root.storeId}', so its lifecycle: block would be ignored. Move lifecycle: into the store's ${RELATIVE_CONFIG_FILE} (${root.path}).`,
-        ],
-        filePath,
-      };
-    }
-  }
-  return readLifecycleConfig(root.path);
-}
-
 /** Strict reader for the `lifecycle:` block of a preset. */
 export function readPresetLifecycle(preset: Preset): LifecycleConfigRead {
   const { collection } = preset;
@@ -264,11 +232,8 @@ export function combineLifecycleConfigs(
  * Checks the lifecycle config of a project and every preset it links. Returns
  * the problems it finds, or null if there's no lifecycle config to check.
  */
-export function checkLifecycleConfigs(
-  root: ResolvedOpenSpecRoot,
-  startPath: string = process.cwd()
-): string[] | null {
-  const project = readLifecycleConfigForRoot(root, startPath);
+export function checkLifecycleConfigs(root: ResolvedOpenSpecRoot): string[] | null {
+  const project = readLifecycleConfig(root.path);
   const issues = project.status === 'invalid' ? [...project.issues] : [];
   let configured = project.status !== 'unconfigured';
 
@@ -305,15 +270,14 @@ export function resolveLifecycleActions(
 }
 
 export function toLifecycleError(
-  read: Extract<LifecycleConfigRead, { status: 'invalid' }>,
-  root: ResolvedOpenSpecRoot
+  read: Extract<LifecycleConfigRead, { status: 'invalid' }>
 ): LifecycleError {
   return {
     message: `Invalid lifecycle config in ${read.filePath} (${read.issues.length} ${read.issues.length === 1 ? 'problem' : 'problems'}). Lifecycle actions were not loaded.`,
     issues: read.issues,
     fix:
       read.fix ??
-      `Fix lifecycle: in ${read.filePath}, then check it with ${withStoreFlag(root, 'specagile lifecycle actions')}.`,
+      `Fix lifecycle: in ${read.filePath}, then check it with specagile lifecycle actions.`,
   };
 }
 
@@ -373,10 +337,9 @@ function describeHandling(
 export function loadOperationLifecycle(
   root: ResolvedOpenSpecRoot,
   operation: LifecycleOperation,
-  startPath: string = process.cwd(),
   preset?: Preset
 ): OperationLifecycleFields {
-  const project = readLifecycleConfigForRoot(root, startPath);
+  const project = readLifecycleConfig(root.path);
   const read = preset
     ? combineLifecycleConfigs(preset, readPresetLifecycle(preset), project)
     : project;
@@ -384,7 +347,7 @@ export function loadOperationLifecycle(
     return {};
   }
   if (read.status === 'invalid') {
-    return { lifecycleError: toLifecycleError(read, root) };
+    return { lifecycleError: toLifecycleError(read) };
   }
 
   const lifecycle: Omit<OperationLifecycle, 'handling'> = {};
@@ -403,17 +366,6 @@ export function loadOperationLifecycle(
 // -----------------------------------------------------------------------------
 // Validation helpers
 // -----------------------------------------------------------------------------
-
-/** Checks the AST, not toJS(), so a broken alias inside lifecycle: still counts. */
-function hasLifecycleKey(filePath: string): boolean {
-  let content: string;
-  try {
-    content = readFileSync(filePath, 'utf-8');
-  } catch {
-    return false;
-  }
-  return topLevelLifecyclePairs(parseDocument(content, { uniqueKeys: false })).length > 0;
-}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);

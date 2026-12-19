@@ -3,8 +3,8 @@ import { parse as parseYaml } from 'yaml';
 
 import { getPlanSkillTemplate } from '../../../src/core/templates/skill-templates.js';
 import { generateSkillContent } from '../../../src/core/shared/skill-generation.js';
-import { STORE_SELECTION_GUIDANCE } from '../../../src/core/templates/workflows/store-selection.js';
 import { PROJECT_ROOT_GUARD } from '../../../src/core/templates/workflows/project-root.js';
+import { withoutStoreText } from '../../../src/core/fork/store-text.js';
 import { applyForkIdentity } from '../../../src/core/fork/identity.js';
 import { CHANGE_METADATA_FILE_NAME } from '../../helpers/layout.js';
 
@@ -14,7 +14,8 @@ import { CHANGE_METADATA_FILE_NAME } from '../../helpers/layout.js';
 // upstream 2.1 that text is the same for every set of installed workflows
 // (one-text-per-skill.test.ts).
 
-const withAll = generateSkillContent(getPlanSkillTemplate(), 'TEST');
+// As generation ships it: without upstream's text about stores.
+const withAll = generateSkillContent(withoutStoreText(getPlanSkillTemplate()), 'TEST');
 
 /** The text between two markers, both of which must exist. */
 function section(body: string, start: string, end: string): string {
@@ -48,13 +49,13 @@ describe('plan skill template', () => {
     expect(parsed.description).toContain('"specagile plan"');
   });
 
-  it('reads store selection and the project check before any step', () => {
-    const storeGuidance = applyForkIdentity(STORE_SELECTION_GUIDANCE);
-    const rootGuard = applyForkIdentity(PROJECT_ROOT_GUARD);
-    const store = withAll.indexOf(storeGuidance);
-    expect(store).toBeGreaterThanOrEqual(0);
-    expect(withAll.indexOf(rootGuard)).toBe(store + storeGuidance.length + 2);
+  it('reads the project check before any step, and never mentions stores', () => {
+    const rootGuard = applyForkIdentity(
+      withoutStoreText({ ...getPlanSkillTemplate(), instructions: PROJECT_ROOT_GUARD }).instructions
+    );
+    expect(withAll.indexOf(rootGuard)).toBeGreaterThanOrEqual(0);
     expect(withAll.indexOf(rootGuard)).toBeLessThan(withAll.indexOf('**Steps**'));
+    expect(withAll).not.toMatch(/\bstores?\b/i);
   });
 
   it('names another skill only if that skill is installed', () => {

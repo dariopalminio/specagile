@@ -6,6 +6,7 @@ import path from 'path';
 import { DISK_LAYOUT_OPS } from '../../src/core/fork/layout-migration.js';
 import { UpdateCommand } from '../../src/core/update.js';
 import { snapshotDirectory } from '../helpers/fs-snapshot.js';
+import { createFormerStore, formerStoreContent, formerStoreFile } from '../helpers/former-store.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { createFormerLayout, getArchivedChangeDir, getChangeDir } from '../helpers/layout.js';
 
@@ -100,13 +101,8 @@ describe('migrating change metadata from the CLI', () => {
     expect(fs.existsSync(getArchivedChangeDir(root, '2026-01-10-setup', '.specagile.yaml'))).toBe(false);
   });
 
-  it('update in a store folder renames its changes', async () => {
-    const storeRoot = path.join(dir, 'stores', 'team');
-    const setup = await runCLI(['store', 'setup', 'team', '--path', storeRoot, '--no-init-git', '--json'], {
-      cwd: dir,
-      env,
-    });
-    expect(setup.exitCode, setup.stderr).toBe(0);
+  it('update in a repository that was a store renames its changes, and leaves its metadata', async () => {
+    const storeRoot = createFormerStore(path.join(dir, 'stores', 'team'), 'team');
     write(getChangeDir(storeRoot, 'add-login', '.openspec.yaml'), 'schema: spec-driven\n');
 
     const result = await runCLI(['update'], { cwd: storeRoot, env });
@@ -114,7 +110,7 @@ describe('migrating change metadata from the CLI', () => {
     expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0);
     expect(fs.existsSync(getChangeDir(storeRoot, 'add-login', '.specagile.yaml'))).toBe(true);
     expect(fs.existsSync(getChangeDir(storeRoot, 'add-login', '.openspec.yaml'))).toBe(false);
-    expect(fs.existsSync(path.join(storeRoot, '.openspec-store', 'store.yaml'))).toBe(true);
+    expect(fs.readFileSync(formerStoreFile(storeRoot), 'utf-8')).toBe(formerStoreContent('team'));
   });
 
   it('update keeps both files of a change that has both, warns, and exits with zero', async () => {

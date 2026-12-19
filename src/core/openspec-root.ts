@@ -15,7 +15,7 @@ import {
 import {
   makeStoreDiagnostic,
   type StoreDiagnostic,
-} from './store/errors.js';
+} from './fork/diagnostics.js';
 
 // SpecAgile: the layout comes from src/core/fork/layout.ts. The names stay
 // upstream's; the paths are relative to the root, with `/`.
@@ -29,7 +29,7 @@ export const DEFAULT_OPENSPEC_SCHEMA = 'spec-driven';
 export const DIRECTORY_ANCHOR_FILE_NAME = '.gitkeep';
 
 // Git cannot track empty directories, so setup anchors otherwise-empty
-// conventional store directories for teammates who clone the repo later.
+// conventional directories for teammates who clone the repo later.
 export const ANCHORED_OPENSPEC_DIRS = [OPENSPEC_SPECS_DIR, OPENSPEC_ARCHIVE_DIR] as const;
 
 type PathKind = 'missing' | 'directory' | 'file' | 'other';
@@ -138,18 +138,18 @@ export async function inspectOpenSpecRoot(storeRoot: string): Promise<OpenSpecRo
 
   if (rootKind === 'missing') {
     inspection.diagnostics.push(missingDirectoryDiagnostic(
-      'openspec_store_root_missing',
-      'Store root does not exist.',
-      'store.root'
+      'openspec_root_folder_missing',
+      'The root folder does not exist.',
+      'openspec.root'
     ));
     return inspection;
   }
 
   if (rootKind !== 'directory') {
     inspection.diagnostics.push(missingDirectoryDiagnostic(
-      'openspec_store_root_not_directory',
-      'Store root is not a directory.',
-      'store.root'
+      'openspec_root_folder_not_directory',
+      'The root folder is not a directory.',
+      'openspec.root'
     ));
     return inspection;
   }
@@ -159,7 +159,7 @@ export async function inspectOpenSpecRoot(storeRoot: string): Promise<OpenSpecRo
   inspection.present = openspecKind === 'directory';
 
   if (openspecKind === 'missing') {
-    // SpecAgile: a store still on the former openspec/ layout is named as
+    // SpecAgile: a root still on the former openspec/ layout is named as
     // pending migration, with the folder to run the migration in.
     if (detectFormerLayout(storeRoot)) {
       inspection.diagnostics.push(makeStoreDiagnostic(
@@ -331,7 +331,7 @@ export async function ensureOpenSpecRoot(
   if (rootKind === 'missing') {
     await fs.mkdir(storeRoot, { recursive: true });
   } else if (rootKind !== 'directory') {
-    throw new Error('Store root is not a directory.');
+    throw new Error('The root folder is not a directory.');
   }
 
   await ensureDirectory(storeRoot, OPENSPEC_ROOT_DIR, ledger);

@@ -14,7 +14,7 @@ import {
 import {
   readConfigParseError,
   readProjectConfig,
-  readStorePointer,
+  readRemovedStoreKeys,
 } from '../../src/core/project-config.js';
 import type { ResolvedOpenSpecRoot } from '../../src/core/root-selection.js';
 import { getChangesDir, getConfigFile, getSpecsDir, getToolDir } from '../helpers/layout.js';
@@ -365,14 +365,13 @@ lifecycle:
         context: 'Project context',
       });
       expect(readConfigParseError(tempDir)).toBeNull();
-      expect(readStorePointer(tempDir)).toMatchObject({ value: 'team-context' });
+      expect(readRemovedStoreKeys(tempDir).keys).toEqual(['store']);
       expect(warnSpy).not.toHaveBeenCalled();
     });
 
     it('still reports errors outside lifecycle', () => {
       writeConfig(`schema: spec-driven\ncontext: *missing\n${VALID_LIFECYCLE}`);
       expect(readProjectConfig(tempDir)).toBeNull();
-      expect(readStorePointer(tempDir)).toMatchObject({ malformed: 'unparseable' });
     });
 
     it('still reports duplicate keys outside lifecycle as unparseable', () => {
@@ -383,15 +382,15 @@ lifecycle:
     it.each([
       [
         'immediately after an empty lifecycle mapping',
-        'schema: spec-driven\nstore: first-store\nlifecycle: {}\nstore: other-store\n',
+        'schema: spec-driven\nskillsScope: project\nlifecycle: {}\nskillsScope: global\n',
       ],
       [
         'immediately after a nested lifecycle mapping',
-        `schema: spec-driven\nstore: first-store\n${VALID_LIFECYCLE}store: other-store\n`,
+        `schema: spec-driven\nskillsScope: project\n${VALID_LIFECYCLE}skillsScope: global\n`,
       ],
       [
         'immediately after a null lifecycle entry',
-        'schema: spec-driven\nstore: first-store\nlifecycle:\nstore: other-store\n',
+        'schema: spec-driven\nskillsScope: project\nlifecycle:\nskillsScope: global\n',
       ],
       [
         'duplicate context around an empty lifecycle mapping',
@@ -400,7 +399,6 @@ lifecycle:
     ])('rejects duplicate non-lifecycle keys %s', (_label, content) => {
       writeConfig(content);
       expect(readConfigParseError(tempDir)).toMatchObject({ kind: 'parse' });
-      expect(readStorePointer(tempDir)).toMatchObject({ malformed: 'unparseable' });
       expect(readProjectConfig(tempDir)).toBeNull();
     });
 
@@ -438,15 +436,15 @@ lifecycle:
 
     it('groups operation actions by checkpoint and omits empty checkpoints', () => {
       writeConfig(`schema: spec-driven\n${VALID_LIFECYCLE}`);
-      const apply = loadOperationLifecycle(root(), 'apply', tempDir);
+      const apply = loadOperationLifecycle(root(), 'apply');
       expect(apply.lifecycle?.before?.map((a) => a.id)).toEqual(['drift-check', 'requirements-review']);
       expect(apply.lifecycle?.completed?.map((a) => a.id)).toEqual(['upstream-feedback']);
       expect(apply.lifecycle?.handling).toContain('`suggest`');
       expect(apply.lifecycle?.handling).toContain('`auto`');
       expect(apply.lifecycleError).toBeUndefined();
 
-      expect(loadOperationLifecycle(root(), 'archive', tempDir)).toEqual({});
-      expect(loadOperationLifecycle(root(), 'create', tempDir)).toEqual({});
+      expect(loadOperationLifecycle(root(), 'archive')).toEqual({});
+      expect(loadOperationLifecycle(root(), 'create')).toEqual({});
     });
 
     it('describes only the modes and checkpoints present', () => {
@@ -460,7 +458,7 @@ lifecycle:
       action: note
       mode: suggest
 `);
-      const { lifecycle } = loadOperationLifecycle(root(), 'archive', tempDir);
+      const { lifecycle } = loadOperationLifecycle(root(), 'archive');
       expect(lifecycle?.before).toBeUndefined();
       expect(Object.keys(lifecycle ?? {})).toEqual(['completed', 'handling']);
       expect(lifecycle?.handling).toContain('`completed`');
@@ -470,7 +468,7 @@ lifecycle:
 
     it('tells the agent to stop and wait for the user before anything else on suggest', () => {
       writeConfig(`schema: spec-driven\n${VALID_LIFECYCLE}`);
-      const { lifecycle } = loadOperationLifecycle(root(), 'apply', tempDir);
+      const { lifecycle } = loadOperationLifecycle(root(), 'apply');
       expect(lifecycle?.handling).toContain(
         "`suggest`: offer the action by its title and description, then stop and wait for the user's answer before doing anything else, including later actions and any file changes. Follow its instructions only if the user accepts."
       );
@@ -485,7 +483,7 @@ lifecycle:
       action: missing
       mode: auto
 `);
-      const fields = loadOperationLifecycle(root(), 'apply', tempDir);
+      const fields = loadOperationLifecycle(root(), 'apply');
       expect(fields.lifecycle).toBeUndefined();
       expect(fields.lifecycleError).toMatchObject({
         message: expect.stringContaining('Invalid lifecycle config'),

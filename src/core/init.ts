@@ -13,13 +13,11 @@ import { createRequire } from 'module';
 import { FileSystemUtils } from '../utils/file-system.js';
 import { forgetProjectSkills, keepsProjectSkills, rememberProjectSkillsAndReport } from './project-skills-scope.js';
 import {
-  classifyOpenSpecDir,
   MAX_CONTEXT_SIZE,
   readProjectConfig,
-  storePointerProblem,
 } from './project-config.js';
 import { findRepoPlanningRootSync } from './planning-home.js';
-import { resolveOpenSpecRoot } from './root-selection.js';
+import { checkRemovedStoreKeys } from './root-selection.js';
 import { ANCHORED_OPENSPEC_DIRS, ensureDirectoryAnchor } from './openspec-root.js';
 import { describeLayoutMigration, migrateFormerLayout } from './fork/layout-migration.js';
 import { describeChangeMetadataMigration, migrateChangeMetadata } from './fork/change-metadata-migration.js';
@@ -211,7 +209,7 @@ export class InitCommand {
     let extendMode = await this.validate(projectPath, openspecPath);
 
     // SpecAgile: a project with the former openspec/ layout is set up already.
-    // Move it first (src/core/fork/layout-migration.ts), so the pointer guard
+    // Move it first (src/core/fork/layout-migration.ts), so the guard
     // below reads specagile/config.yaml and init goes on with the layout in
     // force. The move changes no file's content, so a refusal below leaves
     // nothing inconsistent.
@@ -225,69 +223,27 @@ export class InitCommand {
       extendMode = true;
     }
 
-    // Pointer guard (slice 3.2): a config-only openspec/ with a store:
-    // declaration is externalized planning, not a root to extend — and a
-    // subdirectory of such a repo must not silently grow a nested root.
-    // Refuse before legacy cleanup, migration, or prompts touch anything.
-    // In extend mode the walk finds projectPath itself; otherwise it
-    // finds the nearest ancestor root (so pointer-repo subdirectories
-    // refuse exactly where a normal command would resolve the pointer).
+    // SpecAgile: a config-only root whose `store:` used to send the planning
+    // elsewhere is not one to extend, and a subfolder of it must not silently
+    // grow a nested root. Refuse, as every command does there, before legacy
+    // cleanup, migration, or prompts touch anything
+    // (src/core/fork/removed-stores.ts).
     const guardRoot = findRepoPlanningRootSync(projectPath);
-    let integrationsOnly = false;
-    if (guardRoot) {
-      const { hasPlanningShape, pointer } = classifyOpenSpecDir(guardRoot);
-      if (!hasPlanningShape) {
-        if (pointer.malformed) {
-          throw new Error(
-            `The store declaration in ${pointer.filePath} is invalid (` +
-              storePointerProblem(pointer.malformed) +
-              `). Fix or remove the store: line before running specagile init.`
-          );
-        }
-        if (pointer.value !== undefined) {
-          if (path.resolve(guardRoot) !== projectPath) {
-            throw new Error(
-              `This repo's planning is externalized to store '${pointer.value}' (${pointer.filePath}). ` +
-                'Run specagile init from the pointer repo root to install integrations.'
-            );
-          }
+    if (guardRoot) checkRemovedStoreKeys(guardRoot);
 
-          // A valid pointer repo already has its planning root in the declared
-          // store. Init should still be able to install agent integrations in
-          // the code repo, without creating a second local planning root.
-          // A dedicated checkout is bound per project directory, later, by
-          // whoever first works here. Installing integrations needs no binding.
-          if (pointer.checkout !== 'dedicated') {
-            await resolveOpenSpecRoot({ startPath: projectPath });
-          }
-          integrationsOnly = true;
-        }
-      }
-    }
-
-    if (!integrationsOnly) {
-      await this.assertLanguageCanBeApplied(projectPath);
-    } else if (this.language) {
-      throw new Error(
-        '--language cannot update an external store through a pointer repo. ' +
-        'Run init in the store root, or edit the store config directly.'
-      );
-    }
+    await this.assertLanguageCanBeApplied(projectPath);
 
     // SpecAgile: each active change's .openspec.yaml becomes .specagile.yaml
-    // (src/core/fork/change-metadata-migration.ts). A pointer repo has no
-    // changes/ of its own.
-    if (!integrationsOnly) {
-      const metadata = describeChangeMetadataMigration(await migrateChangeMetadata(projectPath));
-      for (const line of metadata.info) console.log(chalk.dim(line));
-      for (const line of metadata.warnings) console.log(chalk.yellow(line));
-    }
+    // (src/core/fork/change-metadata-migration.ts).
+    const metadata = describeChangeMetadataMigration(await migrateChangeMetadata(projectPath));
+    for (const line of metadata.info) console.log(chalk.dim(line));
+    for (const line of metadata.warnings) console.log(chalk.yellow(line));
 
     const detectedTools = getAvailableTools(projectPath);
     this.resolveProfileOverride();
     if ((await this.resolveSkillScope(projectPath, detectedTools)) === 'global') {
       const done = await this.setUpWithGlobalSkills(projectPath, {
-        extendMode, integrationsOnly, toolStates: getToolStates(projectPath), detectedTools,
+        extendMode, toolStates: getToolStates(projectPath), detectedTools,
       });
       if (done) {
         rememberProject(projectPath);
@@ -295,7 +251,7 @@ export class InitCommand {
       }
       // The tools picked need project scope, and nobody asked for global: set up the project.
     }
-    const deferredLegacyCleanup = integrationsOnly ? null : await this.handleLegacyCleanup(projectPath, extendMode);
+    const deferredLegacyCleanup = await this.handleLegacyCleanup(projectPath, extendMode);
     migrateLegacyToolDirs(projectPath);
     if (extendMode) migrateIfNeeded(projectPath, getAvailableTools(projectPath));
     if (!extendMode && this.canPromptInteractively()) {
@@ -331,11 +287,7 @@ export class InitCommand {
     // config.yaml exists so future non-interactive updates honor it.
     const copilotDecision = await this.resolveCopilotCloudDecision(projectPath, validatedTools);
 
-    // Pointer repos only receive integrations. Their planning structure and
-    // config stay in the declared store.
-    if (!integrationsOnly) {
-      await this.createDirectoryStructure(projectPath, extendMode);
-    }
+    await this.createDirectoryStructure(projectPath, extendMode);
 
     // Generate skills and commands for each tool
     const results = await this.generateSkillsAndCommands(
@@ -350,16 +302,13 @@ export class InitCommand {
       await this.finalizeDeferredLegacyCleanup(projectPath, deferredLegacyCleanup);
     }
 
-    // Create config.yaml if needed. A pointer repo already has the config that
-    // declares its store, so preserve it byte-for-byte.
-    const configStatus = integrationsOnly
-      ? 'exists' as const
-      : await this.createConfig(projectPath, extendMode);
+    // Create config.yaml if needed
+    const configStatus = await this.createConfig(projectPath, extendMode);
 
     // Persist an explicit Copilot cloud decision so `openspec update` (which
     // never prompts) honors it. Best-effort: a config-write failure must not
     // fail an otherwise-successful init.
-    if (!integrationsOnly && copilotDecision.persist !== undefined) {
+    if (copilotDecision.persist !== undefined) {
       try {
         await persistCopilotCloudOptIn(projectPath, copilotDecision.persist);
       } catch {
@@ -412,10 +361,6 @@ export class InitCommand {
 
     // Machine defaults and --tools none don't choose a scope for the team.
     if (this.scopeOption === 'project' && validatedTools.length > 0) {
-      if (integrationsOnly) {
-        console.log('Skipped saving the skills choice because this config points to an external store. Update may ask again.');
-        return;
-      }
       await rememberProjectSkillsAndReport(projectPath);
     }
   }
@@ -457,7 +402,6 @@ export class InitCommand {
     projectPath: string,
     context: {
       extendMode: boolean;
-      integrationsOnly: boolean;
       toolStates: Map<string, ToolSkillStatus>;
       detectedTools: AIToolOption[];
     }
@@ -478,7 +422,7 @@ export class InitCommand {
     }
     // A checkout can carry the team's choice without any tools to bring along.
     const hasProjectSkills = projectHasOwnSkills(projectPath);
-    const movesProject = hasProjectSkills || (!context.integrationsOnly && keepsProjectSkills(projectPath));
+    const movesProject = hasProjectSkills || keepsProjectSkills(projectPath);
     const configured = hasProjectSkills ? getConfiguredTools(projectPath) : [];
     const selected = this.toolsArg !== undefined || (!installed.skills.length && !hasProjectSkills)
       ? await this.getSelectedTools(context.toolStates, context.extendMode, context.detectedTools, projectPath)
@@ -568,8 +512,8 @@ export class InitCommand {
           'answers Yes to set up their tools, or runs specagile init --tools <ids> in a script.'
       );
     }
-    if (!context.integrationsOnly) await this.createDirectoryStructure(projectPath, context.extendMode);
-    const configStatus = context.integrationsOnly ? 'exists' : await this.createConfig(projectPath, context.extendMode);
+    await this.createDirectoryStructure(projectPath, context.extendMode);
+    const configStatus = await this.createConfig(projectPath, context.extendMode);
     this.displaySuccessMessage(
       projectPath,
       supported,

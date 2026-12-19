@@ -3,7 +3,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { generateSkillContent, getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { transformToSharedSkillReferences } from '../../src/utils/command-references.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
@@ -158,23 +157,19 @@ describe('presets in the SpecAgile layout', { timeout: 60_000 }, () => {
     expect(JSON.stringify(schema)).not.toContain('strict-tdd');
   });
 
-  it("uses a store's presets with --store, also from a project on the former layout", async () => {
-    const store = path.join(tempDir, 'team-plans');
-    createOpenSpecRoot(store);
-    await ok(['preset', 'add', 'strict-tdd', collection], store);
-    expect(fs.readFileSync(getConfigFile(store), 'utf-8')).toMatch(/^presets:/m);
-    await registerStore({ id: 'team-plans', localPath: store, globalDataDir: getGlobalDataDir({ env }) });
+  it('uses the presets of the project from a repository inside it', async () => {
+    const dir = await project();
+    await ok(['preset', 'add', 'strict-tdd', collection], dir);
+    const api = path.join(dir, 'services', 'api');
+    fs.mkdirSync(api, { recursive: true });
 
-    // A project OpenSpec set up, not yet moved to the SpecAgile layout.
-    const legacy = path.join(tempDir, 'legacy');
-    fs.mkdirSync(path.join(legacy, FORMER_TOOL_DIR_NAME, 'specs'), { recursive: true });
-    fs.writeFileSync(path.join(legacy, FORMER_TOOL_DIR_NAME, 'config.yaml'), 'schema: spec-driven\n');
+    const created = await json(['new', 'change', 'add-logout'], api);
 
-    const created = await json(['new', 'change', 'add-login', '--store', 'team-plans'], legacy);
     expect(created.change.preset).toBe('strict-tdd');
-    expect(fs.existsSync(path.join(getChangesDir(store), 'add-login', CHANGE_METADATA_FILE_NAME))).toBe(true);
-    const apply = await json(['instructions', 'apply', '--change', 'add-login', '--store', 'team-plans'], legacy);
+    expect(fs.existsSync(path.join(getChangesDir(dir), 'add-logout', CHANGE_METADATA_FILE_NAME))).toBe(true);
+    const apply = await json(['instructions', 'apply', '--change', 'add-logout'], api);
     expect(ids(apply.lifecycle?.before)).toEqual(['run-checks']);
+    expect(fs.readdirSync(api)).toEqual([]);
   });
 });
 

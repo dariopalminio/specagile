@@ -11,9 +11,7 @@ import { VALIDATION_MESSAGES } from '../core/validation/constants.js';
 import {
   resolveRootForCommand,
   toRootOutput,
-  withStoreFlag,
   type ResolvedOpenSpecRoot,
-  isStoreSelectedRoot,
 } from '../core/root-selection.js';
 import { canRenderSpinner, isInteractive, resolveNoInteractive } from '../utils/interactive.js';
 import { getSpecIds } from '../utils/item-discovery.js';
@@ -177,7 +175,7 @@ export class ValidateCommand {
         await this.runInteractiveSelector(root, { strict: !!options.strict, json: !!options.json, concurrency: options.concurrency });
         return;
       }
-      this.printNonInteractiveHint(root);
+      this.printNonInteractiveHint();
       process.exitCode = 1;
       return;
     }
@@ -236,12 +234,12 @@ export class ValidateCommand {
     await this.validateByType(root, picked.type, picked.id, opts);
   }
 
-  private printNonInteractiveHint(root: ResolvedOpenSpecRoot): void {
+  private printNonInteractiveHint(): void {
     console.error('Nothing to validate. Try one of:');
-    console.error(`  ${withStoreFlag(root, 'specagile validate --all')}`);
-    console.error(`  ${withStoreFlag(root, 'specagile validate --changes')}`);
-    console.error(`  ${withStoreFlag(root, 'specagile validate --specs')}`);
-    console.error(`  ${withStoreFlag(root, 'specagile validate <item-name>')}`);
+    console.error('  specagile validate --all');
+    console.error('  specagile validate --changes');
+    console.error('  specagile validate --specs');
+    console.error('  specagile validate <item-name>');
     console.error('Or run in an interactive terminal.');
   }
 
@@ -294,12 +292,7 @@ export class ValidateCommand {
         return;
       }
       console.error(`Ambiguous item '${itemName}' matches both a change and a spec.`);
-      // The noun-form commands are cwd-based and cannot reach a selected store.
-      if (isStoreSelectedRoot(root)) {
-        console.error('Pass --type change|spec.');
-      } else {
-        console.error('Pass --type change|spec, or use: specagile change validate / specagile spec validate');
-      }
+      console.error('Pass --type change|spec, or use: specagile change validate / specagile spec validate');
       process.exitCode = 1;
       return;
     }
@@ -399,11 +392,11 @@ export class ValidateCommand {
       console.error(`${prefix} [${issue.level}] ${issue.path}: ${issue.message}`);
     }
     if (!report.valid) {
-      this.printNextSteps(type, id, root, report.issues);
+      this.printNextSteps(type, id, report.issues);
     }
   }
 
-  private printNextSteps(type: ItemType, id: string, root: ResolvedOpenSpecRoot, issues: Array<{ message: string }> = []): void {
+  private printNextSteps(type: ItemType, id: string, issues: Array<{ message: string }> = []): void {
     const bullets: string[] = [];
     // The delta-authoring bullets contradict a marker-related error ("add
     // deltas" vs "remove skip_specs or the files"), so branch on the exact
@@ -430,7 +423,7 @@ export class ValidateCommand {
     } else if (type === 'change') {
       bullets.push('- Ensure change has deltas in specs/: use headers ## ADDED/MODIFIED/REMOVED/RENAMED Requirements');
       bullets.push('- Each requirement MUST include at least one #### Scenario: block');
-      bullets.push(`- Debug parsed deltas: ${withStoreFlag(root, `specagile show ${id} --json --deltas-only`)}`);
+      bullets.push(`- Debug parsed deltas: specagile show ${id} --json --deltas-only`);
     } else {
       bullets.push('- Ensure spec includes ## Purpose and ## Requirements sections');
       bullets.push('- Each requirement MUST include at least one #### Scenario: block');
@@ -440,7 +433,7 @@ export class ValidateCommand {
     bullets.forEach(b => console.error(`  ${b}`));
   }
 
-  private printFindingsReport(full: BulkValidationResult, scope: BulkScope, json: boolean, root: ResolvedOpenSpecRoot): void {
+  private printFindingsReport(full: BulkValidationResult, scope: BulkScope, json: boolean): void {
     const findings = projectValidationFindings(full, scope);
     if (json) {
       console.log(JSON.stringify(findings, null, 2));
@@ -458,18 +451,15 @@ export class ValidateCommand {
     }
     const totals = findings.summary.totals;
     console.log(`Totals: ${totals.passed} passed, ${totals.failed} failed (${totals.items} items)`);
-    if (scope !== 'archived') this.printBulkDetails(full.items, root);
+    if (scope !== 'archived') this.printBulkDetails(full.items);
   }
 
-  private printBulkDetails(results: BulkItemResult[], root: ResolvedOpenSpecRoot): void {
+  private printBulkDetails(results: BulkItemResult[]): void {
     const firstFailure = results.find((res) => !res.valid);
     if (firstFailure?.type === 'config') {
-      console.log(`Details: ${withStoreFlag(root, 'specagile lifecycle actions')}`);
+      console.log('Details: specagile lifecycle actions');
     } else if (firstFailure) {
-      const storeFlag = isStoreSelectedRoot(root) ? ` --store ${root.storeId}` : '';
-      console.log(
-        `Details: specagile validate ${firstFailure.id} --type ${firstFailure.type}${storeFlag}`
-      );
+      console.log(`Details: specagile validate ${firstFailure.id} --type ${firstFailure.type}`);
     }
   }
 
@@ -545,7 +535,7 @@ export class ValidateCommand {
       } as const;
 
       if (opts.findingsScope) {
-        this.printFindingsReport({ items: [], summary, root: toRootOutput(root) }, opts.findingsScope, opts.json, root);
+        this.printFindingsReport({ items: [], summary, root: toRootOutput(root) }, opts.findingsScope, opts.json);
       } else if (opts.json) {
         const out = { items: [] as BulkItemResult[], summary, version: '1.0', root: toRootOutput(root) };
         console.log(JSON.stringify(out, null, 2));
@@ -609,7 +599,7 @@ export class ValidateCommand {
     } as const;
 
     if (opts.findingsScope) {
-      this.printFindingsReport({ items: results, summary, root: toRootOutput(root) }, opts.findingsScope, opts.json, root);
+      this.printFindingsReport({ items: results, summary, root: toRootOutput(root) }, opts.findingsScope, opts.json);
     } else if (opts.json) {
       const out = { items: results, summary, version: '1.0', root: toRootOutput(root) };
       console.log(JSON.stringify(out, null, 2));
@@ -623,7 +613,7 @@ export class ValidateCommand {
         }
       }
       console.log(`Totals: ${summary.totals.passed} passed, ${summary.totals.failed} failed (${summary.totals.items} items)`);
-      this.printBulkDetails(results, root);
+      this.printBulkDetails(results);
     }
 
     process.exitCode = failed > 0 ? 1 : 0;
@@ -631,7 +621,7 @@ export class ValidateCommand {
 
   /**
    * Lists archived change ids from the resolved root's archive directory,
-   * mirroring `getArchivedChangeIds` but store-aware (uses `root.archiveDir`
+   * mirroring `getArchivedChangeIds` but root-aware (uses `root.archiveDir`
    * rather than a cwd-relative path). Directories only, hidden entries skipped.
    *
    * Only a missing archive directory (ENOENT) is an empty list; a permission
@@ -728,7 +718,7 @@ export class ValidateCommand {
     } as const;
 
     if (opts.findingsScope) {
-      this.printFindingsReport({ items: results, summary, root: toRootOutput(root) }, opts.findingsScope, opts.json, root);
+      this.printFindingsReport({ items: results, summary, root: toRootOutput(root) }, opts.findingsScope, opts.json);
       process.exitCode = failed > 0 ? 1 : 0;
       return;
     }

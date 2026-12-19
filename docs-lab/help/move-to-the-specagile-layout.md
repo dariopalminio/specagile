@@ -2,7 +2,7 @@
 
 > SpecAgile keeps your specs and changes at the root of the project, not inside `openspec/`. What moves, and how to move a project over.
 
-**In short:** after updating SpecAgile, run `specagile update` once in each project and each store, then commit the move. Until you do, the other commands stop and ask you to.
+**In short:** after updating SpecAgile, run `specagile update` once in each project, then commit the move. Until you do, the other commands stop and ask you to.
 
 ## What's changing
 
@@ -104,7 +104,7 @@ git commit -m "Move planning to the SpecAgile layout"
 
 - **Update SpecAgile on every machine first.** An earlier SpecAgile doesn't find the moved project, and SpecAgile 4.0.0 or earlier doesn't read `.specagile.yaml`: for it, renamed changes have no metadata. Until everyone is on the new version, nobody should commit the move or the renames.
 - **OpenSpec in the same repo.** If part of the team uses OpenSpec upstream (`openspec`), it stops finding the planning once the repo is moved. The two can no longer share it.
-- **Stores.** Run `specagile update` in the folder of each store too. Until then, `--store <id>` and `specagile store doctor` say the store needs it. `.openspec-store/` stays where it is.
+- **A repository that was a store.** Run `specagile update` in its folder, as in any project. `.openspec-store/` stays where it is. SpecAgile has no stores now: see [Move off stores](move-off-stores.md).
 
 ## A folder `openspec/` that stays
 

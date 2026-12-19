@@ -12,7 +12,7 @@ import {
   releaseFileLock,
   writeFileAtomically,
 } from './file-state.js';
-import { StoreError } from './store/errors.js';
+import { StoreError } from './fork/diagnostics.js';
 import {
   folderStyleNameProblem,
   isKebabId,

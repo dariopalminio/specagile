@@ -1,177 +1,47 @@
 /**
- * `openspec doctor` (slice 3.6): the root-scoped relationship-health
- * report. Read-only — it answers "are the roots this work relates to
- * available on this machine?" and never clones, syncs, or repairs.
+ * `specagile doctor`: the health of the root the commands use, and the keys of
+ * its config that no longer do anything. Read-only.
  */
 import {
   resolveRootForCommand,
+  toRootOutput,
   type ResolvedOpenSpecRoot,
+  type RootOutput,
 } from '../core/root-selection.js';
-import { readOptionalStoreMetadataState } from '../core/store/foundation.js';
-import { gitOriginUrl, gitTrackingDrift, isGitRepositoryAtRoot } from '../core/store/git.js';
-import {
-  classifyOpenSpecDir,
-  readProjectConfig,
-  resolveConfigFilePath,
-} from '../core/project-config.js';
-import { findRepoPlanningRootSync } from '../core/planning-home.js';
-import { getConfigFilePaths } from '../core/fork/layout.js';
-import { gatherRelationshipData } from './shared-gather.js';
-import {
-  inspectRelationships,
-  type InspectRelationshipsInput,
-  type RelationshipHealth,
-} from '../core/relationship-health.js';
+import { inspectOpenSpecRoot } from '../core/openspec-root.js';
+import { readRemovedStoreKeys } from '../core/project-config.js';
+import type { StoreDiagnostic } from '../core/fork/diagnostics.js';
+import { ignoredStoreKeyDiagnostic } from '../core/fork/removed-stores.js';
 import { emitFailure, printJson } from './shared-output.js';
 
-const FAILURE_PAYLOAD = { root: null, store: null, references: [] };
+const FAILURE_PAYLOAD = { root: null };
 
-async function gatherHealth(
-  root: ResolvedOpenSpecRoot
-): Promise<{ health: RelationshipHealth; declaredReferenceCount: number }> {
-  const data = await gatherRelationshipData(root);
-  const {
-    registrySnapshot,
-    projectConfig,
-    referenceEntries,
-    rootInspection,
-  } = data;
-  const registryUnreadable = registrySnapshot.unreadable;
+interface RootHealth {
+  root: RootOutput & { healthy: boolean; status: StoreDiagnostic[] };
+  status: StoreDiagnostic[];
+}
 
-  const input: InspectRelationshipsInput = {
-    root,
-    rootHealthy: rootInspection.healthy,
-    rootStatus: rootInspection.diagnostics,
-    referenceEntries,
-    registryUnreadable,
-  };
-
-  // Store facts for store-backed roots (explicit --store, a declared
-  // pointer, or the global default).
-  // Missing/invalid metadata never reaches here: store resolution
-  // verifies identity first and fails with the existing taxonomy
-  // (recorded amendment - corrupt store.yaml is an exit-1 resolution
-  // failure, not a health finding).
-  if (root.storeId) {
-    const metadata = await readOptionalStoreMetadataState(root.path).catch(() => null);
-    // git -C walks UP the tree: probing a non-repo store nested inside
-    // another repo would record the ENCLOSING repo's origin (and drift).
-    const isRepo = await isGitRepositoryAtRoot(root.path);
-    const [originUrl, drift] = isRepo
-      ? await Promise.all([gitOriginUrl(root.path), gitTrackingDrift(root.path)])
-      : [null, null];
-    input.storeFacts = {
-      id: root.storeId,
-      metadataPresent: metadata !== null,
-      metadataValid: metadata !== null,
-      ...(metadata?.remote ? { canonicalRemote: metadata.remote } : {}),
-      ...(originUrl ? { originUrl } : {}),
-      ...(drift ? { drift } : {}),
-    };
-  }
-
-  // The 3.2 both-shapes wrong turn, structured — including a malformed
-  // pointer value, which the resolver is silent about on planning-shaped
-  // roots.
-  if (root.source === 'nearest') {
-    const { hasPlanningShape, pointer } = classifyOpenSpecDir(root.path);
-    if (hasPlanningShape && pointer.filePath) {
-      if (pointer.value !== undefined) {
-        input.bothShapesPointer = { value: pointer.value, filePath: pointer.filePath };
-      } else if (pointer.malformed) {
-        input.malformedPointer = { filePath: pointer.filePath, reason: pointer.malformed };
-      }
-    }
-  }
-
-  // The 3.4-recorded inert-pointer wrong turn: the resolved root is the
-  // STORE; re-walk to the pointer directory and read ITS config.
-  if (root.source === 'declared') {
-    const pointerRoot = findRepoPlanningRootSync(process.cwd());
-    if (pointerRoot) {
-      const pointerConfig = readProjectConfig(pointerRoot);
-      const fields: string[] = [];
-      if (pointerConfig?.references?.length) fields.push('references');
-      if (fields.length > 0) {
-        const filePath =
-          resolveConfigFilePath(pointerRoot) ??
-          getConfigFilePaths(pointerRoot)[0];
-        input.inertPointerDeclarations = { filePath, fields };
-      }
-    }
-  }
-
+async function gatherHealth(root: ResolvedOpenSpecRoot): Promise<RootHealth> {
+  const { healthy, diagnostics } = await inspectOpenSpecRoot(root.path);
+  const { filePath, keys } = readRemovedStoreKeys(root.path);
   return {
-    health: inspectRelationships(input),
-    declaredReferenceCount: projectConfig?.references?.length ?? 0,
+    root: { ...toRootOutput(root), healthy, status: diagnostics },
+    status: filePath === null ? [] : keys.map((key) => ignoredStoreKeyDiagnostic(key, filePath)),
   };
 }
 
-function printDiagnosticLines(prefix: string, status: { message: string; fix?: string }[]): void {
-  for (const entry of status) {
-    console.log(`${prefix}- ${entry.message}`);
-    if (entry.fix) {
-      console.log(`${prefix}  Fix: ${entry.fix}`);
-    }
-  }
-}
-
-function printEntrySection<T extends { status: { message: string; fix?: string }[] }>(
-  title: string,
-  entries: T[],
-  emptyLine: string,
-  okLine: (entry: T) => string,
-  idOf: (entry: T) => string
-): void {
-  console.log('');
-  console.log(title);
-  if (entries.length === 0) {
-    console.log(`  ${emptyLine}`);
-    return;
-  }
-  for (const entry of entries) {
-    if (entry.status.length === 0) {
-      console.log(`  - ${okLine(entry)}`);
-      continue;
-    }
-    for (const diagnostic of entry.status) {
-      console.log(`  - ${idOf(entry)}: ${diagnostic.message}`);
-      if (diagnostic.fix) {
-        console.log(`    Fix: ${diagnostic.fix}`);
-      }
-    }
-  }
-}
-
-function printHumanHealth(health: RelationshipHealth, declaredReferenceCount: number): void {
+function printHumanHealth(health: RootHealth): void {
   console.log('Doctor');
   console.log('');
   console.log('Root');
   console.log(`  Location: ${health.root.path}`);
   console.log(`  OpenSpec root: ${health.root.healthy ? 'ok' : 'unhealthy'}`);
-  if (health.store) {
-    const metadataNote = health.store.metadata.valid ? 'metadata ok' : 'metadata invalid';
-    console.log(`  Store: ${health.store.id} (${metadataNote})`);
+  for (const entry of health.root.status) {
+    console.log(`  - ${entry.message}`);
+    if (entry.fix) {
+      console.log(`    Fix: ${entry.fix}`);
+    }
   }
-  if (health.root.binding) {
-    console.log(`  Bound checkout: ${health.root.path}`);
-    console.log(`  Binding file: ${health.root.binding}`);
-  }
-  printDiagnosticLines('  ', [...health.root.status, ...(health.store?.status ?? [])]);
-
-  // "(none declared)" must never lie: self-references are omitted from
-  // the index, so an emptied-by-omission list gets its own line.
-  const referencesEmptyLine =
-    health.references.length === 0 && declaredReferenceCount > 0
-      ? '(declared references all resolve to this root)'
-      : '(none declared)';
-  printEntrySection(
-    'References',
-    health.references,
-    referencesEmptyLine,
-    (entry) => `${entry.store_id}: ok${entry.root ? ` (${entry.root})` : ''}`,
-    (entry) => entry.store_id
-  );
 
   for (const entry of health.status) {
     console.log('');
@@ -203,13 +73,12 @@ export async function doctorCommand(options: DoctorOptions): Promise<void> {
       return;
     }
 
-    const { health, declaredReferenceCount } = await gatherHealth(root);
-
+    const health = await gatherHealth(root);
     if (options.json) {
       printJson(health);
       return;
     }
-    printHumanHealth(health, declaredReferenceCount);
+    printHumanHealth(health);
   } catch (error) {
     emitFailure(options.json, FAILURE_PAYLOAD, error, 'doctor_failed');
   }

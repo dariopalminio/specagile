@@ -14,7 +14,6 @@
  * do not conflict. Review this file whenever a sync changes any of them.
  */
 import type { SkillTemplate } from '../types.js';
-import { STORE_SELECTION_GUIDANCE } from './store-selection.js';
 import { PROJECT_ROOT_GUARD } from './project-root.js';
 import {
   CHANGE_NOT_FOUND,
@@ -50,8 +49,6 @@ export function getPlanSkillTemplate(): SkillTemplate {
 It never creates, revises, or deletes tasks.md (the tasks stage writes it), never creates a change, never edits the proposal or the delta specs, never edits project code, and never edits the main specs under \`openspec/specs/\`. The user request that selected or triggered this workflow authorizes planning only, even if it also asks to write the tasks, build, or fix something. After the design is written, stop. Do not start the tasks or the implementation in the same response; wait for a new user request.
 
 ---
-
-${STORE_SELECTION_GUIDANCE}
 
 ${PROJECT_ROOT_GUARD}
 

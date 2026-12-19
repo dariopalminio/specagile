@@ -228,7 +228,7 @@ describe('lifecycle documentation', () => {
     expect(actual.actions[0].instructions.startsWith(shownInstructions.replace(/\.\.\.$/, ''))).toBe(true);
 
     const help = await run(['lifecycle', 'actions', '--help'], dir);
-    for (const flag of ['--at <hook>', '--json', '--store <id>']) {
+    for (const flag of ['--at <hook>', '--json']) {
       expect(help.stdout).toContain(flag);
       expect(CLI_LIFECYCLE).toContain(`| \`${flag}\` |`);
     }

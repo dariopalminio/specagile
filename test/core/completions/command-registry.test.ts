@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { Command } from 'commander';
 
 import { COMMAND_REGISTRY } from '../../../src/core/completions/command-registry.js';
-import { COMMON_FLAGS } from '../../../src/core/completions/shared-flags.js';
-import { STORE_SELECTION_GUIDANCE } from '../../../src/core/templates/workflows/store-selection.js';
 import { getCommandPath, program } from '../../../src/cli/index.js';
 import type {
   CommandDefinition,
@@ -147,17 +145,19 @@ describe('command completion registry', () => {
     assertRegistryParity(program, COMMAND_REGISTRY);
   });
 
-  it('uses one --store description on every lifecycle command', () => {
-    const expected = COMMON_FLAGS.store.description;
+  // SpecAgile has no stores: the options stay registered, hidden, so they get an
+  // explanation (src/core/fork/removed-stores.ts), and completion never offers them.
+  it('keeps --store and --store-path hidden on the commands that accepted them', () => {
     const seen: string[] = [];
 
     function walk(command: Command, parentPath: string): void {
       for (const child of command.commands) {
         const commandPath = parentPath ? `${parentPath} ${child.name()}` : child.name();
-        const storeOption = child.options.find((option) => option.long === '--store');
-        if (storeOption) {
+        const options = child.options.filter((option) => ['--store', '--store-path'].includes(option.long ?? ''));
+        if (options.length > 0) {
           seen.push(commandPath);
-          expect(storeOption.description, `${commandPath} --store description`).toBe(expected);
+          expect(options.map((option) => option.long), commandPath).toEqual(['--store', '--store-path']);
+          expect(options.every((option) => option.hidden), commandPath).toBe(true);
         }
         walk(child, commandPath);
       }
@@ -178,23 +178,13 @@ describe('command completion registry', () => {
       'validate',
       'view',
     ]);
-
-    // The store-selection guidance interpolated into every generated skill
-    // enumerates exactly these commands; drift here means agents are taught
-    // a stale flag surface.
-    for (const commandPath of seen) {
-      expect(STORE_SELECTION_GUIDANCE, `guidance names ${commandPath}`).toContain(
-        `\`${commandPath}\``
-      );
-    }
   });
 
-  it('tracks store subcommands under the store: telemetry path', () => {
-    const storeGroup = program.commands.find((child) => child.name() === 'store');
-    expect(storeGroup).toBeDefined();
-    const setup = storeGroup?.commands.find((child) => child.name() === 'setup');
-    expect(setup).toBeDefined();
-    expect(getCommandPath(setup as Command)).toBe('store:setup');
+  it('tracks nested commands under their full telemetry path', () => {
+    const worksets = program.commands.find((child) => child.name() === 'workset');
+    const create = worksets?.commands.find((child) => child.name() === 'create');
+    expect(create).toBeDefined();
+    expect(getCommandPath(create as Command)).toBe('workset:create');
   });
 
   it('tracks top-level workflow commands', () => {
@@ -211,63 +201,21 @@ describe('command completion registry', () => {
       'preset',
       'schema',
       'json',
-      'store',
     ]);
 
-    const storeFlag = newChange?.flags.find((flag) => flag.name === 'store');
-    expect(storeFlag?.description).toContain('OpenSpec root');
     expect(newChange?.flags.map((flag) => flag.name)).not.toContain('initiative');
     expect(newChange?.flags.map((flag) => flag.name)).not.toContain('areas');
-    expect(newChange?.flags.map((flag) => flag.name)).not.toContain('store-path');
   });
 
-  it('advertises --store on the supported root-selection commands', () => {
-    for (const name of [
-      'list',
-      'show',
-      'validate',
-      'archive',
-      'status',
-      'instructions',
-      'schemas',
-      'view',
-    ]) {
-      const entry = command(name);
-      const store = entry?.flags.find((flag) => flag.name === 'store');
-      expect(store, `${name} --store flag`).toBeDefined();
-      expect(store?.description).toContain('OpenSpec root');
-      expect(entry?.flags.map((flag) => flag.name)).not.toContain('store-path');
+  it('offers no store command and no --store option', () => {
+    const offered: string[] = [];
+    function walk(entries: CommandDefinition[]): void {
+      for (const entry of entries) {
+        offered.push(entry.name, ...entry.flags.map((flag) => `--${flag.name}`));
+        walk(entry.subcommands ?? []);
+      }
     }
-  });
-
-  it('tracks store commands and aliases', () => {
-    const store = command('store');
-
-    expect(store?.subcommands?.map((entry) => entry.name)).toEqual([
-      'setup',
-      'register',
-      'unregister',
-      'bind',
-      'unbind',
-      'remove',
-      'list',
-      'ls',
-      'doctor',
-    ]);
-
-    const setup = store?.subcommands?.find((entry) => entry.name === 'setup');
-    expect(setup?.flags.map((flag) => flag.name)).toEqual([
-      'path',
-      'init-git',
-      'no-init-git',
-      'remote',
-      'json',
-    ]);
-
-    const remove = store?.subcommands?.find((entry) => entry.name === 'remove');
-    expect(remove?.flags.map((flag) => flag.name)).toEqual([
-      'yes',
-      'json',
-    ]);
+    walk(COMMAND_REGISTRY);
+    expect(offered.filter((name) => /^(--)?store/.test(name))).toEqual([]);
   });
 });

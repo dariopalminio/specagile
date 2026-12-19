@@ -3,7 +3,6 @@ import { globalConfigDir } from '../helpers/global-folders.js';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { ALL_WORKFLOWS, CORE_WORKFLOWS, withRouter } from '../../src/core/profiles.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
@@ -87,14 +86,10 @@ describe('profile handoff CLI regressions (#1734)', () => {
     await assertCore();
   }, 30_000);
 
-  it.each(['local', 'store'])('supports the CLI recovery with custom artifact ids in a %s root', async (scope) => {
-    const root = scope === 'store' ? path.join(tempDir, 'planning-store') : project;
+  // SpecAgile: the planning can be in the project or in a folder that contains it.
+  it.each(['local', 'parent'])('supports the CLI recovery with custom artifact ids in a %s root', async (scope) => {
+    const root = scope === 'parent' ? tempDir : project;
     createOpenSpecRoot(root);
-    const flags = scope === 'store' ? ['--store', 'planning'] : [];
-    if (scope === 'store') {
-      await registerStore({ id: 'planning', localPath: root, globalDataDir: getGlobalDataDir({ env }) });
-      createOpenSpecRoot(project); // A local root must not steal the selected store's change.
-    }
     const schemaDir = path.join(getProjectSchemasDir(root), 'handoff-test');
     await fs.mkdir(path.join(schemaDir, 'templates'), { recursive: true });
     await fs.writeFile(path.join(schemaDir, 'schema.yaml'), `name: handoff-test
@@ -113,19 +108,19 @@ apply:
     await fs.writeFile(path.join(schemaDir, 'templates', 'brief.md'), '# Brief\n');
     await fs.mkdir(getToolDir(root), { recursive: true });
     await fs.writeFile(getConfigFile(root), 'schema: handoff-test\ncontext: Preserve existing behavior.\nrules:\n  brief:\n    - Include a verification plan.\n');
-    await cli(['new', 'change', 'original', ...flags]);
+    await cli(['new', 'change', 'original']);
     const changeRoot = path.join(getChangesDir(root), 'original');
     const before = await fs.readdir(changeRoot);
-    const blocked = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--json', ...flags]));
+    const blocked = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--json']));
     expect(blocked.state).toBe('blocked');
     expect(blocked.instruction).not.toContain('sa-continue-change');
     expect(blocked.instruction).toContain(`specagile status --change original`);
-    const blockedText = await cli(['instructions', 'apply', '--change', 'original', ...flags]);
+    const blockedText = await cli(['instructions', 'apply', '--change', 'original']);
     expect(blockedText).not.toContain('sa-continue-change');
-    const status = JSON.parse(await cli(['status', '--change', 'original', '--json', ...flags]));
+    const status = JSON.parse(await cli(['status', '--change', 'original', '--json']));
     const next = status.artifacts.find((artifact: { status: string }) => artifact.status === 'ready');
     expect(next.id).toBe('brief');
-    const instructions = JSON.parse(await cli(['instructions', next.id, '--change', 'original', '--json', ...flags]));
+    const instructions = JSON.parse(await cli(['instructions', next.id, '--change', 'original', '--json']));
     expect(instructions.template).toBe('# Brief\n');
     expect(instructions.instruction).toBe('Explain the intended behavior.');
     expect(instructions.context).toBe('Preserve existing behavior.');
@@ -135,12 +130,12 @@ apply:
 
     // A fixture write models the separate creation step, not an agent execution.
     await fs.writeFile(instructions.resolvedOutputPath, '# Brief\n\nConfirmed planning artifact.\n');
-    const ready = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--json', ...flags]));
+    const ready = JSON.parse(await cli(['instructions', 'apply', '--change', 'original', '--json']));
     expect(ready.state).toBe('ready');
-    await cli(['new', 'change', 'different-intent', ...flags]);
+    await cli(['new', 'change', 'different-intent']);
     expect(await fs.readFile(instructions.resolvedOutputPath, 'utf-8')).toBe('# Brief\n\nConfirmed planning artifact.\n');
-    if (scope === 'store') {
-      expect(await fs.readdir(getChangesDir(project))).toEqual(['archive']);
+    if (scope === 'parent') {
+      expect(await fs.readdir(project)).toEqual([]);
     }
   }, 30_000);
 
