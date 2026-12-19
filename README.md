@@ -13,6 +13,10 @@
   <a href="./LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square" /></a>
 </p>
 
+<p align="center">
+  <strong>English</strong> · <a href="https://github.com/dariopalminio/specagile/blob/main/README_ES.md">Español</a>
+</p>
+
 <details>
 <summary><strong>Project stats</strong></summary>
 
