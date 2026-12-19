@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Patch Changes
+
+- **The README is available in Spanish.** [README_ES.md](README_ES.md) is the full translation, and each version links to the other. The guides it points to are still in English.
+
 ## 8.0.0
 
 ### Breaking Changes
