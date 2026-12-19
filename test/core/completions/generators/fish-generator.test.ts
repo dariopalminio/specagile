@@ -220,7 +220,8 @@ describe('FishGenerator', () => {
     it('should force path completion for every registry-backed path flag', () => {
       const script = generator.generate(COMMAND_REGISTRY);
 
-      for (const flag of ['path', 'code-workspace', 'member']) {
+      // SpecAgile: the fork has no --path or --code-workspace (they were the stores').
+      for (const flag of ['member']) {
         const lines = completionLines(script, `-l ${flag}`);
         const optionLine = lines.find((line) => !line.includes('__fish_openspec_completing_option_value'));
         const valueLine = lines.find((line) => line.includes('__fish_openspec_completing_option_value'));

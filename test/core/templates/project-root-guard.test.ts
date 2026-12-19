@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { applyForkIdentity } from '../../../src/core/fork/identity.js';
+import { withoutStoreText } from '../../../src/core/fork/store-text.js';
 import {
   PROJECT_ROOT_GUARD,
   ROUTER_PROJECT_ROOT_GUARD,
@@ -21,9 +22,12 @@ import {
  * skill.
  */
 describe('project root guard', () => {
-  // SpecAgile: skills ship the guard with the fork's CLI name and layout.
+  // SpecAgile: skills ship the guard without stores (src/core/fork/store-text.ts),
+  // and with the fork's CLI name and layout.
+  const withoutStores = (guard: string) =>
+    withoutStoreText({ name: '', description: '', instructions: guard }).instructions;
   const guardFor = (workflowId: string) =>
-    applyForkIdentity(workflowId === 'router' ? ROUTER_PROJECT_ROOT_GUARD : PROJECT_ROOT_GUARD);
+    applyForkIdentity(withoutStores(workflowId === 'router' ? ROUTER_PROJECT_ROOT_GUARD : PROJECT_ROOT_GUARD));
 
   it('warns about an uninitialized project in every deployed skill including the router', () => {
     for (const { template, dirName, workflowId } of getSkillTemplates()) {
@@ -35,8 +39,9 @@ describe('project root guard', () => {
   it('checks the project root before routing to references or picking a skill (#2363)', () => {
     const { template } = getSkillTemplates().find(({ workflowId }) => workflowId === 'router')!;
     const { instructions, references } = template;
-    const guardStart = instructions.indexOf(ROUTER_PROJECT_ROOT_GUARD);
-    const guardEnd = guardStart + ROUTER_PROJECT_ROOT_GUARD.length;
+    const routerGuard = withoutStores(ROUTER_PROJECT_ROOT_GUARD);
+    const guardStart = instructions.indexOf(routerGuard);
+    const guardEnd = guardStart + routerGuard.length;
     const pickSkillStart = instructions.indexOf('**Pick the skill**');
     expect(guardStart).toBeGreaterThanOrEqual(0);
     expect(guardEnd).toBeLessThan(pickSkillStart);

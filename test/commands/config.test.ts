@@ -117,18 +117,23 @@ describe('config command integration', () => {
     );
   });
 
-  it('should set, get, and unset defaultStore', async () => {
+  // SpecAgile has no stores: the key can be removed, not set.
+  it('should reject setting defaultStore, and unset one that is saved', async () => {
+    const { getGlobalConfig, saveGlobalConfig } = await import('../../src/core/global-config.js');
+    const saved = () => (getGlobalConfig() as Record<string, unknown>).defaultStore;
+
     await runConfigCommand(['set', 'defaultStore', 'team-plans']);
+    expect(process.exitCode).toBe(1);
+    expect(consoleErrorSpy.mock.calls.flat().join('\n')).toContain('defaultStore');
+    expect(saved()).toBeUndefined();
+    process.exitCode = undefined;
 
-    const { getGlobalConfig } = await import('../../src/core/global-config.js');
-    expect(getGlobalConfig().defaultStore).toBe('team-plans');
-    expect(consoleLogSpy).toHaveBeenCalledWith('Set defaultStore = "team-plans"');
-
-    await runConfigCommand(['get', 'defaultStore']);
-    expect(consoleLogSpy).toHaveBeenCalledWith('team-plans');
+    saveGlobalConfig({ ...getGlobalConfig(), defaultStore: 'team-plans' } as ReturnType<typeof getGlobalConfig>);
+    expect(saved()).toBe('team-plans');
 
     await runConfigCommand(['unset', 'defaultStore']);
-    expect(getGlobalConfig().defaultStore).toBeUndefined();
+    expect(saved()).toBeUndefined();
+    expect(process.exitCode).toBeUndefined();
   });
 
   it('should set, get, and unset telemetry.enabled without wiping identity fields', async () => {
@@ -276,14 +281,9 @@ describe('config key validation', () => {
     expect(validateConfigKeyPath('workflows').valid).toBe(true);
   });
 
-  it('allows defaultStore key', async () => {
+  it('rejects defaultStore, which SpecAgile does not have', async () => {
     const { validateConfigKeyPath } = await import('../../src/core/config-schema.js');
-    expect(validateConfigKeyPath('defaultStore').valid).toBe(true);
-  });
-
-  it('rejects nested keys under defaultStore', async () => {
-    const { validateConfigKeyPath } = await import('../../src/core/config-schema.js');
-    expect(validateConfigKeyPath('defaultStore.nested').valid).toBe(false);
+    expect(validateConfigKeyPath('defaultStore').valid).toBe(false);
   });
 
   it('allows telemetry.enabled', async () => {

@@ -6,15 +6,15 @@ A preset collection is a git repo that holds your team's presets. Each code repo
 
 The [Presets](../customize/presets.md) page shows how to create and link a preset. This page covers the decisions around it.
 
-## Choose presets, a store, or both
+## Choose presets, shared planning, or both
 
 | You want | Use |
 | --- | --- |
 | Every repo to plan changes the same way | A preset collection |
-| One plan for a feature that touches several repos | A [store](../multi-repo/stores.md) |
-| Both | A store that links presets |
+| One plan for a feature that touches several repos | [Planning in a repository that contains them](../start/setup.md#plan-for-several-packages-or-repositories) |
+| Both | That repository, linking presets |
 
-You can add presets to a store in its `specagile/config.yaml`. A repo that points to the store can't link to presets in its own `config.yaml`.
+Commands read the presets of the nearest project. A repo that uses the planning of the one that contains it uses its presets too.
 
 ## Decide what goes in a preset
 

@@ -13,7 +13,6 @@ import {
 } from '../../utils/nested-change.js';
 import * as fs from 'fs';
 import { getSchemaDir, listSchemas } from '../../core/artifact-graph/index.js';
-import type { ReferenceIndexEntry } from '../../core/references.js';
 import type { OperationLifecycleFields } from '../../core/lifecycle.js';
 import { isRootSelectionError } from '../../core/root-selection.js';
 import { getChangesDir } from '../../core/fork/layout.js';
@@ -70,8 +69,6 @@ export interface ApplyInstructions extends OperationLifecycleFields {
   /** Non-blocking problems with the change, reported alongside the instruction. */
   warnings?: string[];
   instruction: string;
-  /** Referenced-store index (read-only upstream context; omitted when none declared) */
-  references?: ReferenceIndexEntry[];
   /** Current project background from the selected root. */
   context?: string;
   /** Current advisory guidance for apply. */
@@ -222,8 +219,7 @@ export async function validateChangeExists(
   changesDir = getChangesDir(projectRoot),
   hints: { newChangeHint?: string } = {}
 ): Promise<string> {
-  // Hints must stay pasteable: callers with a selected store pass a
-  // store-carrying hint so following it lands in the same root.
+  // Hints must stay pasteable: callers pass the command to show.
   const newChangeHint = hints.newChangeHint ?? 'specagile new change <name>';
 
   if (!changeName) {

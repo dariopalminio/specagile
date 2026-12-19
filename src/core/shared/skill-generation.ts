@@ -40,6 +40,7 @@ import type { SkillWorkflowId } from '../profiles.js';
 import { createHash } from 'node:crypto';
 import { OPENSPEC_CLI_ALLOWED_TOOLS } from './allowed-tools.js';
 import { SKILL_NAME_BY_WORKFLOW, applyForkIdentity } from '../fork/identity.js';
+import { withoutStoreText } from '../fork/store-text.js';
 
 /**
  * Skill template with directory name and workflow ID mapping.
@@ -83,7 +84,20 @@ export function stripVolatileFrontmatter(content: string): string {
   return content.replace(/^ {2}generatedBy: .*\n/m, '');
 }
 
+/** SpecAgile: every skill, without upstream's text about stores (src/core/fork/store-text.ts). */
 function allSkillTemplates(): SkillTemplateEntry[] {
+  return getSkillTemplatesWithStoreText().map((entry) => ({
+    ...entry,
+    template: withoutStoreText(entry.template),
+  }));
+}
+
+/**
+ * SpecAgile: the skills as their templates write them, stores included. Never
+ * installed: src/core/fork/former-skills.ts recognizes what OpenSpec wrote with
+ * them.
+ */
+export function getSkillTemplatesWithStoreText(): SkillTemplateEntry[] {
   // SpecAgile: folder names come from the fork's identity table (`sa-*`).
   const dir = (workflowId: SkillWorkflowId) => ({ dirName: SKILL_NAME_BY_WORKFLOW[workflowId], workflowId });
   return [

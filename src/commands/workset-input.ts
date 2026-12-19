@@ -12,8 +12,8 @@ import {
   type OpenerDefinition,
   type OpenerScanOptions,
 } from '../core/openers.js';
-import { StoreError } from '../core/store/errors.js';
-import { expandUserPath } from '../core/store/operations.js';
+import { StoreError } from '../core/fork/diagnostics.js';
+import { expandUserPath } from '../core/fork/user-path.js';
 import { getGlobalConfigPath } from '../core/global-config.js';
 import {
   memberLabelProblem,

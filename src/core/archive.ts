@@ -7,14 +7,11 @@ import { Validator } from './validation/validator.js';
 import { VALIDATION_MESSAGES } from './validation/constants.js';
 import chalk from 'chalk';
 import {
-  emitStoreRootBanner,
   isRootSelectionError,
   preparePresetsForRoot,
   resolveOpenSpecRoot,
   toRootOutput,
-  withStoreFlag,
   type ResolvedOpenSpecRoot,
-  isStoreSelectedRoot,
 } from './root-selection.js';
 import { isPresetError } from './presets/errors.js';
 import {
@@ -309,12 +306,11 @@ function rerunCommand(
 ): string {
   const flags = rerunFlags(options).join(' ');
   // A name starting with a dash is read as an option wherever it sits, so it
-  // goes last, behind the `--` that ends option parsing. The store flag has
-  // to stay in front of that `--` to still be read as an option.
+  // goes last, behind the `--` that ends option parsing.
   if (changeName.startsWith('-')) {
-    return `${withStoreFlag(root, `specagile archive ${flags}`)} -- ${quoteChangeName(changeName)}`;
+    return `specagile archive ${flags} -- ${quoteChangeName(changeName)}`;
   }
-  return withStoreFlag(root, `specagile archive ${quoteChangeName(changeName)} ${flags}`);
+  return `specagile archive ${quoteChangeName(changeName)} ${flags}`;
 }
 
 /**
@@ -1329,7 +1325,6 @@ export class ArchiveCommand {
       return;
     }
 
-    emitStoreRootBanner(root);
     await preparePresetsForRoot(root);
     await this.run(changeName, options, root, false);
   }
@@ -1397,7 +1392,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'archive_change_name_required',
           'A change name is required: archive --json is non-interactive.',
-          withStoreFlag(root, 'specagile archive <change-name> --json')
+          'specagile archive <change-name> --json'
         );
       }
       const selectedChange = await this.selectChange(changesDir, root, options);
@@ -1579,7 +1574,7 @@ export class ArchiveCommand {
           throw new ArchiveBlockedError(
             'archive_validation_failed',
             `Validation failed for change '${changeName}'.`,
-            `Run ${withStoreFlag(root, `specagile validate ${changeName}`)} for details, fix the errors, or rerun with --no-validate.`
+            `Run specagile validate ${changeName} for details, fix the errors, or rerun with --no-validate.`
           );
         }
         console.log(chalk.red('\nValidation failed. Please fix the errors before archiving.'));
@@ -1592,7 +1587,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'archive_confirmation_required',
           'Skipping validation requires confirmation: rerun with --yes.',
-          withStoreFlag(root, 'specagile archive <change-name> --json --no-validate --yes')
+          'specagile archive <change-name> --json --no-validate --yes'
         );
       }
     } else {
@@ -1782,7 +1777,7 @@ export class ArchiveCommand {
             throw new ArchiveBlockedError(
               'archive_confirmation_required',
               `Updating ${specUpdates.length} spec(s) requires confirmation: rerun with --yes.`,
-              withStoreFlag(root, 'specagile archive <change-name> --json --yes')
+              'specagile archive <change-name> --json --yes'
             );
           }
           shouldUpdateSpecs = await confirmOrBlock(
@@ -1962,7 +1957,7 @@ export class ArchiveCommand {
                     refusalReason ??
                       retirementHint ??
                       blockedRetirementHint ??
-                      `Run ${withStoreFlag(root, `specagile validate ${specName}`)} after fixing the change deltas.`
+                      `Run specagile validate ${specName} after fixing the change deltas.`
                   );
                 }
                 console.log(chalk.red(`\nValidation errors in rebuilt spec for ${specName} (will not write changes):`));
@@ -2044,8 +2039,6 @@ export class ArchiveCommand {
                 }
                 mutationAttempts.add(p.update.target);
               },
-              // Cross-root paths must be absolute when a store is selected.
-              ...(isStoreSelectedRoot(root) ? { displayPath: p.update.target } : {}),
             });
             wroteAny = true;
             writeTotals.added += added;
@@ -2098,7 +2091,6 @@ export class ArchiveCommand {
                     );
                   }
                 },
-                ...(isStoreSelectedRoot(root) ? { displayPath: p.update.target } : {}),
               }
             );
             if (!retired) continue;
@@ -2147,13 +2139,12 @@ export class ArchiveCommand {
               !relativeToRoot.startsWith('..') &&
               !path.isAbsolute(relativeToRoot);
             const deletedPath =
-              isStoreSelectedRoot(root) || !insideRoot
+              !insideRoot
                 ? unlinkedPath
                 : relativeToRoot.split(path.sep).join('/');
             // A command is offered only when pasting it where archive was run
             // would actually work. An absolute path here means the file did not
-            // live under that directory - a selected store, or a symlinked
-            // capability directory - and `git checkout HEAD -- <abs>` is rejected
+            // live under that directory - a symlinked capability directory - and `git checkout HEAD -- <abs>` is rejected
             // from a different worktree however it is quoted, so that case gets
             // guidance instead of a command that cannot run. A path with no
             // portable shell spelling is handled the same way.
@@ -2382,7 +2373,7 @@ export class ArchiveCommand {
       throw new ArchiveBlockedError(
         'archive_change_name_required',
         'A change name is required: no terminal is available to choose one from a list.',
-        withStoreFlag(root, `specagile archive <change-name> ${rerunFlags(options).join(' ')}`)
+        `specagile archive <change-name> ${rerunFlags(options).join(' ')}`
       );
     }
 
@@ -2422,7 +2413,7 @@ export class ArchiveCommand {
         throw new ArchiveBlockedError(
           'archive_change_name_required',
           'A change name is required: no answer could be read from stdin.',
-          withStoreFlag(root, `specagile archive <change-name> ${rerunFlags(options).join(' ')}`)
+          `specagile archive <change-name> ${rerunFlags(options).join(' ')}`
         );
       }
       // User cancelled (Ctrl+C)

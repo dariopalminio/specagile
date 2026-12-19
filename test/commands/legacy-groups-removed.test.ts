@@ -3,7 +3,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { createHealthyOpenSpecRoot } from '../helpers/store-git.js';
 import { cleanupTempPath } from '../helpers/temp-cleanup.js';
@@ -13,7 +12,6 @@ const SURVIVING_COMMANDS_TIMEOUT_MS = 30_000;
 
 describe('legacy command groups are removed', () => {
   let tempDir: string;
-  let globalDataDir: string;
   let env: NodeJS.ProcessEnv;
 
   beforeEach(() => {
@@ -24,7 +22,6 @@ describe('legacy command groups are removed', () => {
       SPECAGILE_INTERACTIVE: '0',
       SPECAGILE_TELEMETRY: '0',
     };
-    globalDataDir = getGlobalDataDir({ env });
   });
 
   afterEach(() => {
@@ -93,55 +90,41 @@ describe('legacy command groups are removed', () => {
   });
 
   it('keeps initiative data and view state byte-identical across surviving commands', async () => {
-    // A store carrying initiative data created by the deleted commands.
-    const storeRoot = path.join(tempDir, 'team-context');
-    createHealthyOpenSpecRoot(storeRoot);
-    const initiativeDir = path.join(storeRoot, 'initiatives', 'billing-launch');
+    // A repository carrying initiative data created by the deleted commands.
+    const teamRoot = path.join(tempDir, 'team-context');
+    createHealthyOpenSpecRoot(teamRoot);
+    const initiativeDir = path.join(teamRoot, 'initiatives', 'billing-launch');
     fs.mkdirSync(initiativeDir, { recursive: true });
     fs.writeFileSync(
       path.join(initiativeDir, 'initiative.yaml'),
       'version: 1\nid: billing-launch\ntitle: Billing Launch\n'
     );
-    await registerStore({ id: 'team-context', localPath: storeRoot, globalDataDir });
-
-    // An unrelated store, so `store remove` runs without touching the first.
-    const otherRoot = path.join(tempDir, 'other-context');
-    createHealthyOpenSpecRoot(otherRoot);
-    await registerStore({ id: 'other-context', localPath: otherRoot, globalDataDir });
 
     // Leftover workspace view state in a project dir.
     const projectDir = path.join(tempDir, 'project');
     fs.mkdirSync(projectDir, { recursive: true });
     writeWorkspaceViewFixture(projectDir);
 
-    const initiativeBefore = snapshotDirectory(path.join(storeRoot, 'initiatives'));
+    const initiativeBefore = snapshotDirectory(path.join(teamRoot, 'initiatives'));
     const viewBefore = snapshotDirectory(path.join(projectDir, '.openspec-workspace'));
 
-    expect((await runCLI(['store', 'list', '--json'], { cwd: projectDir, env })).exitCode).toBe(0);
-    expect((await runCLI(['store', 'doctor', '--json'], { cwd: projectDir, env })).exitCode).toBe(0);
-    expect(
-      (await runCLI(['store', 'remove', 'other-context', '--yes', '--json'], {
-        cwd: projectDir,
-        env,
-      })).exitCode
-    ).toBe(0);
     // update exits 1 here (no project) — asserted so a future auto-init
     // behavior cannot silently start writing into this fixture.
     expect((await runCLI(['update'], { cwd: projectDir, env })).exitCode).toBe(1);
     expect(
-      (await runCLI(['new', 'change', 'survival-check', '--store', 'team-context', '--json'], {
-        cwd: projectDir,
+      (await runCLI(['new', 'change', 'survival-check', '--json'], {
+        cwd: teamRoot,
         env,
       })).exitCode
     ).toBe(0);
     expect(
-      (await runCLI(['status', '--change', 'survival-check', '--store', 'team-context', '--json'], {
-        cwd: projectDir,
+      (await runCLI(['status', '--change', 'survival-check', '--json'], {
+        cwd: teamRoot,
         env,
       })).exitCode
     ).toBe(0);
 
-    expect(snapshotDirectory(path.join(storeRoot, 'initiatives'))).toEqual(initiativeBefore);
+    expect(snapshotDirectory(path.join(teamRoot, 'initiatives'))).toEqual(initiativeBefore);
     expect(snapshotDirectory(path.join(projectDir, '.openspec-workspace'))).toEqual(viewBefore);
   }, SURVIVING_COMMANDS_TIMEOUT_MS);
 

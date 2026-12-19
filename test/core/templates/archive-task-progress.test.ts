@@ -6,7 +6,6 @@ import {
   generateSkillContent,
   getSkillTemplates,
 } from '../../../src/core/shared/skill-generation.js';
-import { getGlobalDataDir, registerStore } from '../../../src/core/index.js';
 import { runCLI } from '../../helpers/run-cli.js';
 import { RELATIVE_CHANGES_DIR, RELATIVE_CONFIG_FILE, RELATIVE_SCHEMAS_DIR, RELATIVE_SPECS_DIR } from '../../helpers/layout.js';
 
@@ -26,9 +25,7 @@ const surfaces = [
 
 describe('archive task discovery uses schema-resolved CLI progress', () => {
   let root: string;
-  let callerRoot: string;
   let env: NodeJS.ProcessEnv;
-  const storeId = 'task-store';
 
   async function write(relative: string, content: string) {
     const file = path.join(root, relative);
@@ -47,13 +44,6 @@ describe('archive task discovery uses schema-resolved CLI progress', () => {
     // Include another change so callers must match the selected name, not
     // take the first list entry or aggregate progress across the whole root.
     await write(`${RELATIVE_CHANGES_DIR}/other/tasks.md`, '- [x] Unrelated completed work\n');
-    await registerStore({ id: storeId, localPath: root, globalDataDir: getGlobalDataDir({ env }) });
-
-    // The caller's nearest root contains the same change name, but its tasks
-    // are all done. Omitting --store must therefore produce different progress.
-    callerRoot = path.join(root, 'caller');
-    await write(`caller/${RELATIVE_CONFIG_FILE}`, 'schema: spec-driven\n');
-    await write(`caller/${RELATIVE_CHANGES_DIR}/selected/tasks.md`, '- [x] Local work is done\n');
   });
 
   afterEach(async () => {
@@ -93,21 +83,14 @@ describe('archive task discovery uses schema-resolved CLI progress', () => {
 
       const args = command![1].trim().split(/\s+/);
       expect(args).toEqual(['list', '--json']);
-      const storeFlag = content.match(/then pass `(--store) <id>`/);
-      expect(storeFlag).not.toBeNull();
-      const scopedArgs = [...args, storeFlag![1], storeId];
-      expect(scopedArgs).toEqual(['list', '--json', '--store', storeId]);
 
-      const unscoped = await runCLI(args, { cwd: callerRoot, env });
-      expect(unscoped.exitCode, unscoped.stderr).toBe(0);
-      expect(JSON.parse(unscoped.stdout).changes).toEqual([
-        expect.objectContaining({ name: 'selected', totalTasks: 1, completedTasks: 1 }),
-      ]);
-
-      const result = await runCLI(scopedArgs, { cwd: callerRoot, env });
+      // SpecAgile: the planning is in a parent folder of where the agent works.
+      const workDir = path.join(root, 'services', 'api');
+      await fs.mkdir(workDir, { recursive: true });
+      const result = await runCLI(args, { cwd: workDir, env });
       expect(result.exitCode, result.stderr).toBe(0);
       const report = JSON.parse(result.stdout);
-      expect(report.root).toMatchObject({ source: 'store', store_id: storeId });
+      expect(report.root).toMatchObject({ source: 'nearest' });
       const changes = report.changes;
       expect(changes).toHaveLength(2);
       expect(changes.find((change: { name: string }) => change.name === 'selected')).toMatchObject({

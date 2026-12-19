@@ -2,23 +2,23 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
+import { envWithoutGitRepoLocation } from '../../src/core/fork/git-env.js';
 import { runCLI } from '../helpers/run-cli.js';
+import { isolatedGitEnv } from '../helpers/store-git.js';
 import { createOpenSpecRoot, writeSpec } from '../helpers/openspec-fixtures.js';
 import { cleanupTempPath } from '../helpers/temp-cleanup.js';
-import { CHANGE_METADATA_FILE_NAME, getArchiveDir, getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
+import { CHANGE_METADATA_FILE_NAME, getArchiveDir, getChangesDir } from '../helpers/layout.js';
 
 const JOURNEY_TIMEOUT_MS = 30_000;
 
 /**
- * Capstone persona journeys (6.1). Journey 1 (fresh team) lives in
- * store-lifecycle.test.ts; journey 4 (cold-start agent) runs as a
- * headless dogfood outside vitest. These are journeys 2 and 3.
+ * Capstone persona journey (6.1) of SpecAgile, which has no stores: the
+ * repository that contains the others has the planning (a metarepo).
  */
 describe('capstone persona journeys (6.1)', () => {
   let tempDir: string;
-  let globalDataDir: string;
   let env: NodeJS.ProcessEnv;
 
   beforeEach(() => {
@@ -31,94 +31,39 @@ describe('capstone persona journeys (6.1)', () => {
       SPECAGILE_INTERACTIVE: '0',
       SPECAGILE_TELEMETRY: '0',
     };
-    globalDataDir = getGlobalDataDir({ env });
   });
 
   afterEach(() => {
     cleanupTempPath(tempDir);
   });
 
-  it('journey 2 — layered flow: app-repo agent discovers, cites, designs locally', async () => {
-    // Requirements live in a store.
-    const storeRoot = path.join(tempDir, 'product-requirements');
-    createOpenSpecRoot(storeRoot);
-    writeSpec(
-      storeRoot,
-      'billing-rules',
-      '## Purpose\n\nAll invoices are immutable after issue.\n'
-    );
-    await registerStore({
-      id: 'product-requirements',
-      localPath: storeRoot,
-      globalDataDir,
+  it('layered flow: an agent in a code repo reads the rules, and plans and archives in the metarepo', async () => {
+    const metarepo = path.join(tempDir, 'team-planning');
+    createOpenSpecRoot(metarepo);
+    writeSpec(metarepo, 'billing-rules', '## Purpose\n\nAll invoices are immutable after issue.\n');
+
+    // A code repository of its own, with no planning, inside the metarepo.
+    const codeRepo = path.join(metarepo, 'services', 'api-server');
+    fs.mkdirSync(codeRepo, { recursive: true });
+    execFileSync('git', ['init', '-q'], {
+      cwd: codeRepo,
+      env: { ...envWithoutGitRepoLocation(), ...isolatedGitEnv(tempDir) },
     });
 
-    // The app repo has its OWN root and declares the reference.
-    const appRepo = path.join(tempDir, 'billing-service');
-    createOpenSpecRoot(appRepo);
-    fs.mkdirSync(getToolDir(appRepo), { recursive: true });
-    fs.writeFileSync(
-      getConfigFile(appRepo),
-      'schema: spec-driven\nreferences:\n  - product-requirements\n'
-    );
-
-    // Discovery: the relationship comes from config, not insider
-    // knowledge — instructions and context both surface it.
-    const contextResult = await runCLI(['context', '--json'], { cwd: appRepo, env });
-    expect(contextResult.exitCode).toBe(0);
-    const member = JSON.parse(contextResult.stdout).members[0];
-    expect(member).toEqual(
-      expect.objectContaining({
-        role: 'referenced_store',
-        id: 'product-requirements',
-        path: storeRoot,
-        fetch: 'specagile show <spec-id> --type spec --store product-requirements',
-      })
-    );
-
-    // Citation: the agent follows the fetch recipe verbatim.
-    const fetch = member.fetch.replace('<spec-id>', 'billing-rules').split(' ').slice(1);
-    const cited = await runCLI(fetch, { cwd: appRepo, env });
+    // Discovery and citation, from the code repo.
+    const inventory = await runCLI(['list', '--specs', '--json'], { cwd: codeRepo, env });
+    expect(JSON.parse(inventory.stdout).specs.map((spec: { id: string }) => spec.id)).toEqual(['billing-rules']);
+    const cited = await runCLI(['show', 'billing-rules', '--type', 'spec'], { cwd: codeRepo, env });
     expect(cited.exitCode).toBe(0);
     expect(cited.stdout).toContain('All invoices are immutable after issue.');
 
-    // Low-level design lands in the app repo's own root, not the store.
-    const created = await runCLI(
-      ['new', 'change', 'implement-invoice-immutability', '--json'],
-      { cwd: appRepo, env }
-    );
-    expect(created.exitCode).toBe(0);
-    const changeDir = path.join(getChangesDir(appRepo), 'implement-invoice-immutability');
-    expect(fs.existsSync(changeDir)).toBe(true);
-    expect(
-      fs.existsSync(path.join(getChangesDir(storeRoot), 'implement-invoice-immutability'))
-    ).toBe(false);
-
-    // The store stayed read-only context throughout.
-    const storeChanges = fs.readdirSync(getChangesDir(storeRoot));
-    expect(storeChanges.filter((name) => name !== 'archive' && name !== '.gitkeep')).toEqual([]);
-  }, JOURNEY_TIMEOUT_MS);
-
-  it('journey 3 — externalized planning: pointer repo runs the lifecycle without --store', async () => {
-    const storeRoot = path.join(tempDir, 'team-planning');
-    createOpenSpecRoot(storeRoot);
-    await registerStore({ id: 'team-planning', localPath: storeRoot, globalDataDir });
-
-    // A code repo with NO local root, only the fallback declaration.
-    const codeRepo = path.join(tempDir, 'api-server');
-    fs.mkdirSync(getToolDir(codeRepo), { recursive: true });
-    fs.writeFileSync(
-      getConfigFile(codeRepo),
-      'store: team-planning\n'
-    );
-
-    // The whole lifecycle from the code repo, zero --store flags.
+    // The whole lifecycle from the code repo.
     const created = await runCLI(
       ['new', 'change', 'add-rate-limits', '--schema', 'spec-driven', '--json'],
       { cwd: codeRepo, env }
     );
     expect(created.exitCode).toBe(0);
-    const changeDir = path.join(getChangesDir(storeRoot), 'add-rate-limits');
+    const changeDir = path.join(getChangesDir(metarepo), 'add-rate-limits');
     expect(fs.existsSync(changeDir)).toBe(true);
 
     const status = await runCLI(['status', '--change', 'add-rate-limits', '--json'], {
@@ -157,22 +102,22 @@ describe('capstone persona journeys (6.1)', () => {
       );
     }
 
-    // Everything written landed inside the store's change dir.
+    // Everything written landed inside the metarepo's change dir.
     const writtenArtifacts = fs.readdirSync(changeDir).sort();
     expect(writtenArtifacts).toEqual([CHANGE_METADATA_FILE_NAME, 'design.md', 'proposal.md', 'specs', 'tasks.md']);
 
-    // Archive completes the lifecycle, still without --store.
+    // Archive completes the lifecycle.
     const archived = await runCLI(
       ['archive', 'add-rate-limits', '--yes', '--skip-specs', '--json'],
       { cwd: codeRepo, env }
     );
     expect(archived.exitCode).toBe(0);
     expect(fs.existsSync(changeDir)).toBe(false);
-    const archiveDir = getArchiveDir(storeRoot);
+    const archiveDir = getArchiveDir(metarepo);
     const archivedNames = fs.readdirSync(archiveDir);
     expect(archivedNames.some((name) => name.endsWith('add-rate-limits'))).toBe(true);
 
     // The code repo never grew planning state.
-    expect(fs.readdirSync(getToolDir(codeRepo))).toEqual(['config.yaml']);
+    expect(fs.readdirSync(codeRepo)).toEqual(['.git']);
   }, JOURNEY_TIMEOUT_MS);
 });

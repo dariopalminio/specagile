@@ -8,7 +8,7 @@ import {
   getVerifyChangeSkillTemplate,
 } from '../../../src/core/templates/skill-templates.js';
 import { generateSkillContent } from '../../../src/core/shared/skill-generation.js';
-import { STORE_SELECTION_GUIDANCE } from '../../../src/core/templates/workflows/store-selection.js';
+import { PROJECT_ROOT_GUARD } from '../../../src/core/templates/workflows/project-root.js';
 import { SKILL_NAME_BY_WORKFLOW } from '../../../src/core/fork/identity.js';
 import { transformToSharedSkillReferences } from '../../../src/utils/command-references.js';
 import { withUpstreamVerifyText } from '../../helpers/fork-identity.js';
@@ -68,7 +68,7 @@ describe('audit skill template', () => {
   });
 
   it('says up front that the audit is read-only and runs nothing', () => {
-    const intro = audit.instructions.slice(0, audit.instructions.indexOf(STORE_SELECTION_GUIDANCE));
+    const intro = audit.instructions.slice(0, audit.instructions.indexOf(PROJECT_ROOT_GUARD));
     expect(intro).toContain('Audit a change before its pull request');
     expect(intro).toContain('Definition of Done');
     expect(intro).toContain('static and read-only');

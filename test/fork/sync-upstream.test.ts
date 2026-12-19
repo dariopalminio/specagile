@@ -23,6 +23,10 @@ const SITE_PAGE = gitPath(SITE, 'app', 'page.tsx');
 const PREVIEW_TEST = gitPath('test', 'website-preview.test.ts');
 const SRC_INDEX = gitPath('src', 'index.ts');
 const CI_WORKFLOW = gitPath('.github', 'workflows', 'ci.yml');
+const STORE_DIR = gitPath('src', 'core', 'store');
+const STORE_REGISTRY = gitPath(STORE_DIR, 'registry.ts');
+const STORE_COMMAND = gitPath('src', 'commands', 'store.ts');
+const ROOT_SELECTION = gitPath('src', 'core', 'root-selection.ts');
 
 type Run = { status: number | null; stdout: string; stderr: string };
 
@@ -93,14 +97,17 @@ function indexFiles(repo: string): string[] {
 }
 
 function isRemoved(file: string): boolean {
-  return file === SITE || file.startsWith(`${SITE}/`) || file === PREVIEW_TEST;
+  return (
+    [SITE, STORE_DIR].some((dir) => file === dir || file.startsWith(`${dir}/`)) ||
+    [PREVIEW_TEST, STORE_COMMAND].includes(file)
+  );
 }
 
 function mergeInProgress(repo: string): boolean {
   return git(repo, 'rev-parse', '-q', '--verify', 'MERGE_HEAD').status === 0;
 }
 
-/** Upstream with the site, plus a fork clone (remote "upstream") that removed it. */
+/** Upstream with the site and the stores, plus a fork clone (remote "upstream") that removed them. */
 function setup(): { upstream: string; fork: string } {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'openspec-fork-sync-'));
   tempDirs.push(base);
@@ -114,6 +121,9 @@ function setup(): { upstream: string; fork: string } {
   write(upstream, SITE_LAYOUT, 'export const layout = 1;\n');
   write(upstream, SITE_PAGE, 'export const page = 1;\n');
   write(upstream, PREVIEW_TEST, 'it("previews", () => {});\n');
+  write(upstream, STORE_REGISTRY, 'export const registry = 1;\n');
+  write(upstream, STORE_COMMAND, 'export const storeCommand = 1;\n');
+  write(upstream, ROOT_SELECTION, 'export const sources = ["store", "nearest"];\n');
   write(upstream, SRC_INDEX, 'export const version = 1;\n');
   write(upstream, CI_WORKFLOW, 'name: CI\njobs:\n  docs:\n    run: one\n');
   write(upstream, 'README.md', '# OpenSpec\n');
@@ -121,8 +131,9 @@ function setup(): { upstream: string; fork: string } {
 
   gitOk(base, 'clone', '-q', '-c', 'core.autocrlf=false', '--origin', 'upstream', upstream, fork);
   configure(fork);
-  gitOk(fork, 'rm', '-r', '-q', SITE, PREVIEW_TEST);
-  commitAll(fork, 'remove the documentation site');
+  gitOk(fork, 'rm', '-r', '-q', SITE, PREVIEW_TEST, STORE_DIR, STORE_COMMAND);
+  write(fork, ROOT_SELECTION, 'export const sources = ["nearest"];\n');
+  commitAll(fork, 'remove the documentation site and the stores');
 
   return { upstream, fork };
 }
@@ -199,6 +210,41 @@ describe('fork upstream sync', () => {
     expectSynced(run);
     expect(committedFiles(fork)).not.toContain(PREVIEW_TEST);
     expect(fs.existsSync(path.join(fork, 'test', 'website-preview.test.ts'))).toBe(false);
+  }, TIMEOUT);
+
+  it('keeps the store files upstream modified and added out, with no conflict', () => {
+    const { upstream, fork } = setup();
+    write(upstream, STORE_REGISTRY, 'export const registry = 2;\n');
+    write(upstream, gitPath(STORE_DIR, 'sync.ts'), 'export const sync = 1;\n');
+    write(upstream, STORE_COMMAND, 'export const storeCommand = 2;\n');
+    commitAll(upstream, 'change the stores');
+
+    const run = sync(fork);
+
+    expectSynced(run);
+    expect(mergeInProgress(fork)).toBe(false);
+    expect(committedFiles(fork).filter(isRemoved)).toEqual([]);
+    expect(fs.existsSync(path.join(fork, 'src', 'core', 'store'))).toBe(false);
+    expect(fs.existsSync(path.join(fork, 'src', 'commands', 'store.ts'))).toBe(false);
+    expect(read(fork, ROOT_SELECTION)).toBe('export const sources = ["nearest"];\n');
+  }, TIMEOUT);
+
+  it('leaves a conflict in a shared file that used the stores to the maintainer', () => {
+    const { upstream, fork } = setup();
+    write(upstream, ROOT_SELECTION, 'export const sources = ["store", "nearest", "workspace"];\n');
+    write(upstream, STORE_REGISTRY, 'export const registry = 2;\n');
+    commitAll(upstream, 'change root selection and the stores');
+    const before = head(fork);
+
+    const run = sync(fork);
+
+    expect(run.status).toBe(2);
+    expect(run.stderr).toContain(ROOT_SELECTION);
+    expect(run.stderr).not.toContain(STORE_REGISTRY);
+    expect(mergeInProgress(fork)).toBe(true);
+    expect(head(fork)).toBe(before);
+    expect(nulList(gitOk(fork, 'diff', '--name-only', '--diff-filter=U', '-z'))).toEqual([ROOT_SELECTION]);
+    expect(indexFiles(fork).filter(isRemoved)).toEqual([]);
   }, TIMEOUT);
 
   it('merges paths whose names only resemble the removed ones', () => {

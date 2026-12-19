@@ -13,8 +13,7 @@ import {
 } from '../../src/core/global-config.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { computeProfileMigration } from '../../src/core/migration.js';
-import { registerStore } from '../../src/core/store/registry.js';
-import { listStores } from '../../src/core/store/operations.js';
+import { writeFormerRegistry } from '../helpers/former-store.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { createFormerLayout } from '../helpers/layout.js';
 
@@ -274,21 +273,27 @@ describe('OpenSpec\'s global folders, in process', () => {
     expect(fs.existsSync(s.specagileConfigDir)).toBe(false);
   });
 
-  it('lists no store registered in OpenSpec\'s data folder, until SpecAgile registers it', async () => {
+  it("finds no project beside OpenSpec's stores and defaultStore, and leaves them as they were", async () => {
     const storeRoot = path.join(s.box, 'stores', 'team');
-    fs.mkdirSync(storeRoot, { recursive: true });
-    const openspecData = path.join(s.dataHome, OPENSPEC);
-    await registerStore({ id: 'team', localPath: storeRoot, globalDataDir: openspecData });
-    const openspecRegistry = path.join(openspecData, 'stores', 'registry.yaml');
-    const registryBefore = fs.readFileSync(openspecRegistry, 'utf-8');
+    const registry = writeFormerRegistry(path.join(s.dataHome, OPENSPEC), 'team', storeRoot);
+    const registryBefore = fs.readFileSync(registry, 'utf-8');
+    const openspecConfig = path.join(s.configHome, OPENSPEC, 'config.json');
+    fs.mkdirSync(path.dirname(openspecConfig), { recursive: true });
+    fs.writeFileSync(openspecConfig, '{"defaultStore":"team"}\n');
+    const empty = path.join(s.box, 'empty');
+    fs.mkdirSync(empty, { recursive: true });
 
-    expect((await listStores()).stores).toEqual([]);
+    const result = await runCLI(['list'], {
+      cwd: empty,
+      env: { XDG_CONFIG_HOME: s.configHome, XDG_DATA_HOME: s.dataHome },
+    });
 
-    await registerStore({ id: 'team', localPath: storeRoot });
-
-    expect((await listStores()).stores.map((store) => store.id)).toEqual(['team']);
-    expect(fs.existsSync(path.join(s.dataHome, SPECAGILE, 'stores', 'registry.yaml'))).toBe(true);
-    expect(fs.readFileSync(openspecRegistry, 'utf-8')).toBe(registryBefore);
+    expect(result.exitCode).toBe(1);
+    const output = `${result.stdout}\n${result.stderr}`;
+    expect(output).toContain('No OpenSpec root found');
+    expect(output).not.toMatch(/\bteam\b|\bstores?\b/i);
+    expect(fs.readFileSync(registry, 'utf-8')).toBe(registryBefore);
+    expect(fs.readFileSync(openspecConfig, 'utf-8')).toBe('{"defaultStore":"team"}\n');
   });
 
   it('infers no profile from OpenSpec\'s core skills when its config has none', () => {

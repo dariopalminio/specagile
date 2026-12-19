@@ -43,8 +43,7 @@ Your agent runs most of these during the workflow.
 
 | Command | What it does |
 |---|---|
-| [`specagile store`](#specagile-store) | Create and manage stores: standalone OpenSpec repos registered on your machine. |
-| [`specagile doctor`](#specagile-doctor) | Report relationship health for the resolved OpenSpec root. |
+| [`specagile doctor`](#specagile-doctor) | Report the health of the resolved OpenSpec root. |
 | [`specagile context`](#specagile-context) | Print the working context for the resolved OpenSpec root. |
 | [`specagile workset`](#specagile-workset) | Compose, keep, and open personal working views. |
 
@@ -81,21 +80,6 @@ specagile init --tools none           # specs/, changes/ and specagile/ only, no
 
 With no `--tools`, init prompts you to pick tools in an interactive terminal. Outside one, it sets up the tools it detects in the project. With none detected it exits 1 and lists the valid ids, unless the [global skills](../start/setup.md#install-the-skills-once-for-every-project) are installed: then the project uses those.
 
-**Store-only repositories**
-
-When `specagile/config.yaml` contains a `store:` line and the repo has no local specs or changes, run init from the repository root:
-
-```bash
-# install Claude Code integration files in the code repo
-specagile init --scope project --tools claude
-```
-
-- **Integration files**: written in the code repo.
-- **`specagile/config.yaml`**: preserved byte-for-byte.
-- **`specs/` and `changes/`**: not created in the code repo.
-
-Running init from a subdirectory exits 1 and tells you to run it from the repository root. `--language` also exits 1 because the language belongs in the external store's config. Run init in the store root or edit that config directly.
-
 **Arguments**
 
 | Argument | What it is |
@@ -107,7 +91,7 @@ Running init from a subdirectory exits 1 and tells you to run it from the reposi
 | Flag | Effect |
 |---|---|
 | `--tools <tools>` | Comma-separated [tool ids](supported-tools.md), `all`, or `none`. Skips prompts. Without `--force`, init exits 1 if it would discard global skill edits. |
-| `--language <language>` | Add a language instruction to a new project config. Rejected when the repo's `store:` line points to an external store. |
+| `--language <language>` | Add a language instruction to a new project config. |
 | `--force` | Clean up legacy files and discard affected global skill edits without asking. |
 | `--profile <profile>` | Override the global config profile for this run: `core` (the standard workflow set) or `custom` (the workflows saved in global config). |
 | `--no-animation` | Show a static welcome screen instead of the animated one. |
@@ -151,7 +135,7 @@ With the skills on this machine, the summary line reads `11 skills in ~/.agents/
 **Exit codes**
 
 - `0`: setup completed.
-- `1`: invalid `--tools`, `--profile` or `--scope` value (or `SPECAGILE_SKILLS_SCOPE`), a non-interactive run with no tools detected and no `--tools`, a global install that failed or that none of the selected tools can use, or an invalid store-only invocation.
+- `1`: invalid `--tools`, `--profile` or `--scope` value (or `SPECAGILE_SKILLS_SCOPE`), a non-interactive run with no tools detected and no `--tools`, a global install that failed or that none of the selected tools can use, or a repo whose `specagile/config.yaml` only points to a store ([Move off stores](../help/move-off-stores.md)).
 
 ## specagile update
 
@@ -591,7 +575,6 @@ Rows come from `changes/` and `specs/` under the resolved root. The default chan
 | `--all` | List active and archived changes. Can't be combined with `--specs`. Takes precedence over `--archived`. |
 | `--sort <order>` | `recent` (last modified first) or `name`. Default: `recent`. Specs always sort by name. |
 | `--json` | Print JSON instead of the table. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -651,7 +634,7 @@ rmdir changes/mobile
 **Exit codes**
 
 - `0`: listing printed, even when empty.
-- `1`: no OpenSpec root found (outside a project, no `--store`).
+- `1`: no OpenSpec root found (outside a project).
 
 ## specagile show
 
@@ -685,7 +668,6 @@ With no name, show asks change or spec, then lists items to pick from. Outside a
 | `--requirements` | JSON, spec: keep requirement text, empty the `scenarios` arrays. |
 | `--no-scenarios` | JSON, spec: same output as `--requirements`. |
 | `-r, --requirement <id>` | JSON, spec: output one requirement by 1-based position. Can't combine with `--requirements`. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 Flags that don't apply to the resolved type are ignored with a warning on stderr.
 
@@ -795,7 +777,6 @@ view prints the dashboard once and exits. It reads no keystrokes. Changes group 
 
 | Flag | Effect |
 |---|---|
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -837,12 +818,12 @@ Each active change also shows its schema and artifact states below its task prog
 | No marker | It is blocked by a missing dependency. |
 | `(skipped)` | The change skips it. |
 
-If a workflow cannot be loaded, view prints a warning and keeps that change's task progress visible. Run `specagile status --change <name>` to inspect the workflow separately. After `specagile view --store <id>`, pass the same `--store <id>` to status.
+If a workflow cannot be loaded, view prints a warning and keeps that change's task progress visible. Run `specagile status --change <name>` to inspect the workflow separately.
 
 **Exit codes**
 
 - `0`: dashboard printed.
-- `1`: no OpenSpec root found (outside a project, no `--store`).
+- `1`: no OpenSpec root found (outside a project).
 
 ## specagile validate
 
@@ -875,7 +856,6 @@ With no name and no bulk flag, validate prompts you to pick items. Outside an in
 | `--report <mode>` | Bulk output: `full` (default) or `findings`. Requires an explicit bulk scope. |
 | `--concurrency <n>` | Max parallel validations in bulk runs. Default: `SPECAGILE_CONCURRENCY`, else 6. |
 | `--no-interactive` | Never prompt: a missing or ambiguous name becomes an error. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -1140,7 +1120,6 @@ With no name, archive prompts you to pick a change. Outside an interactive termi
 | `--skip-specs` | Archive without touching the main specs (infrastructure, tooling, or doc-only changes). |
 | `--no-validate` | Skip validation. Archive asks you to confirm first, and `-y` answers it. |
 | `--json` | Print a structured result instead of text. Needs `--yes` to confirm spec updates. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -1240,7 +1219,6 @@ Artifacts (proposal, specs, design, tasks) aren't scaffolded here. You write the
 | `--preset <name>` | [Preset](../customize/presets.md) for the change. Default: the first one linked in `specagile/config.yaml`. |
 | `--schema <name>` | Workflow schema for the change, with no preset. Default: `spec-driven`, the only schema that ships. Can't be combined with `--preset`. |
 | `--json` | Print the created change as JSON instead of text. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -1324,7 +1302,6 @@ When the project has no active changes, status prints `No active changes. Create
 | `--all` | Report every active change, sorted by name. Can't be combined with `--change`. |
 | `--schema <name>` | Override the change's schema. An unknown name is an error. |
 | `--json` | Print a structured report instead of text. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -1358,7 +1335,7 @@ All planning artifacts complete!
 Next: specagile instructions apply --change "add-rate-limit" --json
 ```
 
-It carries `--store <id>` whenever the resolved root is a store, and names the same command as the JSON `nextSteps` sentence.
+It names the same command as the JSON `nextSteps` sentence.
 
 `--json` adds per-artifact dependencies, resolved file paths, and a suggested next step. Trimmed:
 
@@ -1451,7 +1428,6 @@ specagile instructions archive --change add-rate-limit    # inputs for archiving
 | `--schema <name>` | Override the change's schema. With `create`, use no preset. |
 | `--preset <name>` | Only for `create`: the [preset](../customize/presets.md) the change will use. Default: the first one linked in `specagile/config.yaml`. Can't be combined with `--schema`. |
 | `--json` | Print a structured object instead of text. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -1585,7 +1561,6 @@ specagile lifecycle actions --at change.apply.before --json    # one hook, for s
 |---|---|
 | `--at <hook>` | Show the actions for one hook, in trigger order, with their instructions. Takes a built-in hook or a `custom.` hook. |
 | `--json` | Print a structured object instead of text. |
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 
 **Output**
 
@@ -1644,7 +1619,7 @@ Error: lifecycle.triggers[1] sets 'policy', which is not supported yet. Remove i
 Fix: Fix lifecycle: in /Users/you/projects/my-app/specagile/config.yaml, then check it with specagile lifecycle actions.
 ```
 
-With `--json`, failures return a `status` list instead of `actions`. Each entry has a `code`. Hook errors use `invalid_lifecycle_hook`, and config errors use `invalid_lifecycle_config`. Root-selection errors use their own codes, such as `no_root_with_registered_stores` when no local root exists and registered stores are present.
+With `--json`, failures return a `status` list instead of `actions`. Each entry has a `code`. Hook errors use `invalid_lifecycle_hook`, and config errors use `invalid_lifecycle_config`. Root-selection errors use their own codes, such as `former_layout` when the project still has its planning in `openspec/`.
 
 **Exit codes**
 
@@ -1970,8 +1945,6 @@ specagile preset extract strict-tdd ../openspec-presets                    # mak
 | `update [repo]` | Move linked presets to the latest commit of their repos. |
 | `extract <preset> <path>` | Move a project's setup into a new preset. |
 
-In a repo that selects a store with `store:`, these commands change the store's config.
-
 ### specagile preset add
 
 Links presets in `specagile/config.yaml`.
@@ -2085,329 +2058,21 @@ Changes that don't switch lose the moved settings. OpenSpec lists them in a warn
 - `0`: the preset is created and linked.
 - `1`: the preset's name or schema is taken, or the project's config isn't valid. Nothing is changed.
 
-## specagile store
-
-Creates and manages stores: standalone OpenSpec repos registered on your machine.
-
-```bash
-specagile store setup team-context --path ~/openspec/team-context   # create and register
-specagile store register ~/stores/design-system                     # register an existing checkout
-specagile store list                                                # see what's registered
-```
-
-Registrations live in a per-machine registry: `~/.local/share/specagile/stores/registry.yaml` (`%LOCALAPPDATA%\specagile\stores\registry.yaml` on Windows), or `$XDG_DATA_HOME/specagile/stores/registry.yaml` when `XDG_DATA_HOME` is set. Stores registered with OpenSpec are not listed; register them again with `specagile store register <folder>`. Every subcommand takes `--json` to print a structured report instead of text. Running `specagile store` with a missing or unknown subcommand exits 1 and lists the subcommands.
-
-| Subcommand | What it does |
-|---|---|
-| `setup [id]` | Create a store folder and register it. |
-| `register [path]` | Register an existing store folder. |
-| `unregister <id>` | Forget the registration. The folder stays on disk. |
-| `bind <path>` | Bind a store checkout to this project. |
-| `unbind` | Unbind the store checkout without deleting files. |
-| `remove <id>` | Forget the registration and delete the folder. |
-| `list` (alias `ls`) | List registered stores. |
-| `doctor [id]` | Check registration, metadata, and Git state for registered stores. |
-
-### specagile store setup
-
-Creates a store folder and registers it.
-
-```bash
-specagile store setup team-context --path ~/openspec/team-context
-```
-
-In an interactive terminal, setup prompts for a missing name and location and confirms before creating anything. Outside one, a missing name or `--path` exits 1 with the flag to pass. Rerunning setup for a registered store reports `Registry: already registered`.
-
-Setup exits 1 with `store_setup_inside_git_repo` when `--path` is inside another Git repository, because initializing the store there would nest one repository in another. `--no-init-git` creates no repository, so it skips that check. Use it to keep a store at `~/openspec/<id>` when your home directory is itself a Git repository, such as a dotfiles repo.
-
-**Arguments**
-
-| Argument | What it is |
-|---|---|
-| `id` | The store name. It becomes the id you pass to `--store`. |
-
-**Options**
-
-| Flag | Effect |
-|---|---|
-| `--path <path>` | Folder where the store should live (`~` expands). |
-| `--init-git` | Initialize a Git repository with an initial commit. Default. |
-| `--no-init-git` | Skip every Git action: no init, no initial commit. |
-| `--remote <url>` | Canonical clone source recorded in `store.yaml`. |
-
-**Output**
-
-```
-Store ready: team-context
-Location: /Users/you/stores/team-context
-OpenSpec root: ready
-Registry: registered
-
-Next: run normal OpenSpec commands against this store, for example:
-  specagile new change <change-id> --store team-context
-Share this store by committing and pushing it like any Git repo.
-```
-
-`--json` reports what was created and where it was registered:
-
-```json
-{
-  "store": {
-    "id": "design-system",
-    "root": "/Users/you/stores/design-system",
-    "metadata_path": "/Users/you/stores/design-system/.openspec-store/store.yaml"
-  },
-  "registry": {
-    "path": "/Users/you/.local/share/specagile/stores/registry.yaml",
-    "registered": true,
-    "already_registered": false
-  },
-  "git": {
-    "is_repository": true,
-    "initialized": true,
-    "committed": true
-  },
-  "created_files": [
-    "specagile/",
-    "specs/",
-    "changes/",
-    "changes/archive/",
-    "specagile/config.yaml",
-    "specs/.gitkeep",
-    "changes/archive/.gitkeep",
-    ".openspec-store/store.yaml"
-  ],
-  "status": []
-}
-```
-
-### specagile store register
-
-Registers an existing store folder, for example a teammate's store you cloned.
-
-```bash
-specagile store register ~/stores/design-system
-```
-
-The folder must contain a healthy root: `specagile/` with its config, `specs/` and `changes/`. A store with the former `openspec/` layout must be moved first with `specagile update` in its folder. With `.openspec-store/store.yaml` present, register reuses the recorded id. Without it, register asks before creating that metadata. Outside an interactive terminal, pass `--yes` instead. A machine can register one checkout per store id. A second path under the same id, or the same path under a second id, exits 1.
-
-**Arguments**
-
-| Argument | What it is |
-|---|---|
-| `path` | The store folder to register (`~` expands). Required. |
-
-**Options**
-
-| Flag | Effect |
-|---|---|
-| `--id <id>` | Store id. Defaults to metadata or folder name. |
-| `--yes` | Confirm creating store identity metadata for a healthy OpenSpec root. |
-
-**Output**
-
-```
-Store registered: design-system
-Location: /Users/you/stores/design-system
-OpenSpec root: ready
-Registry: registered
-```
-
-`--json` prints the same document shape as `store setup --json`.
-
-### specagile store unregister
-
-Forgets the registration. The folder stays on disk.
-
-```bash
-specagile store unregister design-system
-```
-
-```
-Unregistered store: design-system
-Files kept at: /Users/you/stores/design-system
-```
-
-### specagile store bind
-
-Records the store checkout this project directory uses.
-
-```bash
-specagile store bind openspec/.local/team-plans
-```
-
-The project's `specagile/config.yaml` must declare the store with [`checkout: dedicated`](configuration/config-yaml.md#store). Run it from the project root or any subfolder.
-
-**Arguments**
-
-| Argument | Meaning |
-|---|---|
-| `path` | A checkout of the declared store. A relative path resolves from the current directory. |
-
-**Options**
-
-| Flag | Effect |
-|---|---|
-| `--json` | Print the result as JSON. |
-
-The binding is stored locally in `specagile/.local/store-checkout.yaml`.
-
-**Output**
-
-```
-Bound store 'team-plans' for /Users/you/work/web-app to /Users/you/work/web-app/openspec/.local/team-plans
-Binding file: /Users/you/work/web-app/openspec/.local/store-checkout.yaml
-```
-
-```json
-{
-  "store": "team-plans",
-  "project": "/Users/you/work/web-app",
-  "path": "/Users/you/work/web-app/openspec/.local/team-plans",
-  "binding": "/Users/you/work/web-app/openspec/.local/store-checkout.yaml",
-  "changed": true,
-  "status": []
-}
-```
-
-Binding the same path again exits 0 with `"changed": false`.
-
-**Failures**
-
-Each failure exits 1 and writes no binding.
-
-| Code | Cause |
-|---|---|
-| `store_bind_no_project` | No `specagile/` project above the current directory. |
-| `store_bind_not_dedicated` | The project doesn't declare a store with `checkout: dedicated`. |
-| `store_bind_not_a_pointer_project` | The project has its own `specs/` or `changes/` folders. |
-| `store_bind_not_a_checkout` | `path` doesn't exist, or isn't a healthy OpenSpec root whose `.openspec-store/store.yaml` names the declared store. |
-| `store_bind_registered_checkout` | `path` is the registered checkout of the store. |
-| `store_bind_already_bound` | The project already has a binding to another path, or one that can't be read. Run `specagile store unbind` first. |
-| `store_checkout_project_mismatch` | The command ran in a Git checkout nested inside the project. |
-
-### specagile store unbind
-
-Unbinds the store checkout from this project without deleting any files.
-
-```bash
-specagile store unbind
-```
-
-**Options**
-
-| Flag | Effect |
-|---|---|
-| `--json` | Print the result as JSON. |
-
-**Output**
-
-```
-Removed the store checkout binding for /Users/you/work/web-app. The checkout at /Users/you/work/web-app/openspec/.local/team-plans was not deleted.
-```
-
-```json
-{
-  "project": "/Users/you/work/web-app",
-  "path": "/Users/you/work/web-app/openspec/.local/team-plans",
-  "removed": true,
-  "status": []
-}
-```
-
-With no binding, it exits 0 and prints `No store checkout binding for <project>.`
-
-### specagile store remove
-
-Forgets the registration and deletes the folder.
-
-```bash
-specagile store remove design-system --yes
-```
-
-Interactively, remove asks before deleting. With `--json` or outside an interactive terminal, deletion requires `--yes`:
-
-```
-Error: Pass --yes to delete store files non-interactively.
-Fix: specagile store remove design-system --yes
-```
-
-Remove exits 1 and deletes nothing when the folder lacks matching store metadata, or when it contains another registered store (for example a store vendored as a Git submodule). In that case the error is `store_remove_contains_registered_store`: run `specagile store unregister <nested-id>` first, or `specagile store unregister <id>` to forget the store without deleting files.
-
-**Options**
-
-| Flag | Effect |
-|---|---|
-| `--yes` | Confirm local store folder deletion. |
-
-**Output**
-
-```
-Removed store: design-system
-Deleted: /Users/you/stores/design-system
-```
-
-### specagile store list
-
-Lists registered stores. `ls` is an alias.
-
-```bash
-specagile store list
-```
-
-```
-OpenSpec stores (2)
-
-ID              Location
-design-system   /Users/you/stores/design-system
-team-context    /Users/you/stores/team-context
-```
-
-With nothing registered, list prints `No stores registered.` and the setup and register commands to run next.
-
-### specagile store doctor
-
-Checks registration, metadata, and Git state for registered stores.
-
-```bash
-specagile store doctor                # every registered store
-specagile store doctor team-context  # one store
-```
-
-**Output**
-
-```
-Store doctor
-
-team-context
-  Location: /Users/you/stores/team-context
-  OpenSpec root: ok
-  Metadata: ok
-  Git: repository detected (commits: yes, uncommitted changes: no, remote: none)
-  Issues: none
-```
-
-**Exit codes**
-
-- `0`: the report printed, even when a store reports issues.
-- `1`: the report couldn't run (for example an unknown store id).
-
 ## specagile doctor
 
-Reports relationship health for the resolved OpenSpec root.
+Reports the health of the resolved OpenSpec root.
 
 ```bash
-specagile doctor                       # nearest specagile/ root above your cwd
-specagile doctor --store team-context  # a registered store as the root
+specagile doctor         # nearest specagile/ root, from your cwd up
+specagile doctor --json  # the same, for an agent or a script
 ```
 
-Doctor is read-only: it never clones, syncs, or repairs. It reports whether the root is healthy and whether each reference declared in `specagile/config.yaml` resolves on this machine. With no root above your cwd and no `--store`, it exits 1 and names your registered stores.
+Doctor is read-only: it never repairs. It reports whether `specagile/`, its config, `specs/` and `changes/` are what SpecAgile expects, and the keys of `specagile/config.yaml` that no longer do anything.
 
 **Options**
 
 | Flag | Effect |
 |---|---|
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 | `--json` | Print the health report as JSON. |
 
 **Output**
@@ -2418,25 +2083,20 @@ Doctor
 Root
   Location: /Users/you/projects/my-app
   OpenSpec root: ok
-
-References
-  - team-context: ok (/Users/you/stores/team-context)
 ```
 
-With `--store`, the root is the store and the report adds a store line:
+A problem is listed under the root, which reads `unhealthy`:
 
 ```
-Using OpenSpec root: team-context (/Users/you/stores/team-context)
 Doctor
 
 Root
-  Location: /Users/you/stores/team-context
-  OpenSpec root: ok
-  Store: team-context (metadata ok)
-
-References
-  (none declared)
+  Location: /Users/you/projects/my-app
+  OpenSpec root: unhealthy
+  - changes/ exists but is not a directory.
 ```
+
+With `--json`, problems of the root are in `root.status`, and warnings about its config in the top-level `status`. Here the config still has a `store:` line, from when SpecAgile had [stores](../help/move-off-stores.md):
 
 ```json
 {
@@ -2446,78 +2106,47 @@ References
     "healthy": true,
     "status": []
   },
-  "store": null,
-  "references": [
+  "status": [
     {
-      "store_id": "team-context",
-      "root": "/Users/you/stores/team-context",
-      "status": []
+      "severity": "warning",
+      "code": "config_store_ignored",
+      "message": "/Users/you/projects/my-app/specagile/config.yaml has store:, which is ignored: SpecAgile has no stores.",
+      "target": "config.store",
+      "fix": "Remove store: from /Users/you/projects/my-app/specagile/config.yaml."
     }
-  ],
-  "status": []
+  ]
 }
-```
-
-In a project with a [dedicated store checkout](../multi-repo/stores.md#using-stores-with-git-worktrees), `doctor` shows the checkout and binding file. The JSON `root` includes `binding`:
-
-```
-Root
-  Location: /Users/you/work/web-app/openspec/.local/team-plans
-  OpenSpec root: ok
-  Store: team-plans (metadata ok)
-  Bound checkout: /Users/you/work/web-app/openspec/.local/team-plans
-  Binding file: /Users/you/work/web-app/openspec/.local/store-checkout.yaml
 ```
 
 **Exit codes**
 
 - `0`: the report printed, including when it lists issues.
-- `1`: no root resolved (no `specagile/` above your cwd and no `--store`), an unknown `--store` id, or a dedicated project with no usable binding.
+- `1`: no root resolved (no `specagile/` in your cwd or above it), or a repo whose config only points to a store.
 
 ## specagile context
 
-Prints the working context for the resolved OpenSpec root: the root plus every referenced store declared in `specagile/config.yaml`, each with a fetch command.
+Prints the OpenSpec root that commands use from where you are. Your agent reads `root.path` from it.
 
 ```bash
-specagile context                       # nearest specagile/ root above your cwd
-specagile context --store team-context  # a registered store as the root
-specagile context --json                # agent brief
+specagile context         # nearest specagile/ root, from your cwd up
+specagile context --json  # agent brief
 ```
 
-References that don't resolve on this machine land in a `Not available on this machine` section, each with a fix.
+To open several folders together, see [`specagile workset`](#specagile-workset).
 
 **Options**
 
 | Flag | Effect |
 |---|---|
-| `--store <id>` | Use a registered store as the OpenSpec root instead of the current project. |
 | `--json` | Print the agent brief as JSON. |
-| `--code-workspace <path>` | Also write a VS Code workspace file for the set. |
-| `--force` | Overwrite an existing `--code-workspace` file. |
 
 **Output**
 
 ```
-Working context for my-app (/Users/you/projects/my-app)
+Working context for my-app
 
 OpenSpec root
-  my-app  /Users/you/projects/my-app
-
-Referenced stores
-  team-context  /Users/you/stores/team-context
-    Fetch: specagile show <spec-id> --type spec --store team-context
-```
-
-With `--store`, the store is the whole set:
-
-```
-Using OpenSpec root: team-context (/Users/you/stores/team-context)
-Working context for team-context (/Users/you/stores/team-context)
-
-OpenSpec root
-  team-context  /Users/you/stores/team-context
-
-No references declared; the working set is this root alone.
+  /Users/you/projects/my-app
 ```
 
 ```json
@@ -2527,42 +2156,14 @@ No references declared; the working set is this root alone.
     "source": "nearest",
     "role": "openspec_root"
   },
-  "members": [
-    {
-      "role": "referenced_store",
-      "id": "team-context",
-      "path": "/Users/you/stores/team-context",
-      "fetch": "specagile show <spec-id> --type spec --store team-context",
-      "status": []
-    }
-  ],
   "status": []
-}
-```
-
-**Writing a workspace file**
-
-`--code-workspace` writes a VS Code workspace file at the path you give: one folder for the root, one `ref:<id>` folder per available referenced store. Unavailable references are skipped and named in the summary line, `Wrote /Users/you/projects/my-app/openspec.code-workspace (2 folders)`. The summary prints on stderr, so `--json` stdout stays one JSON document. An existing file exits 1 unless you pass `--force`.
-
-```json
-{
-  "folders": [
-    {
-      "name": "my-app",
-      "path": "/Users/you/projects/my-app"
-    },
-    {
-      "name": "ref:team-context",
-      "path": "/Users/you/stores/team-context"
-    }
-  ]
 }
 ```
 
 **Exit codes**
 
-- `0`: the report printed.
-- `1`: no root resolved (no `specagile/` above your cwd and no `--store`), or the `--code-workspace` write was refused.
+- `0`: the context printed.
+- `1`: no root resolved (no `specagile/` in your cwd or above it), or a repo whose config only points to a store.
 
 ## specagile workset
 

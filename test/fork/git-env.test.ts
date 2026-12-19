@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
-import { repoNameFromGitUrl } from '../../../src/core/store/git.js';
-import { isKebabId, toKebabCase } from '../../../src/core/id.js';
+import {
+  GIT_REPO_LOCATION_ENV_VARS,
+  envWithoutGitRepoLocation,
+  repoNameFromGitUrl,
+} from '../../src/core/fork/git-env.js';
+import { isKebabId, toKebabCase } from '../../src/core/id.js';
 
+// Moved from upstream's test/core/store/git-repo-name.test.ts, which the fork
+// removed with the stores.
 describe('repoNameFromGitUrl', () => {
   it.each([
     ['git@github.com:user/my-repo.git', 'my-repo'],
@@ -39,5 +45,17 @@ describe('toKebabCase', () => {
     const result = toKebabCase(input);
     expect(result).toBe(expected);
     expect(isKebabId(result)).toBe(true);
+  });
+});
+
+describe('envWithoutGitRepoLocation', () => {
+  it('drops the variables that point git at another repository and keeps the rest', () => {
+    const env: NodeJS.ProcessEnv = { PATH: 'bin', GIT_AUTHOR_NAME: 'Ana' };
+    for (const key of GIT_REPO_LOCATION_ENV_VARS) {
+      env[key] = 'elsewhere';
+    }
+
+    expect(envWithoutGitRepoLocation(env)).toEqual({ PATH: 'bin', GIT_AUTHOR_NAME: 'Ana' });
+    expect(env.GIT_DIR).toBe('elsewhere');
   });
 });

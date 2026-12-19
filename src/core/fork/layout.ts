@@ -1,5 +1,5 @@
 /**
- * SpecAgile project layout: where a project or a store keeps its planning.
+ * SpecAgile project layout: where a project keeps its planning.
  *
  *   specs/        living specs, the source of truth
  *   changes/      changes in progress, archived ones in changes/archive/
@@ -187,18 +187,15 @@ function isDirectory(candidate: string): boolean {
 
 /**
  * A `specs/` or `changes/` folder that holds planning. One with store metadata
- * is a store kept at `~/openspec/<id>` whose id is `specs` or `changes`, not
- * planning of the folder above it.
+ * is a store of OpenSpec kept at `~/openspec/<id>` whose id is `specs` or
+ * `changes`, not planning of the folder above it. SpecAgile has no stores, but
+ * someone who also uses OpenSpec can have one there.
  */
-function isPlanningDirectory(candidate: string): boolean {
+export function isPlanningDirectory(candidate: string): boolean {
   return isDirectory(candidate) && !fs.existsSync(path.join(candidate, ...STORE_METADATA_FILE));
 }
 
-/**
- * A store's metadata file, as getStoreMetadataPath (store/foundation.ts) names
- * it; spelled out so this file loads no package. test/fork/layout.test.ts pins
- * that they match.
- */
+/** The metadata file OpenSpec writes in a store. Recognized only: SpecAgile never writes it. */
 export const STORE_METADATA_FILE: readonly string[] = ['.openspec-store', 'store.yaml'];
 
 /** `<dir>/openspec`: the folder OpenSpec and SpecAgile 2.1 kept everything in. */
@@ -270,7 +267,8 @@ export const LAYOUT_TEXT_REPLACEMENTS: ReadonlyArray<readonly [upstream: string,
     ['Use for any edit to openspec/config.yaml, even', `Use for any edit to ${CONFIG}, even`],
     ['project guidance in `openspec/config.yaml` or `config.yml`', `project guidance in ${code(CONFIG)} or ${code('config.yml')}`],
     ['# Write project guidance in `openspec/config.yaml`', `# Write project guidance in ${code(CONFIG)}`],
-    ["in the project's `openspec/config.yaml`, or in the selected store's", `in the project's ${code(CONFIG)}, or in the selected store's`],
+    // As src/core/fork/store-text.ts leaves it.
+    ["in the project's `openspec/config.yaml`. Define each action", `in the project's ${code(CONFIG)}. Define each action`],
     ["- `openspec/config.yaml`: the project's schema", `- ${code(CONFIG)}: the project's schema`],
     // The router's map of the layout (src/core/templates/workflows/router.ts).
     ['- `openspec/specs/` says how the system behaves today.', `- ${code(SPECS)} says how the system behaves today.`],

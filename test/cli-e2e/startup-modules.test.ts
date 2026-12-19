@@ -33,7 +33,6 @@ const COMMAND_IMPLEMENTATIONS: Record<string, string[]> = {
   completion: ['commands/completion.js'],
   config: ['commands/config.js', 'commands/config-read.js'],
   schema: ['commands/schema.js'],
-  store: ['commands/store.js'],
   doctor: ['commands/doctor.js'],
   context: ['commands/context.js'],
   workset: ['commands/workset.js'],
@@ -238,7 +237,6 @@ describe('CLI startup loads only what the command needs', () => {
   );
 
   it.each([
-    ['store list --json', 'store'],
     ['doctor --json', 'doctor'],
     ['schemas --json', 'schemas'],
     ['list --json', 'list'],
@@ -247,6 +245,14 @@ describe('CLI startup loads only what the command needs', () => {
     const { own } = loadedModules(invocation.split(' '));
 
     expect(implementationsLoaded(own)).toEqual([command]);
+  });
+
+  it('`openspec store list --json` loads no command implementation: SpecAgile has no stores', async () => {
+    await ensureCliBuilt();
+    const { own, status } = loadedModules(['store', 'list', '--json']);
+
+    expect(status).toBe(1);
+    expect(implementationsLoaded(own)).toEqual([]);
   });
 
   it.each([

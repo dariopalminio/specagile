@@ -8,7 +8,7 @@ and the redirect list at cutover. The target structure is the page index in
 |---|---|
 | README.md (index) | `start/overview.md`, rewritten as pitch and routing |
 | getting-started.md | `start/quickstart.md` |
-| installation.md | split: `start/installation.md` (machine-level: matrix, update, uninstall) · `start/setup.md` (project-level: init, what init writes, skills-vs-commands delivery, stores router) |
+| installation.md | split: `start/installation.md` (machine-level: matrix, update, uninstall) · `start/setup.md` (project-level: init, what init writes, skills-vs-commands delivery, monorepos and metarepos) |
 | how-commands-work.md | `start/quickstart.md` (inline labels) · `help/faq.md` · `help/troubleshooting.md` |
 | existing-projects.md | `guides/existing-codebases.md` ("Existing codebases"); walkthrough half to `start/quickstart.md` |
 | overview.md | `guides/concepts.md` |
@@ -23,7 +23,7 @@ and the redirect list at cutover. The target structure is the page index in
 | community.md | `community/index.md` (open-source projects and submission guidance) |
 | customization.md | `customize/project-config.md` + `customize/schemas.md` + `customize/overview.md` (decision ladder) · schema.yaml fields to `reference/schemas/schema-yaml.md` · community catalog to `community/index.md` |
 | multi-language.md | `customize/project-config.md` §context, the "Another language" note |
-| stores-beta/user-guide.md | `multi-repo/stores.md` · worksets section to `multi-repo/worksets.md` |
+| stores-beta/user-guide.md | dropped: SpecAgile has no stores (`help/move-off-stores.md`) · worksets section to `multi-repo/worksets.md` |
 | commands.md | `reference/skills.md` (legacy `/openspec:*` section removed) |
 | cli.md | `reference/cli.md` (minus install, which moves to `start/installation.md`) |
 | supported-tools.md | `reference/supported-tools.md` |

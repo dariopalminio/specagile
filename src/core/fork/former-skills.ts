@@ -32,7 +32,12 @@ import {
   isReleasedGeneratedContent,
   normalizeGeneratedContent,
 } from '../shared/generated-fingerprint.js';
-import { generateSkillContent, getSkillTemplates, stripVolatileFrontmatter } from '../shared/skill-generation.js';
+import {
+  generateSkillContent,
+  getSkillTemplates,
+  getSkillTemplatesWithStoreText,
+  stripVolatileFrontmatter,
+} from '../shared/skill-generation.js';
 import { classifySkillLinkSpot, isCheckedOutLink } from '../shared/skill-links.js';
 import { getVerifyChangeSkillTemplate, type SkillTemplate } from '../templates/skill-templates.js';
 import { getTransformerForTool, transformToSharedSkillReferences } from '../../utils/command-references.js';
@@ -116,15 +121,19 @@ function templateTexts(template: SkillTemplate, version: string, toolId?: string
 }
 
 /**
- * What this version writes for `workflow`'s skill (templateTexts), and, for a
- * workflow in FORMER_TEMPLATE_BY_WORKFLOW, what the upstream template the
- * fork's replaces writes.
+ * What this version writes for `workflow`'s skill (templateTexts), the same
+ * with the text about stores OpenSpec's has and the fork takes out
+ * (src/core/fork/store-text.ts), and, for a workflow in
+ * FORMER_TEMPLATE_BY_WORKFLOW, what the upstream template the fork's replaces
+ * writes.
  */
 function currentSkillTexts(workflow: WorkflowId, version: string, toolId?: string): string[] {
-  const entry = getSkillTemplates().find((candidate) => candidate.workflowId === workflow);
+  const entries = [...getSkillTemplates(), ...getSkillTemplatesWithStoreText()].filter(
+    (candidate) => candidate.workflowId === workflow
+  );
   const former = FORMER_TEMPLATE_BY_WORKFLOW[workflow];
   return [
-    ...(entry ? templateTexts(entry.template, version, toolId) : []),
+    ...entries.flatMap((entry) => templateTexts(entry.template, version, toolId)),
     ...(former ? templateTexts(former(), version, toolId) : []),
   ];
 }

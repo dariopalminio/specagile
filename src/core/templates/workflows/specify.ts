@@ -11,7 +11,6 @@
  * conflict. Review this file whenever a sync changes propose.ts.
  */
 import type { SkillTemplate } from '../types.js';
-import { STORE_SELECTION_GUIDANCE } from './store-selection.js';
 import { PROJECT_ROOT_GUARD } from './project-root.js';
 import { CREATE_BEFORE_CHECKPOINT, CREATE_COMPLETED_CHECKPOINT } from './create-checkpoint.js';
 
@@ -53,8 +52,6 @@ It never creates design.md or tasks.md (the technical plan), never edits project
 
 ---
 
-${STORE_SELECTION_GUIDANCE}
-
 ${PROJECT_ROOT_GUARD}
 
 **Input**: The user's request should name an active change (kebab-case) to continue, OR describe what they want to build.
@@ -78,7 +75,7 @@ ${PROJECT_ROOT_GUARD}
 
 2. **Load project context**
 
-   Run \`openspec instructions create --json\` from the current working directory (or \`openspec instructions create --json --store "<store-id>"\` when a registered store was explicitly selected). Use the returned \`root.path\` as the authoritative OpenSpec root. If it reports \`no_openspec_root\`, stop without creating or changing any files and follow the **Project check** above for how this workflow was reached. Offer \`openspec init\` only for an explicit OpenSpec request, and wait for the user to request initialization. Do not initialize automatically or run \`openspec new change\`. After initialization, rerun this check before continuing. For any other root failure, stop and report the error; do not fall back to the current directory or run later OpenSpec commands without the selected store.
+   Run \`openspec instructions create --json\` from the current working directory. Use the returned \`root.path\` as the authoritative OpenSpec root. If it reports \`no_openspec_root\`, stop without creating or changing any files and follow the **Project check** above for how this workflow was reached. Offer \`openspec init\` only for an explicit OpenSpec request, and wait for the user to request initialization. Do not initialize automatically or run \`openspec new change\`. After initialization, rerun this check before continuing. For any other root failure, stop and report the error; do not fall back to the current directory or run later OpenSpec commands.
 
    If the JSON has no \`root\` field, the CLI predates \`instructions create\` and reports a change or artifact error instead. Run \`openspec context --json\` the same way, apply the root checks above to its result, and continue without early project context or lifecycle actions. Each artifact's instructions still carry \`context\`.
 
@@ -99,17 +96,17 @@ ${PROJECT_ROOT_GUARD}
 
    **Use a different schema only if the user:**
    - Explicitly requests a specific schema by name → use \`--schema <schema-name>\`
-   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running \`openspec context --json\` from the current working directory. If the user explicitly selected a registered store, use \`openspec context --json --store "<store-id>"\`. Then run \`openspec schemas --json\` with its working directory set to the returned \`root.path\` and let them choose. This preserves roots selected by a local \`store:\` pointer or the global \`defaultStore\`; when a registered store was explicitly selected, append \`--store "<store-id>"\` to \`openspec schemas --json\` as well. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
+   - Asks to "show workflows" or asks "what workflows" exist → resolve the authoritative root by running \`openspec context --json\` from the current working directory. Then run \`openspec schemas --json\` with its working directory set to the returned \`root.path\` and let them choose. If context fails, stop as described in the context-loading step; do not fall back to the current directory.
 
    Otherwise, omit \`--schema\` to preserve the configured default.
 
-   Before creating anything, confirm the schema defines an artifact with id \`specs\`. If step 2 reported a \`preset\` and the user requested no schema, the change takes that preset's schema: skip this check here and make it on the \`status\` output in step 6 instead. Otherwise the schema is the one the user requested, otherwise the \`schema\` field of \`<root.path>/openspec/config.yaml\` (or \`config.yml\` when \`config.yaml\` does not exist), otherwise \`spec-driven\`. Run \`openspec schemas --json\` with its working directory set to \`root.path\` (same \`--store\` rule as above) and read that schema's \`artifacts\` list. If \`specs\` is not in it, stop without creating the change and follow **Schema without a specs artifact** in step 6.
+   Before creating anything, confirm the schema defines an artifact with id \`specs\`. If step 2 reported a \`preset\` and the user requested no schema, the change takes that preset's schema: skip this check here and make it on the \`status\` output in step 6 instead. Otherwise the schema is the one the user requested, otherwise the \`schema\` field of \`<root.path>/openspec/config.yaml\` (or \`config.yml\` when \`config.yaml\` does not exist), otherwise \`spec-driven\`. Run \`openspec schemas --json\` with its working directory set to \`root.path\` and read that schema's \`artifacts\` list. If \`specs\` is not in it, stop without creating the change and follow **Schema without a specs artifact** in step 6.
 
 5. **Create the change directory (create mode)**
 
    ${CREATE_BEFORE_CHECKPOINT}
 
-   Choose one schema form below. If a registered store is selected, append \`--store "<store-id>"\` to that command and each later OpenSpec command shown below that accepts \`--store\`.
+   Choose one schema form below.
 
    Using the configured default:
    \`\`\`bash

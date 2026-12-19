@@ -17,8 +17,7 @@ rows: no when-to-use beyond the job sentence, no Not-for routing, no guide links
 (guides link here, not the reverse). The ff job says "create a change proposal"
 because its template unconditionally scaffolds a new one (redirects if the name
 exists), contradicting the old "remaining artifacts" framing. Paths shown are the
-default single-repo layout, stated without a caveat: reference pages state defaults,
-and the store-moves-the-planning-home fact is multi-repo/stores.md's to teach (the
+default single-repo layout, stated without a caveat: reference pages state defaults (the
 per-tool command spelling story likewise stays with setup.md and supported-tools.md;
 user cut the NOTE carrying both, 2026-08-11). H2 entries double as the site's
 right-rail TOC and the anchors guides deep-link. No frontmatter in source: sync-docs.mjs lifts H1 to title and the > line to
@@ -46,9 +45,9 @@ The `openspec` router is in neither set. It comes with every profile.
 Every skill expects a project that already uses OpenSpec. Before its first step that writes anything, a skill checks for a resolved root. What happens when there is none depends on how the skill was reached:
 
 - **Auto-selected**: your agent picked the skill on its own, without you naming OpenSpec. It drops OpenSpec and answers your request normally, the way it would with OpenSpec not installed.
-- **Explicit OpenSpec request**: you named OpenSpec or invoked the skill by name. It stops before writing and asks how to proceed: run `specagile init` here, target a store with `--store <id>`, or continue without OpenSpec. It waits for your answer.
+- **Explicit OpenSpec request**: you named OpenSpec or invoked the skill by name. It stops before writing and asks how to proceed: run `specagile init` here, or continue without OpenSpec. It waits for your answer.
 
-Invoking a skill by name is always the second case. A project whose `specagile/config.yaml` names a store this machine cannot resolve (not registered, or a malformed `store:` line) is not treated as uninitialized: the skill stops and shows the store error with its fix. No skill creates `specagile/`, `specs/` or `changes/` on its own in either case. The entries below describe what each skill does once a root is in place.
+Invoking a skill by name is always the second case. When the check fails for any other reason, such as a project that still has the former `openspec/` layout, the skill does not treat the project as uninitialized: it stops and shows the error with its fix. No skill creates `specagile/`, `specs/` or `changes/` on its own in either case. The entries below describe what each skill does once a root is in place.
 
 | Skill | Job | Type |
 |---|---|---|

@@ -3,7 +3,6 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { runCLI, type RunCLIResult } from '../helpers/run-cli.js';
 import { createOpenSpecRoot, writeSpec } from '../helpers/openspec-fixtures.js';
 import { getChangesDir, getConfigFile, getToolDir } from '../helpers/layout.js';
@@ -493,85 +492,35 @@ describe('lifecycle CLI', { timeout: 30_000 }, () => {
     });
   });
 
-  describe('stores', () => {
-    let storeRoot: string;
-    let pointerRepo: string;
+  // SpecAgile has no stores: a repo that only points to one stops, its
+  // lifecycle actions with it (src/core/fork/removed-stores.ts).
+  it('stops in a repo that only points to a store, without running or reading its actions', async () => {
+    const pointerRepo = path.join(tempDir, 'app-repo');
+    fs.mkdirSync(getToolDir(pointerRepo), { recursive: true });
+    fs.writeFileSync(getConfigFile(pointerRepo), `store: team-context\n${LIFECYCLE}`);
 
-    beforeEach(async () => {
-      storeRoot = path.join(tempDir, 'team-context');
-      createOpenSpecRoot(storeRoot);
-      writeConfig(storeRoot, LIFECYCLE);
-      await registerStore({
-        id: 'team-context',
-        localPath: storeRoot,
-        globalDataDir: getGlobalDataDir({ env }),
-      });
+    const lookup = await run(['lifecycle', 'actions', '--at', 'change.apply.before', '--json'], pointerRepo);
+    expect(lookup.exitCode).toBe(1);
+    expect(json(lookup)).not.toHaveProperty('actions');
+    expect(json(lookup).status[0].code).toBe('stores_not_supported');
 
-      pointerRepo = path.join(tempDir, 'app-repo');
-      fs.mkdirSync(getToolDir(pointerRepo), { recursive: true });
-      fs.writeFileSync(getConfigFile(pointerRepo), 'store: team-context\n');
-    });
+    const create = await run(['instructions', 'create', '--json'], pointerRepo);
+    expect(create.exitCode).toBe(1);
+    expect(json(create).root).toBeNull();
+    expect(json(create)).not.toHaveProperty('lifecycle');
+  });
 
-    it('resolves lifecycle from the store with --store', async () => {
-      const result = await run(
-        ['lifecycle', 'actions', '--at', 'change.apply.completed', '--store', 'team-context', '--json'],
-        tempDir
-      );
-      expect(result.exitCode).toBe(0);
-      expect(json(result).root).toEqual({
-        path: storeRoot,
-        source: 'store',
-        store_id: 'team-context',
-      });
-      expect(json(result).actions.map((a: any) => a.id)).toEqual(['upstream-feedback']);
+  it('resolves the actions of the project from a subfolder', async () => {
+    const project = path.join(tempDir, 'team-context');
+    createOpenSpecRoot(project);
+    writeConfig(project, LIFECYCLE);
+    const nested = path.join(project, 'services', 'api');
+    fs.mkdirSync(nested, { recursive: true });
 
-      const create = await run(['instructions', 'create', '--store', 'team-context', '--json'], tempDir);
-      expect(json(create).lifecycle.before.map((a: any) => a.id)).toEqual(['create-check']);
-      expect(json(create).lifecycle.completed.map((a: any) => a.id)).toEqual(['link-issue', 'upstream-feedback']);
-    });
+    const result = await run(['lifecycle', 'actions', '--at', 'change.apply.completed', '--json'], nested);
 
-    it('resolves lifecycle from the store a pointer repo declares', async () => {
-      const result = await run(['lifecycle', 'actions', '--at', 'change.apply.before', '--json'], pointerRepo);
-      expect(result.exitCode).toBe(0);
-      expect(json(result).root.source).toBe('declared');
-      expect(json(result).actions).toHaveLength(2);
-    });
-
-    it('fails loudly when a pointer-only repo config sets lifecycle', async () => {
-      fs.writeFileSync(
-        getConfigFile(pointerRepo),
-        `store: team-context\n${LIFECYCLE}`
-      );
-
-      const lookup = await run(['lifecycle', 'actions', '--at', 'change.apply.before', '--json'], pointerRepo);
-      expect(lookup.exitCode).toBe(1);
-      expect(json(lookup)).not.toHaveProperty('actions');
-      expect(json(lookup).status[0].message).toContain("only points at store 'team-context'");
-
-      const create = await run(['instructions', 'create', '--json'], pointerRepo);
-      expect(create.exitCode).toBe(0);
-      expect(json(create)).not.toHaveProperty('lifecycle');
-      expect(json(create).lifecycleError.issues[0]).toContain("only points at store 'team-context'");
-
-      const explicit = await run(['lifecycle', 'actions', '--store', 'team-context'], pointerRepo);
-      expect(explicit.exitCode).toBe(1);
-      expect(explicit.stderr).toContain('--store team-context');
-    });
-
-    it('resolves the store but fails loudly when a pointer-only repo has a broken lifecycle alias', async () => {
-      fs.writeFileSync(
-        getConfigFile(pointerRepo),
-        `store: team-context\n${UNRESOLVED_ALIAS}`
-      );
-
-      const lookup = await run(['lifecycle', 'actions', '--json'], pointerRepo);
-      expect(lookup.exitCode).toBe(1);
-      expect(json(lookup).status[0].message).toContain("only points at store 'team-context'");
-
-      // The store pointer itself still resolves: the error names the store root's config.
-      expect(json(lookup).status[0].message).toContain(storeRoot);
-      const list = await run(['list', '--json'], pointerRepo);
-      expect(list.exitCode).toBe(0);
-    });
+    expect(result.exitCode).toBe(0);
+    expect(json(result).root).toEqual({ path: project, source: 'nearest' });
+    expect(json(result).actions.map((a: any) => a.id)).toEqual(['upstream-feedback']);
   });
 });

@@ -8,8 +8,35 @@
 // included, exactly as git records and prints them. A directory entry has no
 // trailing slash and covers everything inside it.
 export const FORK_REMOVED_PATHS = Object.freeze([
+  // The documentation site.
   'website',
   'test/website-preview.test.ts',
+  // Stores: their code, their pages and their tests ("No stores" in FORK.md).
+  'src/core/store',
+  'src/commands/store.ts',
+  'src/cli/commands/store.ts',
+  'src/core/relationship-health.ts',
+  'src/core/working-set.ts',
+  'src/commands/shared-gather.ts',
+  'docs-lab/multi-repo/stores.md',
+  'docs-lab/reference/configuration/stores.md',
+  'test/core/store',
+  'test/core/relationship-health.test.ts',
+  'test/core/working-set.test.ts',
+  'test/cli-e2e/store-lifecycle.test.ts',
+  'test/cli-e2e/view-store-resolution.test.ts',
+  'test/commands/store.test.ts',
+  'test/commands/store-action-context.test.ts',
+  'test/commands/store-git.test.ts',
+  'test/commands/store-phantom-root.test.ts',
+  'test/commands/store-references.test.ts',
+  'test/commands/store-remote.test.ts',
+  'test/commands/store-remove-nested.test.ts',
+  'test/commands/store-root-selection.test.ts',
+  'test/commands/store-setup-no-init-git.test.ts',
+  'test/commands/dedicated-store-checkout.test.ts',
+  'test/commands/declared-store-fallback.test.ts',
+  'test/commands/global-default-store.test.ts',
 ]);
 
 /**

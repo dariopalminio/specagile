@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { getGlobalDataDir } from '../global-config.js';
 import { RELATIVE_CONFIG_FILE } from '../fork/layout.js';
-import { repoNameFromGitUrl } from '../store/git.js';
+import { repoNameFromGitUrl } from '../fork/git-env.js';
 import { PresetError } from './errors.js';
 import { downloadCommit, findLatestCommit, GIT_TIME_LIMIT_MS, GitError } from './git.js';
 

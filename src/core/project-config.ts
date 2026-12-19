@@ -1,15 +1,16 @@
-import { existsSync, readFileSync, statSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import path from 'path';
 import { isMap, isScalar, isSeq, parseDocument, type Document, type Pair } from 'yaml';
 import { z } from 'zod';
 
-import { getStoreMetadataPath } from './store/foundation.js';
 import {
   RELATIVE_CONFIG_FILE,
   getChangesDir,
   getConfigFilePaths,
   getSpecsDir,
+  isPlanningDirectory,
 } from './fork/layout.js';
+import { findRemovedStoreKeys, type RemovedStoreKey } from './fork/removed-stores.js';
 
 export const OPERATION_IDS = ['apply', 'archive'] as const;
 export type OperationId = (typeof OPERATION_IDS)[number];
@@ -69,25 +70,6 @@ export const ProjectConfigSchema = z.object({
     .optional()
     .describe('Per-operation advisory guidance'),
 
-  // Note: the `references` field (id strings or {id, remote} maps) is
-  // deliberately absent here — readProjectConfig parses and normalizes
-  // it by hand (see DeclarationEntry below); a schema entry nothing
-  // parses would only drift from the real behavior.
-
-  // Optional: the declared default store. Only consulted by root
-  // resolution when this root's tool folder is config-only (no specs/
-  // or changes/); a fallback, never an override.
-  // `store: <id>` uses the registered (shared) checkout. The map form can
-  // ask for a checkout dedicated to this project directory. Root resolution
-  // parses this strictly through readStorePointer.
-  store: z
-    .union([
-      z.string(),
-      z.object({ id: z.string(), checkout: z.enum(['shared', 'dedicated']).optional() }).strict(),
-    ])
-    .optional()
-    .describe('Store used as the OpenSpec root when no local planning shape exists: an id, or { id, checkout }'),
-
   // Optional: GitHub Copilot integration preferences. `cloudAgent` is the
   // opt-in for generating the Copilot cloud coding-agent files (a GitHub
   // Actions workflow + agent file); absent means "not yet decided".
@@ -107,16 +89,7 @@ export const ProjectConfigSchema = z.object({
     .describe('Where this project keeps its OpenSpec skills'),
 });
 
-/** Normalized in-memory shape of a referenced store declaration. */
-export interface DeclarationEntry {
-  id: string;
-  /** Clone source rendered into onboarding fixes. */
-  remote?: string;
-}
-
-export type ProjectConfig = z.infer<typeof ProjectConfigSchema> & {
-  references?: DeclarationEntry[];
-};
+export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 
 export interface OperationInputs {
   context?: string;
@@ -202,69 +175,6 @@ function parseOperations(raw: unknown, warn: Warn): OperationsConfig | undefined
   return Object.keys(operations).length > 0 ? operations : undefined;
 }
 
-/**
- * Parser for `references:` declarations: string entries or
- * {id, remote} maps, normalized to DeclarationEntry[]. Dedup keys on
- * id and keeps the first position; the first entry carrying a remote
- * supplies it (a later duplicate fills a missing remote, never
- * overrides). Invalid entries drop with a warning like other resilient
- * fields; returns undefined when the field is absent or normalizes to
- * empty.
- */
-function parseDeclarationList(raw: unknown): DeclarationEntry[] | undefined {
-  const fieldName = 'references';
-  if (raw === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(raw)) {
-    console.warn(`Invalid '${fieldName}' field in config (must be an array of store ids)`);
-    return undefined;
-  }
-
-  const byId = new Map<string, DeclarationEntry>();
-  let droppedEntries = false;
-  let droppedRemotes = false;
-
-  for (const entry of raw) {
-    let declaration: DeclarationEntry | null = null;
-    if (typeof entry === 'string') {
-      declaration = { id: entry };
-    } else if (entry && typeof entry === 'object' && !Array.isArray(entry)) {
-      const candidate = entry as Record<string, unknown>;
-      if (typeof candidate.id === 'string') {
-        declaration = { id: candidate.id };
-        if (typeof candidate.remote === 'string' && candidate.remote.length > 0) {
-          declaration.remote = candidate.remote;
-        } else if (candidate.remote !== undefined) {
-          droppedRemotes = true; // remote dropped, id kept
-        }
-      }
-    }
-
-    if (!declaration) {
-      droppedEntries = true;
-      continue;
-    }
-
-    const existing = byId.get(declaration.id);
-    if (!existing) {
-      byId.set(declaration.id, declaration);
-    } else if (existing.remote === undefined && declaration.remote !== undefined) {
-      existing.remote = declaration.remote;
-    }
-  }
-
-  if (droppedEntries) {
-    console.warn(`Some '${fieldName}' entries are invalid, ignoring them`);
-  }
-  if (droppedRemotes) {
-    console.warn(
-      `Some '${fieldName}' remotes are not non-empty strings; the ids are kept without a clone source`
-    );
-  }
-  return byId.size > 0 ? [...byId.values()] : undefined;
-}
-
 /** The top-level `lifecycle` entries of a parsed config, in file order. */
 export function topLevelLifecyclePairs(doc: Document): Pair[] {
   if (!isMap(doc.contents)) {
@@ -314,7 +224,7 @@ export function parseConfigYaml(content: string): any {
   return doc.toJS();
 }
 
-export const MAX_CONTEXT_SIZE = 50 * 1024; // 50KB hard limit, shared with the references index
+export const MAX_CONTEXT_SIZE = 50 * 1024; // 50KB hard limit
 
 /**
  * Build the warning for an artifact whose `rules:` list is not an array of
@@ -492,24 +402,6 @@ export function readProjectConfig(projectRoot: string): ProjectConfig | null {
 
     const config: Partial<ProjectConfig> = parseSettings(raw, (message) => console.warn(message));
 
-    const references = parseDeclarationList(raw.references);
-    if (references) {
-      config.references = references;
-    }
-
-    // Parse store pointer field: an id or a valid map, or dropped with a warning.
-    // (Root resolution does NOT use this parse — it uses readStorePointer
-    // below, which errors on malformed pointers instead of dropping.)
-    if (raw.store !== undefined) {
-      if (parseStoreDeclaration(raw.store).kind === 'ok') {
-        config.store = raw.store as ProjectConfig['store'];
-      } else {
-        console.warn(
-          `Warning: ignoring invalid store: field in ${configPathForWarnings(projectRoot)} (must be a store id, or a map with id and checkout).`
-        );
-      }
-    }
-
     // Parse githubCopilot preferences (only cloudAgent is recognized today).
     if (raw.githubCopilot !== undefined) {
       if (
@@ -682,125 +574,32 @@ export function suggestSchemas(
 }
 
 // -----------------------------------------------------------------------------
-// Store pointer (declared default store)
+// The config file, and what the folder around it holds
 // -----------------------------------------------------------------------------
 
-export type StoreCheckoutMode = 'shared' | 'dedicated';
-export type StorePointerMalformed = 'unparseable' | 'non_string' | 'invalid_map';
-
-export interface StorePointerRead {
-  /** The declared store id, when present and valid. */
-  value?: string;
-  /** Set when the pointer cannot be trusted: the config file could not be
-   * read as YAML, or the store key is present but is neither an id nor a
-   * valid map. An empty or comments-only config is NOT malformed - it simply
-   * has no pointer. */
-  malformed?: StorePointerMalformed;
-  /**
-   * Which checkout of the declared store this project uses. `dedicated`
-   * requires a binding for this project directory (see store/binding.ts).
-   * Absent means `shared`: the globally registered checkout.
-   */
-  checkout?: StoreCheckoutMode;
-  /** Absolute path of the config file actually read, or null when none exists. */
+/**
+ * SpecAgile: the keys stores left in a project's config, read without
+ * warnings. A config that is not valid YAML has none: `readProjectConfig`
+ * warns about it and `validate` reports it. See src/core/fork/removed-stores.ts.
+ */
+export function readRemovedStoreKeys(projectRoot: string): {
   filePath: string | null;
-}
-
-export type StoreDeclaration =
-  | { kind: 'ok'; id: string; checkout?: StoreCheckoutMode }
-  | { kind: 'non_string' }
-  | { kind: 'invalid_map' };
-
-/**
- * The two shapes of `store:`. A plain id means the registered checkout. The
- * map form keeps store settings under `store:`, and a CLI that predates it
- * refuses the map instead of quietly using the shared checkout. Strict: an
- * unknown key or value is an error, never a default.
- */
-export function parseStoreDeclaration(value: unknown): StoreDeclaration {
-  if (typeof value === 'string') {
-    return { kind: 'ok', id: value };
+  keys: RemovedStoreKey[];
+} {
+  const filePath = resolveConfigFilePath(projectRoot);
+  if (filePath === null) {
+    return { filePath, keys: [] };
   }
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { kind: 'non_string' };
-  }
-  const { id, checkout, ...unknown } = value as Record<string, unknown>;
-  if (
-    typeof id !== 'string' ||
-    Object.keys(unknown).length > 0 ||
-    (checkout !== undefined && checkout !== 'shared' && checkout !== 'dedicated')
-  ) {
-    return { kind: 'invalid_map' };
-  }
-  return { kind: 'ok', id, ...(checkout ? { checkout } : {}) };
-}
-
-/**
- * Warning-silent targeted read of the `store:` pointer. Used by root
- * resolution (which must not re-emit the resilient parser's field
- * warnings) and by `openspec init`'s pointer guard. Unlike
- * `readProjectConfig`, a malformed value is REPORTED, not dropped —
- * a dropped pointer would silently flip where work lands.
- */
-export function readStorePointer(projectRoot: string): StorePointerRead {
-  const configPath = resolveConfigFilePath(projectRoot);
-  if (configPath === null) {
-    return { filePath: null };
-  }
-
   try {
-    const raw = parseConfigYaml(readFileSync(configPath, 'utf-8'));
-    // Empty, comments-only, or non-mapping configs carry no pointer;
-    // they are imperfect, not malformed (readProjectConfig owns the
-    // field warnings for those).
-    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-      return { filePath: configPath };
-    }
-    const value = (raw as Record<string, unknown>).store;
-    if (value === undefined) {
-      return { filePath: configPath };
-    }
-    const declaration = parseStoreDeclaration(value);
-    if (declaration.kind !== 'ok') {
-      return { malformed: declaration.kind, filePath: configPath };
-    }
-    return {
-      value: declaration.id,
-      ...(declaration.checkout ? { checkout: declaration.checkout } : {}),
-      filePath: configPath,
-    };
+    return { filePath, keys: findRemovedStoreKeys(parseConfigYaml(readFileSync(filePath, 'utf-8'))) };
   } catch {
-    return { malformed: 'unparseable', filePath: configPath };
+    return { filePath, keys: [] };
   }
 }
 
-/** Shared .yaml/.yml probe used by readProjectConfig and readStorePointer. */
+/** Shared .yaml/.yml probe used by every reader of the config. */
 export function resolveConfigFilePath(projectRoot: string): string | null {
   return getConfigFilePaths(projectRoot).find((candidate) => existsSync(candidate)) ?? null;
-}
-
-/** Human rendering of a malformed pointer reason, shared by every surface. */
-export function storePointerProblem(reason: StorePointerMalformed): string {
-  switch (reason) {
-    case 'unparseable':
-      return 'the config file could not be read as YAML';
-    case 'non_string':
-      return 'the store key must be a store id, or a map with id and checkout';
-    case 'invalid_map':
-      return "a store map needs an id, and may only add checkout set to 'shared' or 'dedicated'";
-  }
-}
-
-/** The edit that repairs a malformed pointer, shared by every surface. */
-export function storePointerFix(reason: StorePointerMalformed, filePath: string): string {
-  switch (reason) {
-    case 'unparseable':
-      return `Fix the YAML syntax in ${filePath}.`;
-    case 'non_string':
-      return `Edit ${filePath} so the store key is a registered store id, or remove it.`;
-    case 'invalid_map':
-      return `Edit ${filePath} so store is an id, or a map with id and an optional checkout ('shared' or 'dedicated').`;
-  }
 }
 
 export interface OpenSpecDirClassification {
@@ -809,34 +608,22 @@ export interface OpenSpecDirClassification {
    * that is not itself a store root.
    */
   hasPlanningShape: boolean;
-  pointer: StorePointerRead;
+  /** SpecAgile: the keys stores left in the root's config. */
+  removedStoreKeys: ReturnType<typeof readRemovedStoreKeys>;
 }
 
 /**
- * One classification for "real root vs config-only pointer dir", shared
- * by root resolution and the init pointer guard so they can never
- * disagree (slice 3.2).
+ * One classification for "real root vs config-only dir", shared by root
+ * resolution and the init guard so they can never disagree (slice 3.2).
  *
- * A specs/ or changes/ directory carrying store metadata is a store at
- * the recommended `~/openspec/<id>` layout whose id is `specs` or
- * `changes`, not planning content of the directory above it. Counting it
- * would make $HOME the phantom root the qualifying walk exists to prevent.
+ * A specs/ or changes/ directory carrying store metadata is one of OpenSpec's
+ * stores, not planning content of the directory above it (isPlanningDirectory,
+ * src/core/fork/layout.ts).
  */
 export function classifyOpenSpecDir(projectRoot: string): OpenSpecDirClassification {
-  const hasPlanningShape =
-    isPlanningDirectorySync(getSpecsDir(projectRoot)) ||
-    isPlanningDirectorySync(getChangesDir(projectRoot));
-  return { hasPlanningShape, pointer: readStorePointer(projectRoot) };
-}
-
-function isPlanningDirectorySync(candidatePath: string): boolean {
-  return isDirectorySync(candidatePath) && !existsSync(getStoreMetadataPath(candidatePath));
-}
-
-function isDirectorySync(candidatePath: string): boolean {
-  try {
-    return statSync(candidatePath).isDirectory();
-  } catch {
-    return false;
-  }
+  return {
+    hasPlanningShape:
+      isPlanningDirectory(getSpecsDir(projectRoot)) || isPlanningDirectory(getChangesDir(projectRoot)),
+    removedStoreKeys: readRemovedStoreKeys(projectRoot),
+  };
 }

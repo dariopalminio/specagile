@@ -2,7 +2,7 @@ import * as nodeFs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { FileSystemUtils } from '../utils/file-system.js';
-import { StoreError } from './store/errors.js';
+import { StoreError } from './fork/diagnostics.js';
 
 const fs = nodeFs.promises;
 

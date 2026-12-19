@@ -284,7 +284,7 @@ describe('the layout in generated text', () => {
     const untouched = [
       '.agents/skills/.openspec-target',
       '<store>/.openspec-store/store.yaml',
-      'specagile store setup team --path ~/openspec/team',
+      'A store of OpenSpec is often at ~/openspec/team',
       'npm install -g @fission-ai/openspec@latest',
     ];
     for (const text of untouched) {

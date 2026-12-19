@@ -140,13 +140,13 @@ Your AI writes these; you review the plan before any code is written.
 
 Solo, SpecAgile keeps you and your AI honest on a single repo. On a team, the hard part moves: a feature spans the API server, the web app, and a shared library; requirements are owned by one team and consumed by others; planning starts before any code exists.
 
-**[Stores](docs-lab/multi-repo/stores.md)** let you keep planning in a repo of its own. The same shape you already know (`specs/` and `changes/`), shared by `git push` like anything else. One source of truth your whole team and every coding agent can read, across every repo.
+**Plan where the work comes together.** In a monorepo, the planning sits at the root and every package uses it. With several repositories, put them in a *metarepo*: one repository holds `specs/` and `changes/`, your code repos are cloned inside it, and every command run in them finds that planning. It is shared by `git push` like anything else.
 
 - **Cross-repo features** — one change, one plan, even when the code lands in three repos.
-- **Shared requirements** — a platform team owns the specs; product teams reference them read-only, right where their coding agent can read them. No drifting wiki.
-- **Plan before code** — capture the plan in the store now; the code repos catch up later.
+- **Shared requirements** — one set of specs your whole team and every coding agent can read, right where they work. No drifting wiki.
+- **Plan before code** — capture the plan now; the code repos catch up later.
 
-> Stores are in **beta**. Start with the [Stores guide](docs-lab/multi-repo/stores.md).
+> [Plan for several packages or repositories](docs-lab/start/setup.md#plan-for-several-packages-or-repositories) shows the setup. Coming from stores, which SpecAgile had up to 7.2? See [Move off stores](docs-lab/help/move-off-stores.md).
 
 ## Quick Start
 
@@ -203,7 +203,7 @@ Start with the SpecAgile guides in this repository:
 → **[CLI](docs-lab/reference/cli.md)**: terminal reference<br>
 → **[Supported tools](docs-lab/reference/supported-tools.md)**: tool integrations and install paths<br>
 → **[Customize](docs-lab/customize/overview.md)**: profiles, project config, and schemas<br>
-→ **[Stores](docs-lab/multi-repo/stores.md)**: plan in a separate repo, shared across your team (beta)
+→ **[Worksets](docs-lab/multi-repo/worksets.md)**: open several repos together, so your agent sees them all (beta)
 
 ## Why SpecAgile?
 

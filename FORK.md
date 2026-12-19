@@ -8,6 +8,31 @@ This repository is a fork of [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 |---|---|
 | `website` | Upstream's documentation site. This fork does not publish it. |
 | `test/website-preview.test.ts` | Tests the site's preview script, so it cannot run without the site. |
+| `src/core/store` | The stores: registry, setup, bindings, Git checks. See [No stores](#no-stores). |
+| `src/commands/store.ts` | The `store` command. See [No stores](#no-stores). |
+| `src/cli/commands/store.ts` | Registers the `store` command. See [No stores](#no-stores). |
+| `src/core/relationship-health.ts` | The health of a store and of the referenced ones. See [No stores](#no-stores). |
+| `src/core/working-set.ts` | The root with its referenced stores, for `context`. See [No stores](#no-stores). |
+| `src/commands/shared-gather.ts` | Gathers store data for `context` and `doctor`. See [No stores](#no-stores). |
+| `docs-lab/multi-repo/stores.md` | The stores guide. See [No stores](#no-stores). |
+| `docs-lab/reference/configuration/stores.md` | The files behind stores. See [No stores](#no-stores). |
+| `test/core/store` | Tests of the stores. See [No stores](#no-stores). |
+| `test/core/relationship-health.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/core/working-set.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/cli-e2e/store-lifecycle.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/cli-e2e/view-store-resolution.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-action-context.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-git.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-phantom-root.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-references.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-remote.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-remove-nested.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-root-selection.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/store-setup-no-init-git.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/dedicated-store-checkout.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/declared-store-fallback.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `test/commands/global-default-store.test.ts` | Tests of the stores. See [No stores](#no-stores). |
 
 The list lives in [`scripts/fork/removed-paths.mjs`](scripts/fork/removed-paths.mjs) (`FORK_REMOVED_PATHS`). `test/fork/fork-docs.test.ts` fails if an entry is missing from this table, or if any removed path is tracked again.
 
@@ -17,6 +42,8 @@ These upstream files were edited only so the suite and CI work without the site.
 - `.github/workflows/ci.yml`: the preview test is no longer listed in the `docs` job.
 - `.github/workflows/security.yml`: the site audit step and the `website-lockfile` job are removed.
 - `.github/dependabot.yml`: the npm updates for the site are removed.
+
+The files edited because the fork has no stores are listed in [No stores](#no-stores).
 
 ## Syncing with upstream
 
@@ -153,10 +180,9 @@ When a sync changes `router.ts`, regenerate and run `test/core/templates test/co
 
 Upstream 2.3 added lifecycle actions (`lifecycle:` in `config.yaml`, `specagile lifecycle actions`, and the Create, Apply and Archive checkpoints in the skills) and 2.4 presets (`specagile preset add|update|extract`, `presets:` in `config.yaml`, `preset:` in a change's metadata). Both work in SpecAgile as upstream wrote them; the fork only routes their paths and names:
 
-- **Paths**: a project's or store's `specagile/config.yaml` (`getConfigFilePaths`, `RELATIVE_CONFIG_FILE`), a dedicated store checkout's binding in `specagile/.local/` (`getLocalStateDir` in `src/core/store/binding.ts`), downloaded preset collections in SpecAgile's data folder (`getGlobalDataDir()/presets`).
+- **Paths**: a project's `specagile/config.yaml` (`getConfigFilePaths`, `RELATIVE_CONFIG_FILE`), downloaded preset collections in SpecAgile's data folder (`getGlobalDataDir()/presets`).
 - **The metadata file**: `new change` writes `preset:` in `.specagile.yaml`; `loadChangePreset` (`src/utils/change-metadata.ts`) and `preset extract` read the file in force with `getChangeMetadataFile`, so a change still on `.openspec.yaml` keeps its preset. `resolveSchemaForChange` and `resolveChangeSchema` derive the root with `getRootOfChangeDir`.
-- **Messages** name `specagile lifecycle`, `specagile preset`, `specagile store bind|unbind` and `specagile list`; `lifecycle` and `preset` are in `CLI_SUBCOMMANDS`.
-- **`--store` from a former-layout project**: `resolveOpenSpecRoot` (`src/core/root-selection.ts`) now looks for a dedicated binding before the registered checkout. A project still on `openspec/` declares nothing yet, so the `former_layout` error is ignored there and `--store` keeps winning from any directory.
+- **Messages** name `specagile lifecycle`, `specagile preset` and `specagile list`; `lifecycle` and `preset` are in `CLI_SUBCOMMANDS`.
 - **The fork's skills**: `sa-propose`, `sa-implement`, `sa-archive` and `sa-bulk-archive-change` get the checkpoints from upstream's templates. `specify.ts` takes them from `create-checkpoint.ts` as `propose.ts` does: it loads context with `specagile instructions create --json` (falling back to `context --json` on an older CLI), runs `lifecycle.before` before `new change` and `lifecycle.completed` after it, and skips both in edit mode. A preset's schema comes with `new change`, so the check that the schema has a `specs` artifact moves after creation when `instructions create` names a preset. `plan.ts` and `tasks.ts` create no change and run no actions; `sa-audit` inherits verify's "ignore Apply checkpoints".
 
 When a sync changes `create-checkpoint.ts` or the creation steps of `propose.ts`, carry the change into `specify.ts`.
@@ -177,7 +203,7 @@ SpecAgile is the npm package `specagile` (`npm install -g specagile`), version 2
 
 `tasks` came after the rename, so it has no former name: `FORMER_SKILL_NAME_BY_WORKFLOW` has no entry for it (read it through `formerSkillNames`), and a user's own `openspec-tasks` skill is never migrated or reported. Its template still says `openspec-tasks`, like the others; `TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW` lets generation translate that name without making it a former one.
 
-Workflow ids (`apply`, `verify`, …), internal files (`.openspec-target`, `.openspec-store/`), the suggested store location (`~/openspec/<id>`) and "OpenSpec" in prose keep upstream's names. The project's folders do not (see [Project layout](#project-layout)), neither does each change's metadata file (`.specagile.yaml`, where upstream writes `.openspec.yaml`), and neither do the global folders.
+Workflow ids (`apply`, `verify`, …), internal files (`.openspec-target`, and the `.openspec-store/` of a repository that was a store) and "OpenSpec" in prose keep upstream's names. The project's folders do not (see [Project layout](#project-layout)), neither does each change's metadata file (`.specagile.yaml`, where upstream writes `.openspec.yaml`), and neither do the global folders.
 
 **Global folders.** SpecAgile keeps its global config and data in folders named `specagile` (`GLOBAL_FOLDER_NAME`), never in OpenSpec's `openspec` ones:
 
@@ -187,7 +213,7 @@ Workflow ids (`apply`, `verify`, …), internal files (`.openspec-target`, `.ope
 | macOS and Linux | `~/.config/specagile/` | `~/.local/share/specagile/` |
 | Windows | `%APPDATA%\specagile\` (or `AppData\Roaming\specagile\` in the home folder) | `%LOCALAPPDATA%\specagile\` (or `AppData\Local\specagile\`) |
 
-The data folder holds the registered stores, the worksets, the global schemas (`schemas/`), the known projects (`projects.json`) and the global skills lock. SpecAgile does not read, copy or change the `openspec` folders, so `openspec` and `specagile` on one machine share no settings: what one saves never changes what the other installs. A first run starts from the defaults.
+The data folder holds the worksets, the downloaded preset collections, the global schemas (`schemas/`), the known projects (`projects.json`) and the global skills lock. SpecAgile does not read, copy or change the `openspec` folders, so `openspec` and `specagile` on one machine share no settings: what one saves never changes what the other installs. A first run starts from the defaults.
 
 **Environment variables.** SpecAgile reads its settings from `SPECAGILE_*` variables, with the same values and effects as OpenSpec's:
 
@@ -258,7 +284,7 @@ These can conflict when upstream changes the same lines:
 - **Tests**: names in the tests that pin what this version installs; `scripts/parity-hash-shared.mjs` accepts `sa-*` keys. Upstream tests that pin a template's wording on generated text compare it through `withUpstreamIdentity` (`test/helpers/fork-identity.ts`), so their assertions stay as upstream wrote them.
 - **Docs**: `README.md`, `docs-lab/` and `skills/README.md` (the page of the folder the skills are installed from), which also name the project layout (see [Project layout](#project-layout)).
 - **Layout**: the source files listed under [Upstream files edited for the layout](#upstream-files-edited-for-the-layout), `src/core/github-copilot/cloud-agent.ts` (2.1's output, translated with `applyForkNames` only, counts as earlier output), and the upstream tests whose fixtures or expected paths now come from `test/helpers/layout.ts`.
-- **Global folders**: `src/core/global-config.ts` (`GLOBAL_CONFIG_DIR_NAME` and `GLOBAL_DATA_DIR_NAME` read `GLOBAL_FOLDER_NAME`) and `src/core/migration.ts` (the early `return null` in `computeProfileMigration`). The upstream tests that named the `openspec` global folder build it with `test/helpers/global-folders.ts` (`global-config`, `global-config.unparseable`, `global-skills`, `known-projects`, `standalone-tip`, `version-check`, `store/foundation`, `store/registry`, `artifact-graph/resolver`, `project-skills-vercel`, `released-output-sweep`, `skills-2-0-hardening`, `openers` and `references` in `test/core/`; `artifact-workflow`, `config-edit`, `config`, `context`, `doctor`, `global-default-store`, `profile-handoffs`, `schemas`, `store-root-selection` and `workset` in `test/commands/`; `completion-tip`, `startup-modules`, `store-lifecycle` and `upgrade-from-releases` in `test/cli-e2e/`; `config` and `index` in `test/telemetry/`; and `test/fork/cli-name.test.ts`). `upgrade-from-releases` keeps writing the releases' settings to OpenSpec's folder, and gives SpecAgile the same profile in its own where a case depends on it. The ones that expected a profile migration now expect none: `test/core/migration.test.ts` (one `SpecAgile: no profile is inferred` block), and one case each in `skills-2-0-hardening`, `update-dry-run` and `init`.
+- **Global folders**: `src/core/global-config.ts` (`GLOBAL_CONFIG_DIR_NAME` and `GLOBAL_DATA_DIR_NAME` read `GLOBAL_FOLDER_NAME`) and `src/core/migration.ts` (the early `return null` in `computeProfileMigration`). The upstream tests that named the `openspec` global folder build it with `test/helpers/global-folders.ts` (`global-config`, `global-config.unparseable`, `global-skills`, `known-projects`, `standalone-tip`, `version-check`, `artifact-graph/resolver`, `project-skills-vercel`, `released-output-sweep`, `skills-2-0-hardening` and `openers` in `test/core/`; `artifact-workflow`, `config-edit`, `config`, `profile-handoffs`, `schemas` and `workset` in `test/commands/`; `completion-tip`, `startup-modules` and `upgrade-from-releases` in `test/cli-e2e/`; `config` and `index` in `test/telemetry/`; and `test/fork/cli-name.test.ts`). `upgrade-from-releases` keeps writing the releases' settings to OpenSpec's folder, and gives SpecAgile the same profile in its own where a case depends on it. The ones that expected a profile migration now expect none: `test/core/migration.test.ts` (one `SpecAgile: no profile is inferred` block), and one case each in `skills-2-0-hardening`, `update-dry-run` and `init`.
 - **Welcome screen**: `src/ui/welcome-screen.ts` (the title "Welcome to SpecAgile", the import of the animation and the frame shown when it does not animate, `staticFrame`). The onboard skill's "Welcome to SpecAgile!" is not an edit: `applyProductText` writes it when the skill is generated, and `src/core/templates/workflows/onboard.ts`, `docs/` and the released-output fixtures keep OpenSpec's greeting. The animation is the fork's own [`src/ui/glider-animation.ts`](src/ui/glider-animation.ts): a glider from Conway's Game of Life crossing a 10×10 toroidal field, its frames computed with Life's rules (B3/S23), with the cells that just died drawn dim. Upstream's `src/ui/ascii-patterns.ts` (OpenSpec's logo) is left as upstream wrote it and is no longer imported. Upstream's `cli-init` spec still says "OpenSpec logo" and stays as is. `src/core/init.ts` prints `SPECAGILE_BANNER` in `getSelectedTools`, above the "configured" line and the tool picker, only when the picker is shown, and heads its summary with `PRODUCT_NAME` ("SpecAgile Setup Complete", "SpecAgile Setup Incomplete" when a tool failed) in `displaySuccessMessage`.
 - **Environment variables**: one read or text each, plus the import of `ENV_VAR_NAMES`, in `src/core/init.ts` (`resolveSkillScope` and its error), `src/core/update.ts` (the global skills question), `src/commands/validate.ts`, `src/cli/index.ts` and `src/core/completions/command-registry.ts` (the `--concurrency` description), `src/core/version-check.ts` (`isCheckEnabled` and `rerunUpdateWithUpgradedCli`), `src/telemetry/opt-out.ts`, `src/core/completion-tip.ts`, `src/core/completions/installers/bash-installer.ts` and `zsh-installer.ts`, `src/ui/welcome-screen.ts`, `src/core/openers.ts` and `src/utils/interactive.ts`, and the comments that named the former variables in those files and in `src/core/completions/factory.ts`. `src/commands/install-standalone.ts` reads its four variables with the table and builds the installer's environment in `installerEnv`. The suite's environment (`vitest.config.ts`, `vitest.setup.ts`, `test/helpers/run-cli.ts`, `test/helpers/record-loaded-modules.mjs`) and every test that set a former name use the `SPECAGILE_*` one; so do `flake.nix`, `scripts/binary/install-check.sh`, `smoke.sh` and `e2e.sh`, the "Upgrade from releases" job of `.github/workflows/ci.yml` and the two lines of `binaries.yml` that run `install-check.sh`.
 - **Audit skill**: `src/core/shared/skill-generation.ts` (`allSkillTemplates()` uses `getAuditSkillTemplate()` for `verify`), `src/core/templates/skill-templates.ts` (its export) and `src/commands/config.ts` (`WORKFLOW_PROMPT_META.verify` reads "Audit change"). See [The audit skill](#the-audit-skill).
@@ -299,7 +325,7 @@ pnpm test -- --run test/fork test/core/templates
 
 ## Project layout
 
-SpecAgile keeps a project's (or a store's) planning in three folders at the root, named for what they hold rather than for the tool:
+SpecAgile keeps a project's planning in three folders at the root, named for what they hold rather than for the tool:
 
 ```
 specs/        living specs: specs/<capability-path>/spec.md
@@ -323,15 +349,15 @@ Upstream's own constants keep their names and take their values from it: `OPENSP
 
 ### How a root is recognized
 
-A folder is a root when it has `specagile/` with a config file, or `specagile/` next to `specs/` or `changes/`; `findRepoPlanningRootSync` (`planning-home.ts`) looks for `specagile/`, and `classifyOpenSpecDir` (`project-config.ts`) reads `specs/` and `changes/` at the root and the config inside `specagile/`. A `specs/` folder alone is never a root: many repos keep tests there. A `specs/` or `changes/` with store metadata is a store at `~/openspec/<id>`, as upstream already handled.
+A folder is a root when it has `specagile/` with a config file, or `specagile/` next to `specs/` or `changes/`; `findRepoPlanningRootSync` (`planning-home.ts`) looks for `specagile/`, and `classifyOpenSpecDir` (`project-config.ts`) reads `specs/` and `changes/` at the root and the config inside `specagile/`. A `specs/` folder alone is never a root: many repos keep tests there. A `specs/` or `changes/` with store metadata is a store of OpenSpec at `~/openspec/<id>`, not planning of the folder above it (`isPlanningDirectory` in `layout.ts`).
 
-The former layout is only detected, never read: `detectFormerLayout` applies upstream's old rule to `openspec/` (a config, or `specs/`/`changes/` without store metadata), so a `~/openspec/` that only holds stores never counts. When the nearest root has only the former layout, the walk stops there and fails with `former_layout` ("Run specagile update"), without looking further up. With `--store`, `store doctor` and `store register`, `inspectOpenSpecRoot` reports `openspec_former_layout` with the store's path.
+The former layout is only detected, never read: `detectFormerLayout` applies upstream's old rule to `openspec/` (a config, or `specs/`/`changes/` without store metadata), so a `~/openspec/` that only holds stores never counts. When the nearest root has only the former layout, the walk stops there and fails with `former_layout` ("Run specagile update"), without looking further up. `inspectOpenSpecRoot` reports it as `openspec_former_layout`, with the path.
 
 Spec link containment (`src/utils/spec-path-containment.ts`) has no container folder to look for any more: the project of a specs root is the first ancestor whose child on the way is `specs` or `changes` and that has a `specagile/` folder.
 
 ### Migration
 
-[`src/core/fork/layout-migration.ts`](src/core/fork/layout-migration.ts) (`migrateFormerLayout`) moves `openspec/specs/` to `specs/`, `openspec/changes/` to `changes/` and every other entry to `specagile/<entry>`, then removes the empty `openspec/`. It checks that `specs/`, `changes/` and `specagile/` are missing or empty before moving anything, moves each entry with one `rename` recorded in a ledger, retries `EPERM`/`EBUSY`/`EACCES` on Windows a few times, and undoes in reverse order when a move still fails. `update` runs it before anything else in `updateProject` (and plans it on the recorder for `--dry-run`); `init` runs it before the store-pointer guard. A root that already has the new layout keeps its `openspec/` untouched, with a warning.
+[`src/core/fork/layout-migration.ts`](src/core/fork/layout-migration.ts) (`migrateFormerLayout`) moves `openspec/specs/` to `specs/`, `openspec/changes/` to `changes/` and every other entry to `specagile/<entry>`, then removes the empty `openspec/`. It checks that `specs/`, `changes/` and `specagile/` are missing or empty before moving anything, moves each entry with one `rename` recorded in a ledger, retries `EPERM`/`EBUSY`/`EACCES` on Windows a few times, and undoes in reverse order when a move still fails. `update` runs it before anything else in `updateProject` (and plans it on the recorder for `--dry-run`); `init` runs it before it checks the config for a `store:` line. A root that already has the new layout keeps its `openspec/` untouched, with a warning.
 
 [`src/core/fork/change-metadata-migration.ts`](src/core/fork/change-metadata-migration.ts) (`migrateChangeMetadata`) then renames each active change's `.openspec.yaml` to `.specagile.yaml`, without changing its content. It looks at each folder directly under `changes/`, leaving out `changes/archive/` and hidden folders (the rule of `getActiveChangeIds`), and only for the exact former name:
 
@@ -342,7 +368,7 @@ Spec link containment (`src/utils/spec-path-containment.ts`) has no container fo
 | missing | either | nothing |
 | the rename still fails after the retries | | kept and reported, with "close it and run specagile update again" |
 
-What it leaves: archived changes keep `.openspec.yaml` (they are history, the CLI still reads them, and renaming them would fill the diff); a change with both files keeps both, because `rename` would replace the destination and the two may differ. It is **not all or nothing**, unlike the layout: a change left with `.openspec.yaml` keeps working through `getChangeMetadataFile`, so a failed rename is reported and the run goes on, with exit code zero. It reuses `LayoutMigrationOps`, `DISK_LAYOUT_OPS`, `planLayoutOps` and `renameWithRetry` from `layout-migration.ts`. `update` runs it inside `migrateLayout`, right after the layout and only once per run, unless the layout is blocked; in `--dry-run` it is planned on the recorder, and its account joins the layout's in the one `layout-migration` note (the recorder keeps one note per code). `init` runs it after the layout block, before the global skills branch. The root is the folder `update` or `init` runs on, a store's included; a project that points at a store has no `changes/` of its own, so nothing happens there.
+What it leaves: archived changes keep `.openspec.yaml` (they are history, the CLI still reads them, and renaming them would fill the diff); a change with both files keeps both, because `rename` would replace the destination and the two may differ. It is **not all or nothing**, unlike the layout: a change left with `.openspec.yaml` keeps working through `getChangeMetadataFile`, so a failed rename is reported and the run goes on, with exit code zero. It reuses `LayoutMigrationOps`, `DISK_LAYOUT_OPS`, `planLayoutOps` and `renameWithRetry` from `layout-migration.ts`. `update` runs it inside `migrateLayout`, right after the layout and only once per run, unless the layout is blocked; in `--dry-run` it is planned on the recorder, and its account joins the layout's in the one `layout-migration` note (the recorder keeps one note per code). `init` runs it after the layout block, before the global skills branch. The root is the folder `update` or `init` runs on.
 
 This repository still keeps `openspec/` (it is operated with upstream's CLI, and every sync writes there), so `specagile update` and `specagile init` are never run at its root (see AGENTS.md).
 
@@ -350,19 +376,71 @@ This repository still keeps `openspec/` (it is operated with upstream's CLI, and
 
 - **Root and config resolution**: `src/core/project-dir.ts`, `openspec-root.ts`, `planning-home.ts`, `root-selection.ts`, `project-config.ts`, `artifact-graph/resolver.ts`, `artifact-graph/instruction-loader.ts`.
 - **Commands and readers**: `src/commands/` (`change.ts`, `spec.ts`, `schema.ts`, `shared-gather.ts`, `doctor.ts`, `validate.ts`, `workflow/shared.ts`, `workflow/new-change.ts`), `src/core/` (`list.ts`, `view.ts`, `archive.ts`, `specs-apply.ts`, `references.ts`, `known-projects.ts`, `relationship-health.ts`, `parsers/spec-structure.ts`), `src/utils/` (`item-discovery.ts`, `change-utils.ts`, `nested-change.ts`, `change-metadata.ts`, `spec-path-containment.ts`) and `src/cli/index.ts` (the implicit root of `list`).
-- **Writers**: `src/core/init.ts`, `update.ts`, `update-plan.ts` (the `layout-migration` note), `legacy-cleanup.ts`, `store/operations.ts`, `project-skills-scope.ts`, `github-copilot/cloud-agent.ts`.
+- **Writers**: `src/core/init.ts`, `update.ts`, `update-plan.ts` (the `layout-migration` note), `legacy-cleanup.ts`, `project-skills-scope.ts`, `github-copilot/cloud-agent.ts`.
 - **Change metadata file** (`.specagile.yaml`): the readers, through `getChangeMetadataFile`, in `src/utils/change-metadata.ts` (`METADATA_FILENAME` takes `CHANGE_METADATA_FILE_NAME`; `readUnknownChangeMetadataKeys`, `readChangeMetadata`, `readBooleanMarker`), `src/core/archive.ts` (the two reads of the retirement authorization), `src/commands/workflow/instructions.ts` (the no-deltas warning) and `src/utils/nested-change.ts` (`CHANGE_ROOT_MARKERS` takes both names); the `metadataPath` of `src/commands/workflow/new-change.ts`; the messages that name the file, with `CHANGE_METADATA_FILE_NAME`, in `src/commands/change.ts`, `src/commands/validate.ts`, `src/commands/workflow/instructions.ts`, `src/core/artifact-graph/instruction-loader.ts` and `src/core/validation/constants.ts`; and the calls to the migration in `src/core/init.ts` and `src/core/update.ts`. Upstream's comments still say `.openspec.yaml`.
 - **Tests**: fixtures build their paths with `test/helpers/layout.ts` (and `createOpenSpecRoot` in `openspec-fixtures.ts`); the ones that build the former layout on purpose use `createFormerLayout`.
 
 ### When a sync touches the layout
 
-- **A new path built by hand** (`path.join(root, 'openspec', …)` or a message with `openspec/…`): `test/fork/layout.test.ts` lists it. Build it with `layout.ts`, or add the text to its allow list with the reason when it is not the project layout (a tool's command folder, the store location `~/openspec/<id>`, an owner tag).
+- **A new path built by hand** (`path.join(root, 'openspec', …)` or a message with `openspec/…`): `test/fork/layout.test.ts` lists it. Build it with `layout.ts`, or add the text to its allow list with the reason when it is not the project layout (a tool's command folder, an owner tag).
 - **A conflict in a line edited for the layout**: keep upstream's change, then route the path through `layout.ts` again.
 - **A new fixture under `openspec/`** in an upstream test: build it with `test/helpers/layout.ts`.
 - **A new message that names `.openspec.yaml`** in `src/`: `test/fork/change-metadata-guards.test.ts` lists it (comment lines and the skill templates don't count). Name the file with `CHANGE_METADATA_FILE_NAME` from `layout.ts`, never from `change-metadata.ts`, which would load `yaml` and `zod` into modules that don't load them now (`test/cli-e2e/startup-modules.test.ts`).
 - **A new read of a change's metadata** (`path.join(changeDir, METADATA_FILENAME)`, or any new use of `METADATA_FILENAME`): the same test lists it, because it would miss every change that still has `.openspec.yaml`. Read the file with `getChangeMetadataFile(changeDir)`. A new write of a new change's file goes into the test's `ALLOWED_USES`, with the reason.
 - **A conflict in a line edited for the metadata file**: keep upstream's change, then read through `getChangeMetadataFile` or name the file with `CHANGE_METADATA_FILE_NAME` again.
 - **An upstream test that pins the created file or a message**: take the name from `test/helpers/layout.ts` (`CHANGE_METADATA_FILE_NAME`). A fixture that writes `.openspec.yaml` stays as upstream wrote it: the CLI still reads it.
+
+## No stores
+
+Upstream's stores are planning repositories registered on each machine by an id, for repositories that don't share a folder. SpecAgile is for monorepos and metarepos, where the repository that contains the others already versions the planning, so the fork removed them in 8.0.0. A command plans in the nearest root, from the current folder up, whatever Git repositories are in between. `docs-lab/help/move-off-stores.md` tells users how to move.
+
+Unlike telemetry and the standalone install, which stay in the tree unused, the code is gone: root resolution went through the registry, the bindings and the pointers, and hiding the command would have left a `store:` or a `defaultStore` deciding where work is written.
+
+### What is left, and where
+
+- [`src/core/fork/removed-stores.ts`](src/core/fork/removed-stores.ts) is the only module that knows `specagile store`, `--store`, `--store-path`, `store:`, `references:` and `defaultStore`. Where one of them used to decide where work is written, the command stops with `stores_not_supported`; otherwise the key is ignored with a warning, which `doctor` repeats (`config_store_ignored`, `config_references_ignored`). The twelve commands that accepted `--store` still parse it, hidden, through `addRemovedStoreOptions`.
+- [`src/core/fork/store-text.ts`](src/core/fork/store-text.ts) takes the stores out of upstream's skill templates when skills are generated, before the fork's identity is applied. The templates are not edited. `getSkillTemplatesWithStoreText` gives them as upstream writes them, which `former-skills.ts` needs to recognize an unedited `openspec-*` skill.
+- `.openspec-store/` is still recognized (`STORE_METADATA_FILE`, `isPlanningDirectory` in `layout.ts`), so a home folder with OpenSpec's stores in `~/openspec/` is not taken for a project. SpecAgile never writes it.
+- The `initiative: { store, id }` field of a change's metadata stays valid: no command reads it, and rejecting it would break archived changes.
+
+Some upstream code that other features use moved to `src/core/fork/`, with upstream's names, so each file that uses it differs only in its import line:
+
+| Symbols | From | To |
+|---|---|---|
+| `StoreError`, `StoreDiagnostic`, `makeStoreDiagnostic` | `store/errors.ts` | `fork/diagnostics.ts` |
+| `envWithoutGitRepoLocation`, `repoNameFromGitUrl` | `store/git.ts` | `fork/git-env.ts` |
+| `expandUserPath` | `store/operations.ts` | `fork/user-path.ts` |
+
+### Upstream files edited, and how to resolve a conflict
+
+Keep the fork's side of the lines about stores, and take the rest of upstream's change.
+
+- `src/core/root-selection.ts`: the resolver has two sources, `nearest` and `implicit`. Gone: `withStoreFlag` (each use is now the command alone), `isStoreSelectedRoot` (its store branch goes), `emitStoreRootBanner`, `findDeclaringProjectRoot`, `storeId`, `bindingPath` and the `recovery` of a diagnostic.
+- `src/core/project-config.ts`: no `store` or `references` in the schema, and no `readStorePointer`. `readRemovedStoreKeys` is the fork's.
+- `src/core/init.ts`: no integrations-only mode (`integrationsOnly`); `checkRemovedStoreKeys` stops a repo that only points to a store.
+- `src/cli/index.ts`, `src/cli/commands/context.ts` and `doctor.ts`: `addRemovedStoreOptions` in place of `--store`, and the hidden `store` command.
+- `src/commands/context.ts` and `doctor.ts`: rewritten for one root. Take upstream's change only if it is about the root.
+- `src/core/references.ts`: only the text guards (`sanitizeInline`, `escapeEnvelopeTags`, `escapeEnvelopeAttribute`).
+- Store branches or options removed: `src/core/archive.ts`, `lifecycle.ts`, `presets/project.ts`, `change-status-policy.ts`, `artifact-graph/instruction-loader.ts`, `openspec-root.ts`, `config-schema.ts`, `global-config.ts`, `index.ts`, `completions/command-registry.ts` and `shared-flags.ts`; `src/commands/show.ts`, `validate.ts`, `lifecycle.ts` and `workflow/` (`status`, `new-change`, `instructions`, `shared`).
+- `schemas/spec-driven/schema.yaml`, and the page that quotes it, `docs-lab/reference/schemas/spec-driven/index.md`.
+- Import line only: `src/core/file-state.ts`, `openers.ts`, `worksets.ts`, `presets/git.ts`, `presets/download.ts`; `src/commands/shared-output.ts`, `workset.ts`, `workset-input.ts`, `workset-prompts.ts`; `src/cli/commands/workset.ts`.
+- Tests that used stores in shared files: `git log --stat` of the change lists them. Case by case: drop a new store case, keep the rest.
+
+### On each sync
+
+1. A removed file upstream changed stays out on its own. A fix in one of the three files the fork copied from does too, and nothing warns about it, so look at them and carry the fix to `src/core/fork/`:
+
+   ```bash
+   git diff <previous-tag> <new-tag> -- src/core/store/git.ts src/core/store/errors.ts src/core/store/operations.ts
+   ```
+
+2. Run `pnpm exec vitest run test/fork/no-stores.test.ts`. It fails when a template's store text changed (update the entry in `store-text.ts`), when a skill or a schema names stores again (add an entry), and when `src/` imports a store module or names `--store` or `defaultStore`.
+3. If upstream adds files about stores outside the removed folders, remove them and add them to `FORK_REMOVED_PATHS` and to the table above.
+4. A new upstream feature built on stores needs a decision: leave it out, or adapt it to the nearest root.
+
+### Bringing them back
+
+Revert the commits of the change (`remove-stores`) and take its entries out of `FORK_REMOVED_PATHS` and the table. Users' registries, stores and bindings were never touched, so they work again.
 
 ## Verification record
 
@@ -394,6 +472,9 @@ This repository still keeps `openspec/` (it is operated with upstream's CLI, and
 | Linux (Docker, `node:22-bookworm`) | `rename-env-vars-to-specagile`: install, build, lint, `tsc --noEmit`, the same test folders | ✅ Passed | `38d36ed9` cloned inside the container from the repository mounted read-only, plus the working tree's patch and the new test file, so the checkout has LF line endings as a clone would (no text file with CR outside `test/fixtures/`); unprivileged user `node`, Node 22.23.5, git 2.39.5, pnpm 10.34.5. Install, build, lint and typecheck clean. 6885 tests: 6865 passed, 0 failed, 20 skipped, `binary-installer` included |
 | Release upgrades (Windows) | `rename-env-vars-to-specagile`: `test/cli-e2e/upgrade-from-releases.test.ts` | ✅ Passed | Without `SPECAGILE_RELEASE_UPGRADES` the file is skipped (19 skipped); with `SPECAGILE_RELEASE_UPGRADES=1`, 19 passed, from the cached releases |
 | Windows 11 (local, PowerShell) | `rename-env-vars-to-specagile`: manual check (task 9.3) | ✅ Passed | `node bin/specagile.js` in a temporary folder outside the repo, with `XDG_CONFIG_HOME`/`XDG_DATA_HOME`, home and app-data folders isolated and the faked skills repository (`test/helpers/skill-release.mjs`). With `$env:SPECAGILE_SKILLS_SCOPE = 'everywhere'`, `init --tools claude` exited 1 with `Invalid SPECAGILE_SKILLS_SCOPE "everywhere". Use global or project.`; with it removed and `$env:OPENSPEC_SKILLS_SCOPE = 'everywhere'`, `init --tools claude --scope project` exited 0, installed `sa-*` skills in the project and printed nothing about `OPENSPEC_SKILLS_SCOPE`; `validate --help` described `--concurrency` as `defaults to env SPECAGILE_CONCURRENCY or 6`; with `$env:SPECAGILE_INSTALL_DIR` set to a new folder, `install` printed `SpecAgile has no standalone install. Install or update it with npm:` and `npm install -g specagile@latest`, exited 1 and did not create the folder |
+| Windows 11 (local, PowerShell) | `remove-stores`: `pnpm build`, `pnpm lint`, `tsc --noEmit`, full suite (task 6.1) | ✅ Passed | Working tree on `2bc215b7` (7.2.0), committed to a clone outside the repo, Node 26.13.0, pnpm 10.34.5. Compared with a full run of `2bc215b7` in another clone on the same machine. Before: 5916 tests, 18 failed. After: 5634 tests, 5433 passed, 15 failed, 186 skipped, and every failure is also in the first run: symlinks without the privilege (`resolver` (6), `released-output-sweep` (2), `skill-links` (2), `schema`, `shared-skill-target`, one `update`), `package-install-scripts` and `update-flake-script`. The guards in `test/fork/no-stores.test.ts` fail, as they should, with an entry taken out of `STORE_TEXT_REPLACEMENTS`, with a `--store` added to `src/core/list.ts`, and with the store sources back in the tree |
+| Linux (Docker, `node:22-bookworm`) | `remove-stores`: install, build, lint, `tsc --noEmit`, full suite (task 6.2) | ✅ Passed | The same snapshot, cloned inside the container, so the checkout has LF line endings as a clone would (no text file with CR outside `test/fixtures/`); unprivileged user `node`, Node 22.23.5, git 2.39.5, pnpm 10.34.5. Install, build, lint and typecheck clean. 5634 tests: 5614 passed, 0 failed, 20 skipped |
+| Windows 11 (local, PowerShell) | `remove-stores`: manual check (task 6.3) | ✅ Passed | `node bin/specagile.js` in a temporary folder outside the repo, with home, config, data and app-data folders isolated. In a metarepo with a Git repository inside, `list`, `new change` and `context --json` run from the inner one use the metarepo and leave the inner one empty. 7.2.0, built from `2bc215b7`, made a store, a change in it, a repo with `store: team-plans` and a `defaultStore`. With the new CLI, `new change` and `init --tools claude` stop in that repo and leave `git status` empty, `update` leaves its config, and `defaultStore` stops `new change` outside a project until it is unset. `docs-lab/help/move-off-stores.md` works step by step in both ways, the documented output of `doctor` and `context` matches the real one, the registry and `.openspec-store/store.yaml` keep their content, and 7.2.0 still finds the store afterwards |
 
 CI runs on GitHub Actions for pull requests to `main` and pushes to `main`
 (`.github/workflows/ci.yml`). A branch gets no run until it has a pull request.

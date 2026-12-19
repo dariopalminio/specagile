@@ -1,7 +1,7 @@
 import {
   combineLifecycleConfigs,
   lifecycleHookProblem,
-  readLifecycleConfigForRoot,
+  readLifecycleConfig,
   readPresetLifecycle,
   resolveLifecycleActions,
   toLifecycleError,
@@ -14,7 +14,6 @@ import { linkedPresetNames, loadLinkedPresets } from '../core/presets/project.js
 import {
   resolveRootForCommand,
   toRootOutput,
-  withStoreFlag,
   type ResolvedOpenSpecRoot,
 } from '../core/root-selection.js';
 import { RELATIVE_CONFIG_FILE } from '../core/fork/layout.js';
@@ -91,7 +90,7 @@ function listPresetActions(root: ResolvedOpenSpecRoot, project: LifecycleConfigR
     }
     const combined = combineLifecycleConfigs(preset, read, project);
     if (combined.status === 'invalid') {
-      return [{ name, hooks: [], error: toLifecycleError(combined, root) }];
+      return [{ name, hooks: [], error: toLifecycleError(combined) }];
     }
     const hooks = read.status === 'ok' ? listHooks(read.config) : [];
     return hooks.length > 0 ? [{ name, hooks }] : [];
@@ -147,9 +146,9 @@ export async function lifecycleActionsCommand(options: LifecycleActionsOptions):
     return;
   }
 
-  const read = readLifecycleConfigForRoot(root);
+  const read = readLifecycleConfig(root.path);
   if (read.status === 'invalid') {
-    const { issues, fix } = toLifecycleError(read, root);
+    const { issues, fix } = toLifecycleError(read);
     fail(
       options,
       issues.map((message) => ({
@@ -231,6 +230,6 @@ export async function lifecycleActionsCommand(options: LifecycleActionsOptions):
   printPresetActions(presets, false);
   console.log();
   console.log(
-    `Show one hook with its instructions: ${withStoreFlag(root, 'specagile lifecycle actions --at <hook>')}`
+    'Show one hook with its instructions: specagile lifecycle actions --at <hook>'
   );
 }

@@ -13,6 +13,7 @@ import {
   resolveSchemaForChange,
 } from '../../src/utils/change-metadata.js';
 import { findNestedChangesIn } from '../../src/utils/nested-change.js';
+import { createFormerStore } from '../helpers/former-store.js';
 import { runCLI } from '../helpers/run-cli.js';
 import {
   CHANGE_METADATA_FILE_NAME,
@@ -334,17 +335,12 @@ The system SHALL let a registered user sign in.
     expect(JSON.parse(result.stdout).schemaName).toBe('spec-driven');
   });
 
-  it('status --store uses the schema of .openspec.yaml in a store change', async () => {
-    const storeRoot = path.join(dir, 'stores', 'team');
-    const setup = await runCLI(['store', 'setup', 'team', '--path', storeRoot, '--no-init-git', '--json'], {
-      cwd: dir,
-      env,
-    });
-    expect(setup.exitCode, setup.stderr).toBe(0);
+  it('status uses the schema of .openspec.yaml in a repository that was a store', async () => {
+    const storeRoot = createFormerStore(path.join(dir, 'stores', 'team'), 'team');
     createProject(storeRoot);
     write(getChangeDir(storeRoot, 'add-login', FORMER_CHANGE_METADATA_FILE_NAME), 'schema: my-flow\n');
 
-    const result = await runCLI(['status', '--change', 'add-login', '--store', 'team', '--json'], { cwd: dir, env });
+    const result = await runCLI(['status', '--change', 'add-login', '--json'], { cwd: storeRoot, env });
 
     expect(result.exitCode, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout).schemaName).toBe('my-flow');
@@ -412,17 +408,10 @@ describe('specagile new change', () => {
     expect(result.stdout).not.toContain('.openspec.yaml');
   });
 
-  it('creates .specagile.yaml in the store with --store', async () => {
-    const storeRoot = path.join(dir, 'stores', 'team');
-    const setup = await runCLI(['store', 'setup', 'team', '--path', storeRoot, '--no-init-git', '--json'], {
-      cwd: dir,
-      env,
-    });
-    expect(setup.exitCode, setup.stderr).toBe(0);
-    const outside = path.join(dir, 'outside');
-    fs.mkdirSync(outside, { recursive: true });
+  it('creates .specagile.yaml in a repository that was a store', async () => {
+    const storeRoot = createFormerStore(path.join(dir, 'stores', 'team'), 'team');
 
-    const result = await runCLI(['new', 'change', 'add-login', '--store', 'team'], { cwd: outside, env });
+    const result = await runCLI(['new', 'change', 'add-login'], { cwd: storeRoot, env });
 
     expect(result.exitCode, `${result.stdout}\n${result.stderr}`).toBe(0);
     expect(fs.existsSync(path.join(getChangesDir(storeRoot), 'add-login', '.specagile.yaml'))).toBe(true);

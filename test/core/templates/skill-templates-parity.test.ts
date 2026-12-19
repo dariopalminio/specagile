@@ -43,7 +43,7 @@ import {
   getSkillTemplates,
 } from '../../../src/core/shared/skill-generation.js';
 import { withUpstreamIdentity } from '../../helpers/fork-identity.js';
-import { STORE_SELECTION_GUIDANCE } from '../../../src/core/templates/workflows/store-selection.js';
+import { withoutStoreText } from '../../../src/core/fork/store-text.js';
 import { parseSchema } from '../../../src/core/artifact-graph/schema.js';
 
 /**
@@ -100,29 +100,29 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
   getFeedbackSkillTemplate: 'dabeb5e825b9349abc8156c3e7b8608f27987912a6d9bf47ef29addde6138133',
   getUpdateChangeSkillTemplate: 'cce4fa3fbde0e8620269c227402b4b2bbb6c47a6b446e28336b3512ff61aaffb',
   getOpsxUpdateCommandTemplate: 'fccf064479b2bd1c6dc91c4293486ce807b5e52012334e8925ca5e7fc27d8822',
-  getSpecifySkillTemplate: 'b55a9ec8e3ee7eed3f9afbdda675f0ad8979d099e9388da19e4abb00f9f3af2d',
-  getPlanSkillTemplate: 'bcc83a18ee63e24f1bbb1f1caa8950d3e13b49b75d9df7051646e2eb13e169d3',
-  getTasksSkillTemplate: '5d5a2ba32eb6d71aeb823ad1a73897d346e58e9ccdef566f8d1728ebbfd1dc4c',
+  getSpecifySkillTemplate: 'dfa5a53a4726065eb7797c0eeaa4834032e0cf496ab6482fe047f491e2b51277',
+  getPlanSkillTemplate: 'cba419158ecbf831d7401234fd299222a419ae8211787cfa5387217c7f4fd350',
+  getTasksSkillTemplate: '09630f4aceaff30730513c5c9a1160b39724072c00f29e9f61c1a499f53e867f',
   getAuditSkillTemplate: '0ac11b49d84f3953c03dfc4c6dd9d1fc526be1e14d55e2f7a652b7bc2673296e',
 };
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
-  'sa-explore': 'c6c446b7b701f76346163b017bba323876cc5ff5ac709bac039c92c4ef43d155',
-  'sa-new-change': 'cec8a9dba2b137302226119372b05c3b4b869bf903605008f12bf50e2f256bc5',
-  'sa-continue-change': '324a62da7cbfed3f39b3c887a2aeadf5057989f093956a8f952843a861589a83',
-  'sa-implement': '51d65780e0796b650756cff25326d5121762c4d482152ccdbfb9c1b77e0d6ebd',
-  'sa-ff-change': '0309f61fab43a3ac7755839befde1b157452c06b9bc31e4cc75aaa34a006ceb1',
-  'sa-sync-specs': 'd7953d17024fd396414bb80417d7a8c90bff04facc7ff538366d471ba0bac58d',
-  'sa-archive': 'c323cb2e84192b3ee812a1252f4b264ae6284447b5e237d96e85a86783310cf7',
-  'sa-bulk-archive-change': '3da9836a650efad98db9852ab82f7169a0d57684d9cca06b45a5e244da73fc28',
-  'sa-audit': 'f5fa839d9113dde2c1e823bd2457d76077d7651920f0acc13be44093f4c8a5a5',
-  'sa-onboard': '806f1942fc04d1c1333416f85f2bc6d1c20b4226e2b9feaaf05a8c6092367c06',
-  'sa-propose': '92be02cb443ac518cd69d9deb264217c57938903dd84b52e5b83af4b9f76d416',
-  'sa-update-change': 'f80c981fdad54d80e18cd39ec65438d7f24df78b987256fd6075b680387d2b2e',
-  'sa-specify': '0d96ac8870b23beaa59214bc723d446903c16f0633660c795e8e7185c5a8b68c',
-  'sa-plan': '79e274055baf1c5318ca5c968eaec75bfd2e2576b1003419353413e9f8c3cd03',
-  'sa-tasks': '8d62ca1505b70486e7aad12e64674b7d6c7a8bcc43674474bfae0d757291c95c',
-  'specagile': 'f83d457df1c29b54e9c7b6d75cba024287efdf078654e9bb1c40e996feed3f5d',
+  'sa-explore': '6cc1aae7c1f225ba39629be4a111a535929643608b2161381e0779e4b9a7cb38',
+  'sa-new-change': '586dbc53edd3ae3d61f42e4dadcc95c8f90f0a630c9be53dcc7ae788a58dafe3',
+  'sa-continue-change': 'f76378a1bf3cee2393374b6b205d33cfe0e3d9e04efbd77b5eebba3f81784ff1',
+  'sa-implement': '7cfc1d4d60ab7f690a6981ec83a945710c7824a9ee0780349aa93e3c29a4cfe1',
+  'sa-ff-change': '8c1113e33cfb2b4e64c1560895447fb412bb97aa92d99220c6c348d71c5cf0c6',
+  'sa-sync-specs': 'fbc15259dfd54623b4cda5c6450043d72d534c8696f2ed4ac809e40e6a37bf6b',
+  'sa-archive': '29ae61b19d98d0941bac6cef97a7dcea7a43a8cac27c65c7156f9919d65804e7',
+  'sa-bulk-archive-change': 'af3aa87b981d61a65ec1620aeb9d84e2a0858ed196202f5aa32c919704986781',
+  'sa-audit': '7e3e8ce7533905cb1f564761c758b43b829bb78370461ad5d62c90af558cd84a',
+  'sa-onboard': '7350bb60f6775a5300257ae73fb1fa0686634f51c59f4bf87cf18400386e4e82',
+  'sa-propose': '85f018469faa4cbea8825b18cca0e950832008706d59c7f5ac2cc183abb45bb4',
+  'sa-update-change': '0924ac99c7b2f3021a8f2583e58e5f3b6dd060207b879812a0b0211b9782b602',
+  'sa-specify': 'a1b3d51c0dc6e51bf625dd71076c90b029d3fe1cca33585c2b2f6df47afb848f',
+  'sa-plan': 'd0b3d239d51ce6eecbc2deb5aa6595ab2c767e16ef5e7f8f43c0afec57ffcb08',
+  'sa-tasks': 'b37c7a82480bae419a9740d0b95814ea52d9fd4a155b7caa623de439bc1658a4',
+  'specagile': 'aaacddd88462ba0f9babfdfb0926133e5430170a18330007e184fc4481714566',
 };
 
 // Intentionally excludes getFeedbackSkillTemplate: this list only models templates
@@ -212,7 +212,8 @@ describe('skill templates split parity', () => {
       GENERATED_SKILL_FACTORIES.map(([dirName, createTemplate]) => [
         dirName,
         // SKILL.md records a digest of the skill's references, so this covers them too.
-        hash(generateSkillFiles(createTemplate(), 'PARITY-BASELINE').get('SKILL.md')!),
+        // SpecAgile: as deployed, without stores (src/core/fork/store-text.ts).
+        hash(generateSkillFiles(withoutStoreText(createTemplate()), 'PARITY-BASELINE').get('SKILL.md')!),
       ])
     );
 
@@ -232,11 +233,11 @@ describe('skill templates split parity', () => {
   // Iterating the production registries (not a local list) means a newly
   // added workflow is covered automatically; the full-constant containment
   // check fails if any template's interpolation drifts.
-  it('teaches store selection in every deployed skill template', () => {
-    // The router only reads, and names `--store` on the commands it runs.
-    for (const { template, dirName } of getSkillTemplates().filter(({ workflowId }) => workflowId !== 'router')) {
+  // SpecAgile has no stores: upstream checks here that each one teaches them.
+  it('teaches no store selection in any deployed skill template', () => {
+    for (const { template, dirName } of getSkillTemplates()) {
       const content = generateSkillContent(template, 'PARITY-BASELINE');
-      expect(content, dirName).toContain(STORE_SELECTION_GUIDANCE);
+      expect(content, dirName).not.toMatch(/\bstores?\b/i);
     }
   });
 

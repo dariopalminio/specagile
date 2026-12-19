@@ -110,22 +110,6 @@ describe('the SpecAgile layout from the CLI', () => {
     expect(schemas.find((schema) => schema.name === 'my-flow')?.source).toBe('project');
   });
 
-  it('store setup creates the store with the layout, beside its metadata', async () => {
-    const storeRoot = path.join(dir, 'stores', 'team');
-
-    const result = await runCLI(['store', 'setup', 'team', '--path', storeRoot, '--no-init-git', '--json'], {
-      cwd: dir,
-      env,
-    });
-
-    expect(result.exitCode, result.stderr).toBe(0);
-    expect(fs.statSync(path.join(storeRoot, 'specs')).isDirectory()).toBe(true);
-    expect(fs.statSync(path.join(storeRoot, 'changes', 'archive')).isDirectory()).toBe(true);
-    expect(fs.existsSync(path.join(storeRoot, 'specagile', 'config.yaml'))).toBe(true);
-    expect(fs.existsSync(path.join(storeRoot, '.openspec-store', 'store.yaml'))).toBe(true);
-    expect(fs.existsSync(path.join(storeRoot, 'openspec'))).toBe(false);
-  });
-
   it('instructions for specs tell the living spec at the root from the delta in the change', async () => {
     const root = await initialized();
     expect((await runCLI(['new', 'change', 'add-login'], { cwd: root, env })).exitCode).toBe(0);

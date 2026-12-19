@@ -111,15 +111,14 @@ proposal and specs phases. Research existing specs before filling this in:
 run `specagile list --specs` for the project's capability inventory, then
 `specagile show "<spec-id>" --type spec --json --no-scenarios` for any that
 look related - that returns a capability's purpose and requirement texts
-without pulling whole spec files into context. Append `--store "<id>"` to
-both commands only for a registered standalone store, and keep `--type
-spec`: a change and a spec sharing a name is otherwise an ambiguous-item
-error. `specagile list` without `--specs` lists in-flight changes, not
+without pulling whole spec files into context. Keep `--type spec`: a change
+and a spec sharing a name is otherwise an ambiguous-item error.
+`specagile list` without `--specs` lists in-flight changes, not
 specs - it never shows what the project already covers. Reuse an existing
 capability's exact path instead of introducing a near-duplicate name.
 The filtered read is only an overview. Before deciding what is already
 covered or what should change, read each relevant spec in full, including
-scenarios, with `specagile show "<spec-id>" --type spec` (same `--store` rule).
+scenarios, with `specagile show "<spec-id>" --type spec`.
 Each capability listed here will need a corresponding spec file.
 
 Every change must either declare at least one capability (new or
@@ -190,7 +189,7 @@ Create one spec file per capability listed in the proposal's Capabilities sectio
 `<capability-path>` is the spec directory relative to `specs/` (for example,
 `user-auth` or `identity/user-auth`). Preserve the full path:
 - New capabilities: use the exact path from the proposal at `specs/<capability-path>/spec.md`. Any path segment newly introduced in the proposal must be kebab-case. Follow the project's existing organization; do not add a new domain level when the project uses a flat layout.
-- Modified capabilities: use the exact existing path of the living spec, `<planningHome.root>/specs/<capability-path>/spec.md`, when creating the delta at `specs/<capability-path>/spec.md` inside the change. Run `specagile list --specs` to confirm that path before writing the delta, appending `--store "<id>"` only for a registered standalone store - a mistyped or invented path targets a capability that does not exist rather than the one you meant. Do not move or rename the capability.
+- Modified capabilities: use the exact existing path of the living spec, `<planningHome.root>/specs/<capability-path>/spec.md`, when creating the delta at `specs/<capability-path>/spec.md` inside the change. Run `specagile list --specs` to confirm that path before writing the delta - a mistyped or invented path targets a capability that does not exist rather than the one you meant. Do not move or rename the capability.
 
 Write the spec files one at a time, so the user sees progress and an
 interrupted run keeps the files it already wrote:
@@ -233,14 +232,11 @@ that spec already has one and the delta's is ignored. To change an
 existing capability's Purpose - including a leftover `TBD` placeholder -
 edit `<planningHome.root>/specs/<capability-path>/spec.md`
 directly. `planningHome.root` comes from the `specagile instructions ...
---json` response. Always use it rather than a repo-relative path: it
-resolves to the store whenever the change lives in one - whether that
-came from `--store`, a project `store:` pointer, or a global default
-store - and to the current repository otherwise. Do not try to work out
-which case applies; the field already has.
+--json` response. Always use it rather than a repo-relative path: the
+planning may be in a parent folder of the current repository.
 
 MODIFIED requirements workflow:
-1. Locate the existing requirement in `<planningHome.root>/specs/<capability-path>/spec.md` (the same store-aware root as above)
+1. Locate the existing requirement in `<planningHome.root>/specs/<capability-path>/spec.md` (the same root as above)
 2. Copy the ENTIRE requirement block (from `### Requirement:` through all scenarios)
 3. Paste under `## MODIFIED Requirements` and edit to reflect new behavior
 4. Ensure header text matches exactly (whitespace-insensitive)

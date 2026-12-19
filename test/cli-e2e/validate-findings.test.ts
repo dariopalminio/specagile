@@ -2,7 +2,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { promises as fs, realpathSync } from 'fs';
 import path from 'path';
 import { tmpdir } from 'os';
-import { getGlobalDataDir, registerStore } from '../../src/core/index.js';
 import { runCLI } from '../helpers/run-cli.js';
 import { getArchiveDir, getChangesDir, getConfigFile, getSpecsDir, getToolDir } from '../helpers/layout.js';
 
@@ -52,8 +51,8 @@ describe('validation report CLI contract', () => {
     ['--report', 'findings'],
     ['some-item', '--all', '--report', 'full'],
     ['--all', '--archived', '--report', 'findings'],
-  ])('returns semantic errors as JSON before resolving a nonexistent store: %j', async (...args) => {
-    const result = await runCLI(['validate', ...args, '--json', '--store', 'missing-store'], { cwd: projectDir });
+  ])('returns semantic errors as JSON before resolving the root: %j', async (...args) => {
+    const result = await runCLI(['validate', ...args, '--json'], { cwd: tmpdir() });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe('');
     expect(JSON.parse(result.stdout)).toEqual({ status: [{
@@ -69,32 +68,32 @@ describe('validation report CLI contract', () => {
     expect(result.stderr).toContain("option '--report <full|findings>' argument missing");
   });
 
-  it('uses a real registered store and preserves its report root', async () => {
+  it('reports the root it validated, from a subfolder of the project', async () => {
     const env = {
       XDG_CONFIG_HOME: path.join(projectDir, 'config'),
       XDG_DATA_HOME: path.join(projectDir, 'data'),
     };
-    await registerStore({ id: 'report-store', localPath: projectDir, globalDataDir: getGlobalDataDir({ env }) });
-    const result = await runCLI(['validate', '--archived', '--report', 'findings', '--json', '--store', 'report-store'], { cwd: projectDir, env });
+    const nested = path.join(projectDir, 'services', 'api');
+    await fs.mkdir(nested, { recursive: true });
+    const result = await runCLI(['validate', '--archived', '--report', 'findings', '--json'], { cwd: nested, env });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe('');
     const output = JSON.parse(result.stdout);
     expect(output, JSON.stringify(output)).toHaveProperty('root');
     expect(realpathSync.native(output.root.path)).toBe(realpathSync.native(projectDir));
-    expect(output.root.source).toBe('store');
-    expect(output.root.store_id).toBe('report-store');
+    expect(output.root.source).toBe('nearest');
     expect(output.report).toMatchObject({ scope: 'archived', totalItems: 2, returnedItems: 1 });
     expect(output.itemFindings[0].id).toBe('unfinished');
   });
 
   it('retains root failure diagnostics instead of fabricating an empty report', async () => {
-    const result = await runCLI(['validate', '--all', '--report', 'findings', '--json', '--store', 'missing-store'], { cwd: projectDir });
+    const result = await runCLI(['validate', '--all', '--report', 'findings', '--json', '--store', 'team'], { cwd: projectDir });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toBe('');
     const output = JSON.parse(result.stdout);
     expect(output.status).toHaveLength(1);
     expect(output.status[0].severity).toBe('error');
-    expect(output.status[0].code).not.toBe('invalid_validation_report_request');
+    expect(output.status[0].code).toBe('stores_not_supported');
     expect(output).not.toHaveProperty('report');
   });
 

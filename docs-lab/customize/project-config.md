@@ -69,7 +69,7 @@ Four fields shape what the agent receives. Each field's exact contract (types, l
 | `operations` | Guidance for how a workflow step is carried out | Only `apply` and `archive` |
 | `lifecycle` | Add reusable, discrete actions at specific checkpoints. See [Lifecycle actions](lifecycle-actions.md). | Initial instructions for `create`, `apply`, and `archive` when actions match their hooks; custom hooks your own workflow retrieves |
 
-config.yaml's other fields (`schema`, `store`, `references`) select which schema and which OpenSpec root a project uses. The contract page covers them.
+config.yaml's other fields, such as `schema` and `presets`, select which workflow a project uses. The [contract page](../reference/configuration/config-yaml.md) covers them.
 
 The last column is exact, so a field reaches only the steps listed there. In particular, the audit (`sa-audit`, the `verify` workflow) never receives `rules`. It checks the implementation against the artifacts as written.
 
