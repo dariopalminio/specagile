@@ -7,7 +7,7 @@ Permite que el fork se mantenga sincronizado con OpenSpec upstream sin volver a 
 ## Requirements
 
 ### Requirement: Lista explícita de rutas eliminadas por el fork
-El fork SHALL declarar en una única lista explícita las rutas que eliminó de upstream: la carpeta `website/` y el archivo `test/website-preview.test.ts`. La sincronización SHALL tratar como eliminada solo una ruta que coincida exactamente con una entrada de esa lista o que esté dentro de una carpeta listada; ninguna otra ruta se ve afectada.
+El fork SHALL declarar en una única lista explícita las rutas que eliminó de upstream: las del sitio de documentación (la carpeta `website/` y el archivo `test/website-preview.test.ts`) y las de los stores (su código, sus tests y sus páginas de `docs-lab/`). La sincronización SHALL tratar como eliminada solo una ruta que coincida exactamente con una entrada de esa lista o que esté dentro de una carpeta listada; ninguna otra ruta se ve afectada.
 
 #### Scenario: Una carpeta listada cubre todo su contenido
 - **WHEN** upstream modifica `website/app/layout.tsx`
@@ -18,8 +18,16 @@ El fork SHALL declarar en una única lista explícita las rutas que eliminó de 
 - **THEN** esos archivos se incorporan al fork como cualquier otro cambio de upstream, porque no coinciden con ninguna entrada de la lista
 
 #### Scenario: Otras carpetas de documentación se conservan
-- **WHEN** upstream modifica archivos en `docs/` o `docs-lab/`
+- **WHEN** upstream modifica archivos en `docs/` o `docs-lab/` que no están en la lista
 - **THEN** esos cambios se incorporan al fork con normalidad
+
+#### Scenario: Upstream modifica el código de los stores
+- **WHEN** upstream modificó `src/core/store/registry.ts`, agregó `src/core/store/sync.ts` y modificó `src/commands/store.ts`, y el mantenedor sincroniza
+- **THEN** esos archivos siguen ausentes en el fork y no queda conflicto pendiente sobre ellos
+
+#### Scenario: Upstream modifica un archivo compartido que usaba stores
+- **WHEN** upstream modifica `src/core/root-selection.ts` en las mismas líneas que el fork cambió
+- **THEN** la sincronización deja ese conflicto para el mantenedor, como cualquier conflicto real
 
 ### Requirement: El fork funciona sin el sitio de documentación
 La rama del fork SHALL no versionar ninguna ruta de la lista de eliminadas, y la suite de tests del fork SHALL ejecutarse sin fallos atribuibles a la ausencia del sitio.
@@ -109,3 +117,24 @@ El fork SHALL incluir un documento propio que liste todas las rutas eliminadas, 
 #### Scenario: Se agrega una ruta a la lista
 - **WHEN** se agrega una ruta a la lista de eliminadas que usa la sincronización y el documento no la menciona
 - **THEN** la suite de tests del fork falla señalando la ruta que falta en el documento
+
+### Requirement: Sincronizar desde un tag de release de upstream
+El script de sincronización SHALL aceptar `--tag <nombre>` para mergear un tag de release de upstream en lugar de una rama. SHALL traer solo ese tag, sin los demás tags del remoto, a `refs/remotes/<remote>/tags/<nombre>`, de modo que nunca reemplace un tag del fork con el mismo nombre. SHALL aplicar a ese merge las mismas reglas que a una rama: rutas eliminadas fuera, conflictos reales para el mantenedor y `--no-commit` para revisar. `--tag` y `--branch` SHALL ser excluyentes.
+
+#### Scenario: Mergear un release de upstream
+- **WHEN** el mantenedor corre `node scripts/fork/sync-upstream.mjs --tag v2.4.1`
+- **THEN** el merge tiene como segundo padre el commit del tag `v2.4.1` de upstream, no la punta de `upstream/main`
+- **AND** las rutas eliminadas por el fork quedan fuera del merge
+
+#### Scenario: El fork tiene un tag con el mismo nombre
+- **WHEN** el fork tiene su propio tag `v2.1.1` y el mantenedor mergea el tag `v2.1.1` de upstream
+- **THEN** el tag `v2.1.1` del fork sigue apuntando a su commit
+- **AND** no se crea ningún otro tag de upstream en el clon
+
+#### Scenario: El tag no existe en upstream
+- **WHEN** el mantenedor pide un tag que upstream no tiene
+- **THEN** el script termina con código 1, nombra el tag y no deja ningún merge en curso
+
+#### Scenario: Rama y tag a la vez
+- **WHEN** el mantenedor pasa `--branch` y `--tag`
+- **THEN** el script termina con código 1 y dice que no se pueden usar juntos

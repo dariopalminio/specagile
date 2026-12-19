@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Define dónde guarda SpecAgile la planificación de un proyecto o un store: las specs vivas en `specs/`, los changes en `changes/` y los archivos de la herramienta en `specagile/`, todo en la raíz. Así las specs no dependen de la herramienta que las escribe. Este layout reemplaza las rutas `openspec/…` que nombran las specs heredadas de upstream.
+Define dónde guarda SpecAgile la planificación de un proyecto: las specs vivas en `specs/`, los changes en `changes/` y los archivos de la herramienta en `specagile/`, todo en la raíz. Así las specs no dependen de la herramienta que las escribe. Este layout reemplaza las rutas `openspec/…` que nombran las specs heredadas de upstream.
 
 ## Requirements
 
@@ -76,7 +76,7 @@ Cuando la raíz tiene el layout anterior (`openspec/` con config, `specs/` o `ch
 - **GIVEN** un repo cuyo único contenido de planificación es `openspec/config.yaml` con `store: team`
 - **WHEN** el usuario ejecuta `specagile update`
 - **THEN** queda `specagile/config.yaml` con `store: team`
-- **AND** `specagile list` en ese repo sigue usando el store `team`
+- **AND** `specagile list` en ese repo falla con la explicación de que SpecAgile no tiene stores (ver `fork-planning-root`)
 
 #### Scenario: Migrar en Windows
 - **GIVEN** en Windows, un proyecto con `openspec\specs\identity\user-auth\spec.md` y `openspec\changes\add-login\`
@@ -142,25 +142,6 @@ Cuando la raíz más cercana solo tiene el layout anterior, los comandos que lee
 - **THEN** la salida informa `"root": null` y un diagnóstico cuya corrección es ejecutar `specagile update`
 - **AND** el comando termina con un código distinto de cero
 
-### Requirement: Los stores usan el mismo layout
-`specagile store setup` SHALL crear los stores con el layout nuevo, junto a sus metadatos `.openspec-store/`. Un store registrado con el layout anterior SHALL informarse como pendiente de migrar al usarlo con `--store` y en `specagile store doctor`, con la indicación de ejecutar `specagile update` en su carpeta. Ese `specagile update` SHALL migrarlo igual que a un proyecto.
-
-#### Scenario: Crear un store
-- **WHEN** el usuario ejecuta `specagile store setup team --path <carpeta>`
-- **THEN** existen `<carpeta>/specs/`, `<carpeta>/changes/archive/`, `<carpeta>/specagile/config.yaml` y `<carpeta>/.openspec-store/store.yaml`
-- **AND** no existe `<carpeta>/openspec/`
-
-#### Scenario: Usar un store sin migrar
-- **GIVEN** el store registrado `team` tiene el layout anterior
-- **WHEN** el usuario ejecuta `specagile list --store team`
-- **THEN** el comando falla con un mensaje que nombra la carpeta del store e indica ejecutar `specagile update` en ella
-
-#### Scenario: Migrar un store
-- **GIVEN** el store registrado `team` tiene el layout anterior
-- **WHEN** el usuario ejecuta `specagile update` en la carpeta del store
-- **THEN** el store queda con el layout nuevo y `.openspec-store/` sin cambios
-- **AND** `specagile list --store team` lista sus changes
-
 ### Requirement: Los textos nombran el layout nuevo
 Los mensajes de la CLI, los `SKILL.md` generados, la distribución `skills/` y las instrucciones del esquema `spec-driven` SHALL nombrar las rutas del layout nuevo y ninguna ruta bajo `openspec/`, salvo los mensajes que describen la migración. Cuando un texto nombra una spec viva y un spec delta, SHALL distinguirlos: la viva en la raíz (`<planningHome.root>/specs/…`) y el delta dentro del change.
 
@@ -185,7 +166,7 @@ Los mensajes de la CLI, los `SKILL.md` generados, la distribución `skills/` y l
 - **THEN** ningún archivo de `skills/` nombra una ruta bajo `openspec/`
 
 ### Requirement: Los nombres internos y las ubicaciones fuera del proyecto no cambian
-SpecAgile SHALL conservar los nombres de sus archivos internos y la ubicación que sugiere para un store nuevo: los metadatos de un store (`.openspec-store/`), la marca de skills compartidos (`.agents/skills/.openspec-target`) y la ubicación sugerida para un store nuevo (`~/openspec/<id>`). Las carpetas globales de configuración y de datos son las de SpecAgile (ver `fork-global-folders`), y los metadatos de cada change están en `.specagile.yaml`.
+SpecAgile SHALL conservar el nombre de la marca de skills compartidos (`.agents/skills/.openspec-target`) y SHALL dejar como está una carpeta `.openspec-store/` que un repositorio tenga de cuando era un store. Las carpetas globales de configuración y de datos son las de SpecAgile (ver `fork-global-folders`), y los metadatos de cada change están en `.specagile.yaml`.
 
 #### Scenario: Un change migrado conserva sus metadatos
 - **GIVEN** un change `add-login` con `openspec/changes/add-login/.openspec.yaml` que declara `skip_specs: true`
@@ -194,16 +175,16 @@ SpecAgile SHALL conservar los nombres de sus archivos internos y la ubicación q
 - **AND** no existen `changes/add-login/.openspec.yaml` ni `openspec/`
 
 #### Scenario: Un store conserva sus metadatos
-- **GIVEN** el store registrado `team` tiene el layout nuevo y `.openspec-store/store.yaml`
-- **WHEN** el usuario ejecuta `specagile update` en la carpeta del store
+- **GIVEN** un repositorio que era un store, con el layout nuevo y `.openspec-store/store.yaml`
+- **WHEN** el usuario ejecuta `specagile update` en su carpeta
 - **THEN** `.openspec-store/store.yaml` queda con su nombre y su contenido
 
 #### Scenario: Ubicación sugerida para un store
 - **WHEN** el usuario ejecuta `specagile store setup team` sin `--path` en una terminal interactiva
-- **THEN** la CLI sugiere `~/openspec/team` como carpeta del store
+- **THEN** la CLI no pregunta ni sugiere una carpeta: explica que SpecAgile no tiene stores y termina con un código distinto de cero
 
 ### Requirement: Metadatos del change en `.specagile.yaml`
-`specagile new change` SHALL guardar los metadatos del change nuevo en `.specagile.yaml`, dentro de la carpeta del change, con `schema` y `created` como hasta ahora. La salida de `specagile new change --json` SHALL nombrar ese archivo en `metadataPath`. Vale igual cuando el change se crea en un store.
+`specagile new change` SHALL guardar los metadatos del change nuevo en `.specagile.yaml`, dentro de la carpeta del change, con `schema` y `created` como hasta ahora. La salida de `specagile new change --json` SHALL nombrar ese archivo en `metadataPath`.
 
 #### Scenario: Crear un change
 - **WHEN** el usuario ejecuta `specagile new change add-login` en un proyecto con el layout nuevo
@@ -220,11 +201,12 @@ SpecAgile SHALL conservar los nombres de sus archivos internos y la ubicación q
 - **AND** en Windows la ruta usa `\` (`…\changes\add-login\.specagile.yaml`) y en macOS y Linux usa `/` (`…/changes/add-login/.specagile.yaml`)
 
 #### Scenario: Crear un change en un store
-- **WHEN** el usuario ejecuta `specagile new change add-login --store team`
-- **THEN** existe `changes/add-login/.specagile.yaml` en la carpeta del store `team`
+- **GIVEN** un repositorio que era un store, con su planificación y `.openspec-store/store.yaml`
+- **WHEN** el usuario ejecuta `specagile new change add-login` en su carpeta
+- **THEN** existe `changes/add-login/.specagile.yaml` en ese repositorio
 
 ### Requirement: Los changes con `.openspec.yaml` siguen funcionando
-En un change que no tiene `.specagile.yaml`, la CLI SHALL leer los metadatos de `.openspec.yaml` con el mismo efecto: el esquema, `skip_specs`, `retire_capabilities`, `initiative` y las claves `x-`. Vale para los changes activos y archivados, de un proyecto o de un store, creados con OpenSpec o con SpecAgile 4.0.0 o anterior.
+En un change que no tiene `.specagile.yaml`, la CLI SHALL leer los metadatos de `.openspec.yaml` con el mismo efecto: el esquema, `skip_specs`, `retire_capabilities`, `initiative` y las claves `x-`. Vale para los changes activos y archivados, creados con OpenSpec o con SpecAgile 4.0.0 o anterior.
 
 #### Scenario: Esquema de un change sin migrar
 - **GIVEN** un change `add-login` con `changes/add-login/.openspec.yaml` que declara `schema: my-flow`, y `specagile/config.yaml` con `schema: spec-driven`
@@ -242,8 +224,8 @@ En un change que no tiene `.specagile.yaml`, la CLI SHALL leer los metadatos de 
 - **THEN** la spec viva `specs/legacy-auth/spec.md` se retira igual que con `.specagile.yaml`
 
 #### Scenario: Un change de un store sin migrar
-- **GIVEN** el store registrado `team` tiene `changes/add-login/.openspec.yaml` que declara `schema: my-flow`
-- **WHEN** el usuario ejecuta `specagile status --change add-login --store team`
+- **GIVEN** un repositorio que era un store, con `changes/add-login/.openspec.yaml` que declara `schema: my-flow`
+- **WHEN** el usuario ejecuta `specagile status --change add-login` en su carpeta
 - **THEN** el estado usa el esquema `my-flow`
 
 ### Requirement: Con los dos archivos rige `.specagile.yaml`
@@ -280,9 +262,9 @@ Si un change tiene `.specagile.yaml` y `.openspec.yaml`, la CLI SHALL tomar los 
 - **THEN** `changes/archive/2026-01-10-setup/.openspec.yaml` queda con su nombre y su contenido
 
 #### Scenario: Migrar un store
-- **GIVEN** el store registrado `team` tiene el layout nuevo y `changes/add-login/.openspec.yaml`
-- **WHEN** el usuario ejecuta `specagile update` en la carpeta del store
-- **THEN** el store queda con `changes/add-login/.specagile.yaml`
+- **GIVEN** un repositorio que era un store, con el layout nuevo y `changes/add-login/.openspec.yaml`
+- **WHEN** el usuario ejecuta `specagile update` en su carpeta
+- **THEN** queda `changes/add-login/.specagile.yaml`, igual que en cualquier proyecto
 
 #### Scenario: Migrar en Windows
 - **GIVEN** en Windows, un proyecto con `changes\add-login\.openspec.yaml`
@@ -339,3 +321,21 @@ Los mensajes de la CLI, los `SKILL.md` generados, la distribución `skills/` y l
 #### Scenario: Distribución estática
 - **WHEN** el mantenedor regenera la distribución estática de skills
 - **THEN** ningún archivo de `skills/` nombra `.openspec.yaml`
+
+### Requirement: Presets y acciones de ciclo de vida usan el layout de SpecAgile
+Los presets (`presets:`) y las acciones de ciclo de vida (`lifecycle:`) SHALL leerse y escribirse en `specagile/config.yaml` del proyecto. El preset de un change SHALL guardarse como `preset:` en `.specagile.yaml`, y SHALL leerse también de un `.openspec.yaml` que el change todavía tenga. Las colecciones de presets descargadas SHALL guardarse en la carpeta de datos `specagile`. Los mensajes de esos comandos SHALL nombrar `specagile` y `specagile/config.yaml`.
+
+#### Scenario: Vincular un preset y crear un change con él
+- **WHEN** el usuario corre `specagile preset add strict-tdd ../presets` y luego `specagile new change add-login`
+- **THEN** `specagile/config.yaml` lista el preset bajo `presets:`
+- **AND** `changes/add-login/.specagile.yaml` tiene `preset: strict-tdd`
+- **AND** `specagile status --change add-login` y `specagile instructions` usan el esquema, las reglas y las acciones del preset
+
+#### Scenario: Un change anterior con `.openspec.yaml`
+- **WHEN** un change tiene solo `.openspec.yaml` con `preset: strict-tdd`
+- **THEN** `specagile status` resuelve el esquema del preset
+
+#### Scenario: `--store` desde un proyecto con el layout anterior
+- **WHEN** el usuario corre un comando con `--store <id>` desde un proyecto que todavía tiene `openspec/`
+- **THEN** el comando falla explicando que SpecAgile no tiene stores, sin pedir la migración
+- **AND** los archivos del proyecto quedan como estaban

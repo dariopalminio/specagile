@@ -30,13 +30,19 @@ SpecAgile SHALL guardar su configuración global en `config.json`, dentro de una
 - **THEN** existe `config.json` en la carpeta de configuración de SpecAgile, con `"profile": "core"`
 
 ### Requirement: Los datos globales viven en una carpeta `specagile`
-SpecAgile SHALL guardar sus datos globales (los stores registrados, los worksets, los esquemas globales en `schemas/` y la lista de proyectos conocidos) en una carpeta `specagile`. La carpeta SHALL estar en `$XDG_DATA_HOME/specagile/` cuando esa variable está definida, en cualquier plataforma. Sin esa variable, SHALL estar en `%LOCALAPPDATA%\specagile\` en Windows y en `~/.local/share/specagile/` en macOS y Linux.
+SpecAgile SHALL guardar sus datos globales (los worksets, los esquemas globales en `schemas/`, las colecciones de presets descargadas y la lista de proyectos conocidos) en una carpeta `specagile`. La carpeta SHALL estar en `$XDG_DATA_HOME/specagile/` cuando esa variable está definida, en cualquier plataforma. Sin esa variable, SHALL estar en `%LOCALAPPDATA%\specagile\` en Windows y en `~/.local/share/specagile/` en macOS y Linux.
+
+#### Scenario: Guardar un workset en Windows
+- **GIVEN** en Windows, `%LOCALAPPDATA%` es `C:\Users\Ana\AppData\Local` y `XDG_DATA_HOME` no está definida
+- **WHEN** el usuario ejecuta `specagile workset create platform --member D:\repos\shop --tool code`
+- **THEN** el workset queda guardado bajo `C:\Users\Ana\AppData\Local\specagile\`
+- **AND** `specagile workset list` lista `platform`
 
 #### Scenario: Registrar un store en Windows
 - **GIVEN** en Windows, `%LOCALAPPDATA%` es `C:\Users\Ana\AppData\Local` y `XDG_DATA_HOME` no está definida
 - **WHEN** el usuario ejecuta `specagile store setup team --path D:\stores\team`
-- **THEN** el registro del store queda bajo `C:\Users\Ana\AppData\Local\specagile\`
-- **AND** `specagile store list` lista `team`
+- **THEN** el comando falla explicando que SpecAgile no tiene stores
+- **AND** no se crea nada en `C:\Users\Ana\AppData\Local\specagile\` ni en `D:\stores\team`
 
 #### Scenario: Esquema global en macOS y Linux
 - **GIVEN** en macOS o Linux, `XDG_DATA_HOME` no está definida, y existe `schema.yaml` en `.local/share/specagile/schemas/my-flow/`, dentro de la carpeta personal
@@ -55,7 +61,7 @@ SpecAgile SHALL ignorar las carpetas globales `openspec` de configuración y de 
 - **GIVEN** la config global de OpenSpec tiene `"profile": "custom"` con los workflows `propose`, `explore`, `apply` y `archive`
 - **AND** SpecAgile todavía no tiene config global
 - **WHEN** el usuario ejecuta `specagile init --tools claude` en un proyecto nuevo
-- **THEN** quedan instalados `sa-propose`, `sa-explore`, `sa-specify`, `sa-plan`, `sa-tasks`, `sa-implement`, `sa-update-change`, `sa-sync-specs` y `sa-archive`
+- **THEN** quedan instalados `sa-propose`, `sa-explore`, `sa-specify`, `sa-plan`, `sa-tasks`, `sa-implement`, `sa-audit`, `sa-update-change`, `sa-sync-specs` y `sa-archive`
 - **AND** la config global de OpenSpec queda sin cambios
 
 #### Scenario: Un ajuste de SpecAgile no cambia OpenSpec
@@ -65,10 +71,10 @@ SpecAgile SHALL ignorar las carpetas globales `openspec` de configuración y de 
 - **AND** la config global de OpenSpec queda sin cambios
 
 #### Scenario: Los stores de OpenSpec no aparecen en SpecAgile
-- **GIVEN** el store `team` está registrado con `openspec store register`
-- **WHEN** el usuario ejecuta `specagile store list`
-- **THEN** la salida no lista `team`
-- **AND** después de `specagile store register <carpeta de team>`, `specagile store list` lista `team`
+- **GIVEN** el store `team` está registrado con `openspec store register` y la config global de OpenSpec tiene `defaultStore: team`
+- **WHEN** el usuario ejecuta `specagile list` en una carpeta sin proyecto
+- **THEN** la salida indica que no hay proyecto y no menciona `team`
+- **AND** el registro y la config global de OpenSpec quedan sin cambios
 
 #### Scenario: Primera ejecución sin carpetas de SpecAgile
 - **GIVEN** existen las carpetas globales de OpenSpec y no existen las de SpecAgile

@@ -18,5 +18,5 @@
 
 - [x] 3.1 `FORK.md`, `AGENTS.md`, `README.md`, `CHANGELOG.md` y `docs-lab/`
 - [x] 3.2 Suite completa en Windows comparada con la línea base
-- [ ] 3.3 Suite completa en Linux (Docker) y `pnpmDeps` de `flake.nix` para el lockfile nuevo
+- [x] 3.3 Suite completa en Linux (Docker) y `pnpmDeps` de `flake.nix` para el lockfile nuevo. Verificado en CI, no en Docker: los jobs de Linux y Nix Flake Validation pasaron en bd4cb381 (run 50357133564) y toda la CI en el PR #15 (run 50424106322)
 - [x] 3.4 Prueba manual con `node bin/specagile.js` en una carpeta aislada

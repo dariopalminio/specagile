@@ -20,6 +20,11 @@ Los presets (`presets:`) y las acciones de ciclo de vida (`lifecycle:`) SHALL le
 - **WHEN** un change tiene solo `.openspec.yaml` con `preset: strict-tdd`
 - **THEN** `specagile status` resuelve el esquema del preset
 
+#### Scenario: `--store` desde un proyecto con el layout anterior
+- **WHEN** el usuario corre un comando con `--store <id>` desde un proyecto que todavía tiene `openspec/`
+- **THEN** el comando falla explicando que SpecAgile no tiene stores, sin pedir la migración
+- **AND** los archivos del proyecto quedan como estaban
+
 ### Requirement: Migración del layout anterior
 Cuando la raíz tiene el layout anterior (`openspec/` con config, `specs/` o `changes/`) y no es raíz del layout nuevo, `specagile update` y `specagile init` SHALL moverlo al layout nuevo antes de cualquier otro cambio en el proyecto: `openspec/specs/` a `specs/`, `openspec/changes/` a `changes/` y cada otra entrada de `openspec/` a `specagile/`, sin cambiar el contenido de los archivos. Luego SHALL quitar el `openspec/` vacío e informar cada movimiento.
 

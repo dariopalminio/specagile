@@ -62,7 +62,7 @@
 
 - [x] 5.1 Correr `pnpm build && pnpm regen:parity-hashes && pnpm generate:skills` dos veces seguidas: la segunda no deja cambios en `git status`. `pnpm lint` pasa.
 - [x] 5.2 Windows (PowerShell): correr `pnpm exec vitest run test/fork test/core/templates test/core/global-skills.test.ts test/core/init.test.ts test/core/update.test.ts test/core/update-dry-run.test.ts test/core/shared test/commands/config-profile.test.ts test/commands/config.test.ts` y comparar las fallas con la línea base conocida de Windows (enlaces simbólicos con EPERM, carpetas temporales con EBUSY). No debe haber fallas nuevas.
-- [ ] 5.3 Linux (WSL2 o CI): las mismas suites pasan completas.
+- [x] 5.3 Linux (WSL2 o CI): las mismas suites pasan completas. Verificado en CI: los tres jobs de Linux pasaron en 029abf70 (run 45426596728).
 - [ ] 5.4 Recorrido manual en Claude Code sobre un proyecto de prueba con `skills/sa-audit/` copiado en `.claude/skills/sa-audit/` y un change con una tarea incompleta y un requisito REMOVED que sigue implementado.
   - Pedir "specagile audit" activa el skill.
   - `/sa-audit <change>` presenta `## Audit Report: <change>`, los dos hallazgos CRITICAL y el veredicto "Fix before opening the PR".
