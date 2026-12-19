@@ -45,7 +45,7 @@ Los tests se corren con `pnpm exec vitest run <rutas>`. Los de `test/cli-e2e` y 
 ## 6. Verificación de conjunto
 
 - [x] 6.1 Suite completa en Windows, comparada con la de la rama antes del change: ningún fallo nuevo fuera de los conocidos de la máquina. Registrar el resultado en "Verification record" de `FORK.md`.
-- [ ] 6.2 Suite completa en Linux (Docker, usuario sin privilegios, checkout con LF), y CI en verde en `windows-latest`, `macos-latest` y `ubuntu-latest`, con los tests de repos anidados y de rutas.
+- [x] 6.2 Suite completa en Linux (Docker, usuario sin privilegios, checkout con LF), y CI en verde en `windows-latest`, `macos-latest` y `ubuntu-latest`, con los tests de repos anidados y de rutas.
 - [x] 6.3 Prueba manual con `node bin/specagile.js` en una carpeta aislada (`XDG_CONFIG_HOME`, `XDG_DATA_HOME`): un metarepo con un repo Git hijo (`list`, `new change`, `context --json`), un repo con `store: team` (`new change`, `init`, `update`), un repositorio creado con `store setup` de 7.2.0 usado como metarepo, y `defaultStore` guardado. Cada salida coincide con los escenarios de `fork-planning-root`, y el registro de stores de la carpeta de datos no cambia.
 
 ## Workflow follow-up
