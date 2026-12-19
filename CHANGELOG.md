@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 8.0.0
+
 ### Breaking Changes
 
 **SpecAgile has no stores.** A store was a planning repository registered on each machine, for code repositories that don't share a folder. SpecAgile is for monorepos and metarepos, where the repository that contains the others already has the planning, and commands find it from any folder or repository inside it. If you use `store:`, `references:`, `--store` or `defaultStore`, follow [Move off stores](docs-lab/help/move-off-stores.md). SpecAgile changes nothing on your machine: a repository that was a store works as a normal project, and 7.2.0 still finds everything where it was.
