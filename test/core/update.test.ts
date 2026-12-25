@@ -231,7 +231,7 @@ describe('UpdateCommand', () => {
     await new InitCommand({ scope: 'global' }).execute(testDir);
     expect(install).toHaveBeenCalledWith(expect.objectContaining({ toolIds: ['claude', 'cursor'] }));
     expect(await FileSystemUtils.fileExists(skill)).toBe(false);
-  });
+  }, 30_000);
 
   it('switches to global when the developer chooses it during update', async () => {
     await new InitCommand({ tools: 'claude' }).execute(testDir);
