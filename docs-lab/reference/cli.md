@@ -56,12 +56,9 @@ Your agent runs most of these during the workflow.
 | [`specagile feedback`](#specagile-feedback) | Submit feedback about OpenSpec. |
 | [`specagile completion`](#specagile-completion) | Install or generate shell completions. |
 
-**Deprecated**
+**Removed**
 
-| Command | What it does |
-|---|---|
-| [`specagile change`](#specagile-change) | Noun form of show, list, and validate for changes. The CLI warns and points to the verb-first commands. |
-| [`specagile spec`](#specagile-spec) | Noun form of show, list, and validate for specs, with the same warning. |
+`specagile experimental`, `specagile change` and `specagile spec` are no longer available. See [Removed commands](#removed-commands).
 
 Every command takes `-h, --help`. The bare `specagile` command also takes:
 
@@ -2547,37 +2544,41 @@ For zsh, it cleans the `.zshrc` that install edits, and also `~/.zshrc` when an 
 - `0`: script generated, installed, or removed. A cancelled uninstall also exits 0.
 - `1`: shell not supported or not detected, or an install or uninstall step failed.
 
-## specagile change
+## Removed commands
 
-Deprecated noun form of `show`, `list`, and `validate`. Every run warns and points to the verb-first commands, then runs anyway:
+SpecAgile 9.0.0 removed the commands that repeated another one. Running one reads and writes nothing, names the command to use, and exits 1:
 
 ```
-Warning: The "specagile change ..." commands are deprecated. Prefer verb-first commands (e.g., "specagile list", "specagile validate --changes").
-Warning: "specagile change list" is deprecated. Use "specagile list".
-add-rate-limit
+× Error: specagile spec list is no longer available. Nothing was read or written.
+Fix: Use specagile list --specs.
 ```
 
-| Deprecated | Use instead |
+With `--json`, that is a `status` entry with the code `command_removed`.
+
+| Removed | Use instead |
 |---|---|
-| `specagile change show <name>` | `specagile show <name>` |
-| `specagile change list` | `specagile list` |
-| `specagile change validate <name>` | `specagile validate <name>` (all changes: `specagile validate --changes`) |
+| `specagile experimental` | [`specagile init`](#specagile-init). `--tool <id>` is now `--tools <ids>`. |
+| `specagile change list` | [`specagile list`](#specagile-list) |
+| `specagile change show <name>` | [`specagile show <name> --type change`](#specagile-show) |
+| `specagile change validate <name>` | [`specagile validate <name> --type change`](#specagile-validate) |
+| `specagile spec list` | [`specagile list --specs`](#specagile-list) |
+| `specagile spec show <id>` | [`specagile show <id> --type spec`](#specagile-show) |
+| `specagile spec validate <id>` | [`specagile validate <id> --type spec`](#specagile-validate) |
 
-The verb-first sections document the flags.
+[`specagile new change`](#specagile-new) is a different command, and it stays.
 
-## specagile spec
+**What changes for a script**
 
-Deprecated noun form of `show`, `list`, and `validate`. Every run warns and points to the verb-first commands, then runs anyway:
+| | Removed command | Replacement |
+|---|---|---|
+| Where it looks | The current folder only | The nearest project, from the current folder up |
+| Outside a project | The lists print `No items found` and exit 0 | An error, and exits 1 |
+| JSON of the lists | An array | An object with `changes` or `specs`, and `root` |
+| Each change in the list | `id`, `title`, `deltaCount`, `taskStatus`, sorted by name | `name`, `completedTasks`, `totalTasks`, `lastModified`, `status`, most recent first. `--sort name` sorts by name. |
+| JSON of `validate` | The report itself (`valid`, `issues`) | The report in `items[0]`, with `summary` and `root` |
+| `change validate --json` with errors | Exits 0 | Exits 1 |
+| `show` with no name, in a terminal | Lists the changes, or the specs | Asks first whether it is a change or a spec |
 
-```
-Warning: The "specagile spec ..." commands are deprecated. Prefer verb-first commands (e.g., "specagile show", "specagile validate --specs").
-api
-```
+For a change's title and number of deltas, which `specagile list` doesn't show, run `specagile show <name> --type change --json`.
 
-| Deprecated | Use instead |
-|---|---|
-| `specagile spec show <id>` | `specagile show <id>` |
-| `specagile spec list` | `specagile list --specs` |
-| `specagile spec validate <id>` | `specagile validate <id>` (all specs: `specagile validate --specs`) |
-
-The verb-first sections document the flags.
+If you installed shell completions with an earlier version, run [`specagile completion install`](#specagile-completion-install) again: the old script still offers `change` and `spec`.

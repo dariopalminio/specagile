@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { promises as fs } from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
-import { getSpecsDir, getToolDir } from '../helpers/layout.js';
+import { getConfigFile, getSpecsDir, getToolDir } from '../helpers/layout.js';
 
 describe('spec command', () => {
   const projectRoot = process.cwd();
@@ -58,12 +58,12 @@ The system SHALL process credit card payments securely`;
     await fs.rm(testDir, { recursive: true, force: true });
   });
 
-  describe('spec show', () => {
+  describe('show --type spec', () => {
     it('should display spec in text format', async () => {
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'show', 'auth'], {
+        const output = execFileSync('node', [openspecBin, 'show', 'auth', '--type', 'spec'], {
           encoding: 'utf-8'
         });
         
@@ -79,7 +79,7 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'show', 'auth', '--json'], {
+        const output = execFileSync('node', [openspecBin, 'show', 'auth', '--type', 'spec', '--json'], {
           encoding: 'utf-8'
         });
         
@@ -122,7 +122,7 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'show', 'auth', '--json', '--requirements'], {
+        const output = execFileSync('node', [openspecBin, 'show', 'auth', '--type', 'spec', '--json', '--requirements'], {
           encoding: 'utf-8'
         });
         
@@ -139,7 +139,7 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'show', 'auth', '--json', '--no-scenarios'], {
+        const output = execFileSync('node', [openspecBin, 'show', 'auth', '--type', 'spec', '--json', '--no-scenarios'], {
           encoding: 'utf-8'
         });
         
@@ -155,7 +155,7 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'show', 'auth', '--json', '-r', '1'], {
+        const output = execFileSync('node', [openspecBin, 'show', 'auth', '--type', 'spec', '--json', '-r', '1'], {
           encoding: 'utf-8'
         });
         
@@ -171,7 +171,7 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'show', 'auth', '--json', '--no-scenarios'], {
+        const output = execFileSync('node', [openspecBin, 'show', 'auth', '--type', 'spec', '--json', '--no-scenarios'], {
           encoding: 'utf-8'
         });
         
@@ -184,19 +184,17 @@ The system SHALL process credit card payments securely`;
     });
   });
 
-  describe('spec list', () => {
-    it('should list all available specs (IDs only by default)', () => {
+  describe('list --specs', () => {
+    it('should list all available specs with their requirement counts', () => {
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'list'], {
+        const output = execFileSync('node', [openspecBin, 'list', '--specs'], {
           encoding: 'utf-8'
         });
         
-        expect(output).toContain('auth');
-        expect(output).toContain('payment');
-        // Default should not include counts or teasers
-        expect(output).not.toMatch(/Requirements:\s*\d+/);
+        expect(output).toMatch(/auth\s+requirements 2/);
+        expect(output).toMatch(/payment\s+requirements 1/);
       } finally {
         process.chdir(originalCwd);
       }
@@ -206,27 +204,27 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'list', '--json'], {
+        const output = execFileSync('node', [openspecBin, 'list', '--specs', '--json'], {
           encoding: 'utf-8'
         });
         
         const json = JSON.parse(output);
-        expect(json).toHaveLength(2);
-        expect(json.find((s: any) => s.id === 'auth')).toBeDefined();
-        expect(json.find((s: any) => s.id === 'payment')).toBeDefined();
-        expect(json[0].requirementCount).toBeDefined();
+        expect(json.specs).toEqual([
+          { id: 'auth', requirementCount: 2 },
+          { id: 'payment', requirementCount: 1 },
+        ]);
       } finally {
         process.chdir(originalCwd);
       }
     });
   });
 
-  describe('spec validate', () => {
+  describe('validate --type spec', () => {
     it('should validate a valid spec', () => {
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'validate', 'auth'], {
+        const output = execFileSync('node', [openspecBin, 'validate', 'auth', '--type', 'spec'], {
           encoding: 'utf-8'
         });
         
@@ -240,16 +238,15 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'validate', 'auth', '--json'], {
+        const output = execFileSync('node', [openspecBin, 'validate', 'auth', '--type', 'spec', '--json'], {
           encoding: 'utf-8'
         });
         
         const json = JSON.parse(output);
-        expect(json.valid).toBeDefined();
-        expect(json.issues).toBeDefined();
-        expect(json.summary).toBeDefined();
-        expect(json.summary.errors).toBeDefined();
-        expect(json.summary.warnings).toBeDefined();
+        expect(json.items).toHaveLength(1);
+        expect(json.items[0]).toMatchObject({ id: 'auth', type: 'spec', valid: true });
+        expect(Array.isArray(json.items[0].issues)).toBe(true);
+        expect(json.summary.totals).toEqual({ items: 1, passed: 1, failed: 0 });
       } finally {
         process.chdir(originalCwd);
       }
@@ -259,12 +256,12 @@ The system SHALL process credit card payments securely`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'validate', 'auth', '--strict', '--json'], {
+        const output = execFileSync('node', [openspecBin, 'validate', 'auth', '--type', 'spec', '--strict', '--json'], {
           encoding: 'utf-8'
         });
         
         const json = JSON.parse(output);
-        expect(json.valid).toBeDefined();
+        expect(json.items[0].valid).toBeDefined();
         // In strict mode, warnings also affect validity
       } finally {
         process.chdir(originalCwd);
@@ -288,7 +285,7 @@ This section has no actual requirements`;
         // This should exit with non-zero code
         let exitCode = 0;
         try {
-          execFileSync('node', [openspecBin, 'spec', 'validate', 'invalid'], {
+          execFileSync('node', [openspecBin, 'validate', 'invalid', '--type', 'spec'], {
             encoding: 'utf-8'
           });
         } catch (error: any) {
@@ -310,7 +307,7 @@ This section has no actual requirements`;
         
         let error: any;
         try {
-          execFileSync('node', [openspecBin, 'spec', 'show', 'nonexistent'], {
+          execFileSync('node', [openspecBin, 'show', 'nonexistent', '--type', 'spec'], {
             encoding: 'utf-8'
           });
         } catch (e) {
@@ -327,11 +324,13 @@ This section has no actual requirements`;
 
     it('should handle missing specs directory gracefully', async () => {
       await fs.rm(specsDir, { recursive: true, force: true });
+      // Its config keeps it a project without specs/.
+      await fs.writeFile(getConfigFile(testDir), 'schema: spec-driven\n');
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, 'spec', 'list'], { encoding: 'utf-8' });
-        expect(output.trim()).toBe('No items found');
+        const output = execFileSync('node', [openspecBin, 'list', '--specs'], { encoding: 'utf-8' });
+        expect(output.trim()).toBe('No specs found.');
       } finally {
         process.chdir(originalCwd);
       }
@@ -341,7 +340,7 @@ This section has no actual requirements`;
       const originalCwd = process.cwd();
       try {
         process.chdir(testDir);
-        const output = execFileSync('node', [openspecBin, '--no-color', 'spec', 'list', '--long'], { encoding: 'utf-8' });
+        const output = execFileSync('node', [openspecBin, '--no-color', 'list', '--specs'], { encoding: 'utf-8' });
         // Basic ANSI escape pattern
         const hasAnsi = /\u001b\[[0-9;]*m/.test(output);
         expect(hasAnsi).toBe(false);

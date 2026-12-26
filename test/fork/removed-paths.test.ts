@@ -13,13 +13,23 @@ const SITE = 'website';
 const DOCS = ['docs', 'lab'].join('-');
 const gitPath = (...segments: string[]) => path.posix.join(...segments);
 
+/** The `change` and `spec` commands: they close the list, after the stores. */
+const COMMANDS = [
+  gitPath('src', 'cli', 'commands', 'spec.ts'),
+  gitPath('test', 'commands', 'change.interactive-show.test.ts'),
+  gitPath('test', 'commands', 'change.interactive-validate.test.ts'),
+  gitPath('test', 'commands', 'spec.interactive-show.test.ts'),
+  gitPath('test', 'commands', 'spec.interactive-validate.test.ts'),
+  gitPath('test', 'core', 'commands', 'change-command.list.test.ts'),
+];
+
 describe('fork-removed paths', () => {
   it('lists the documentation site and its preview test', () => {
     expect(FORK_REMOVED_PATHS.slice(0, 2)).toEqual([SITE, gitPath('test', 'website-preview.test.ts')]);
   });
 
   it('lists the code, the pages and the tests of the stores, and nothing else', () => {
-    const stores = FORK_REMOVED_PATHS.slice(2);
+    const stores = FORK_REMOVED_PATHS.slice(2, -COMMANDS.length);
     expect(stores).toEqual(
       expect.arrayContaining([
         gitPath('src', 'core', 'store'),
@@ -39,6 +49,13 @@ describe('fork-removed paths', () => {
       gitPath('test', 'core', 'relationship-health.test.ts'),
       gitPath('test', 'core', 'working-set.test.ts'),
     ]);
+  });
+
+  it('lists what registered the spec command, and the tests that only ran removed commands', () => {
+    expect(FORK_REMOVED_PATHS.slice(-COMMANDS.length)).toEqual(COMMANDS);
+    // `specagile show` still uses these two.
+    expect(isForkRemovedPath(gitPath('src', 'commands', 'change.ts'))).toBe(false);
+    expect(isForkRemovedPath(gitPath('src', 'commands', 'spec.ts'))).toBe(false);
   });
 
   it('covers a file upstream adds to a removed folder, and no file beside it', () => {

@@ -1605,16 +1605,9 @@ operations:
     });
   });
 
-  describe('experimental command (deprecated alias for init)', () => {
-    it('shows deprecation notice', async () => {
-      const result = await runCLI(['experimental', '--tool', 'claude'], { cwd: tempDir });
-      // May succeed or fail depending on setup, but should show deprecation notice
-      const output = getOutput(result);
-      expect(output).toContain('deprecated');
-    });
-
+  describe('init --tools', () => {
     it('errors for unknown tool', async () => {
-      const result = await runCLI(['experimental', '--tool', 'unknown-tool'], {
+      const result = await runCLI(['init', '--tools', 'unknown-tool'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(1);
@@ -1623,7 +1616,7 @@ operations:
     });
 
     it('creates skills for the shared agents target', async () => {
-      const result = await runCLI(['experimental', '--tool', 'agents'], {
+      const result = await runCLI(['init', '--tools', 'agents'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -1634,7 +1627,7 @@ operations:
     });
 
     it('creates skills for Claude tool', async () => {
-      const result = await runCLI(['experimental', '--tool', 'claude'], {
+      const result = await runCLI(['init', '--tools', 'claude'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -1649,7 +1642,7 @@ operations:
     });
 
     it('creates skills for Cursor tool', async () => {
-      const result = await runCLI(['experimental', '--tool', 'cursor'], {
+      const result = await runCLI(['init', '--tools', 'cursor'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);
@@ -1667,7 +1660,7 @@ operations:
     });
 
     it('creates skills for the retired windsurf id, under Devin Desktop', async () => {
-      const result = await runCLI(['experimental', '--tool', 'windsurf'], {
+      const result = await runCLI(['init', '--tools', 'windsurf'], {
         cwd: tempDir,
       });
       expect(result.exitCode).toBe(0);

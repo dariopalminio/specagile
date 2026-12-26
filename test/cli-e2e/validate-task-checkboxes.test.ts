@@ -215,8 +215,8 @@ describe('openspec validate checks task checkbox formatting (#354)', () => {
     ]);
   });
 
-  it('surfaces the warning through the deprecated change validate command', async () => {
-    const result = await runCLI(['change', 'validate', 'bullet-tasks', '--strict'], {
+  it('surfaces the warning in text too', async () => {
+    const result = await runCLI(['validate', '--type', 'change', 'bullet-tasks', '--strict'], {
       cwd: projectDir,
     });
 

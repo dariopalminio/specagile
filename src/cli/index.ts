@@ -5,7 +5,6 @@ import { fileURLToPath } from 'url';
 import { existsSync, promises as fs } from 'fs';
 import type { ArchiveOptions } from '../core/archive.js';
 import type { LifecycleActionsOptions } from '../commands/lifecycle.js';
-import { registerSpecCommand } from './commands/spec.js';
 import { registerConfigCommand } from './commands/config.js';
 import { registerPresetCommand } from './commands/preset.js';
 import { registerSchemaCommand } from './commands/schema.js';
@@ -22,6 +21,7 @@ import type {
 } from '../commands/workflow/index.js';
 import { CLI_NAME, ENV_VAR_NAMES, PACKAGE_NAME } from '../core/fork/identity.js';
 import { getToolDir } from '../core/fork/layout.js';
+import { REMOVED_COMMAND_NAMES, removedCommandProblem } from '../core/fork/removed-commands.js';
 import { addRemovedStoreOptions, storeCommandProblem } from '../core/fork/removed-stores.js';
 
 // Startup cost: every command's implementation, and the packages it uses,
@@ -55,17 +55,6 @@ async function failWithError(
     console.error(`Fix: ${fix}`);
   }
   process.exitCode = process.exitCode ?? 1;
-}
-
-/** Reports an error from a deprecated `openspec change` command. */
-async function failChangeCommand(error: unknown, json: boolean | undefined): Promise<void> {
-  const { isPresetError } = await import('../core/presets/errors.js');
-  if (isPresetError(error)) {
-    await failWithError(error, { enabled: json });
-    return;
-  }
-  console.error(`Error: ${(error as Error).message}`);
-  process.exitCode = 1;
 }
 
 const program = new Command();
@@ -294,27 +283,6 @@ program
     }
   });
 
-// Hidden alias: 'experimental' -> 'init' for backwards compatibility
-program
-  .command('experimental', { hidden: true })
-  .description('Alias for init (deprecated)')
-  .option('--tool <tool-id>', 'Target AI tool (maps to --tools)')
-  .option('--no-interactive', 'Disable interactive prompts')
-  .action(async (options?: { tool?: string; noInteractive?: boolean }) => {
-    try {
-      console.log('Note: "specagile experimental" is deprecated. Use "specagile init" instead.');
-      const { InitCommand } = await import('../core/init.js');
-      const initCommand = new InitCommand({
-        tools: options?.tool,
-        interactive: options?.noInteractive === true ? false : undefined,
-      });
-      await initCommand.execute('.');
-    } catch (error) {
-      await failWithError(error);
-      process.exit(1);
-    }
-  });
-
 program
   .command('update [path]')
   .description('Update OpenSpec instruction files')
@@ -464,6 +432,21 @@ program
     await failWithError(new StoreError(message, code, { target, fix }), { enabled: isJsonRun(command) });
   });
 
+// SpecAgile removed `experimental`, `change` and `spec`: each stays registered,
+// hidden, and says what to use instead. They take anything after them too.
+for (const name of REMOVED_COMMAND_NAMES) {
+  program
+    .command(`${name} [args...]`, { hidden: true })
+    .description('Not available: SpecAgile removed this command')
+    .allowUnknownOption(true)
+    .helpOption(false)
+    .action(async (args: string[], _options: unknown, command: Command) => {
+      const { StoreError } = await import('../core/fork/diagnostics.js');
+      const { message, code, target, fix } = removedCommandProblem(name, args);
+      await failWithError(new StoreError(message, code, { target, fix }), { enabled: isJsonRun(command) });
+    });
+}
+
 addRemovedStoreOptions(program.command('list'))
   .description('List items (changes by default). Use --specs to list specs.')
   .option('--specs', 'List specs instead of changes')
@@ -533,72 +516,6 @@ addRemovedStoreOptions(program.command('view'))
     }
   });
 
-// Change command with subcommands
-const changeCmd = program
-  .command('change')
-  .description('Manage OpenSpec change proposals');
-
-// Deprecation notice for noun-based commands
-changeCmd.hook('preAction', () => {
-  console.error('Warning: The "specagile change ..." commands are deprecated. Prefer verb-first commands (e.g., "specagile list", "specagile validate --changes").');
-});
-
-changeCmd
-  .command('show [change-name]')
-  .description('Show a change proposal in JSON or markdown format')
-  .option('--json', 'Output as JSON')
-  .option('--deltas-only', 'Show only deltas (JSON only)')
-  .option('--requirements-only', 'Alias for --deltas-only (deprecated)')
-  .option('--diff', 'Show per-requirement diffs for delta specs')
-  .option('--no-interactive', 'Disable interactive prompts')
-  .action(async (changeName?: string, options?: { json?: boolean; requirementsOnly?: boolean; deltasOnly?: boolean; diff?: boolean; noInteractive?: boolean }) => {
-    try {
-      const { ChangeCommand } = await import('../commands/change.js');
-      const changeCommand = new ChangeCommand();
-      await changeCommand.show(changeName, options);
-    } catch (error) {
-      await failChangeCommand(error, options?.json);
-    }
-  });
-
-changeCmd
-  .command('list')
-  .description('List all active changes (DEPRECATED: use "specagile list" instead)')
-  .option('--json', 'Output as JSON')
-  .option('--long', 'Show id and title with counts')
-  .action(async (options?: { json?: boolean; long?: boolean }) => {
-    try {
-      console.error('Warning: "specagile change list" is deprecated. Use "specagile list".');
-      const { ChangeCommand } = await import('../commands/change.js');
-      const changeCommand = new ChangeCommand();
-      await changeCommand.list(options);
-    } catch (error) {
-      console.error(`Error: ${(error as Error).message}`);
-      process.exitCode = 1;
-    }
-  });
-
-changeCmd
-  .command('validate [change-name]')
-  .description('Validate a change proposal')
-  .option('--strict', 'Enable strict validation mode')
-  .option('--json', 'Output validation report as JSON')
-  .option('--no-interactive', 'Disable interactive prompts')
-  .action(async (changeName?: string, options?: { strict?: boolean; json?: boolean; noInteractive?: boolean }) => {
-    try {
-      const { ChangeCommand } = await import('../commands/change.js');
-      const changeCommand = new ChangeCommand();
-      // validate() already sets process.exitCode, and Node honours it at
-      // natural exit. Calling process.exit() here would skip commander's
-      // postAction hook — the same trap called out for `update` below — which
-      // kills the telemetry flush and the first-run completions tip on what is
-      // a routine outcome, not an error: a change that fails validation.
-      await changeCommand.validate(changeName, options);
-    } catch (error) {
-      await failChangeCommand(error, options?.json);
-    }
-  });
-
 addRemovedStoreOptions(program.command('archive [change-name]'))
   .description('Archive a completed change and update main specs')
   .addHelpText(
@@ -620,7 +537,6 @@ addRemovedStoreOptions(program.command('archive [change-name]'))
     }
   });
 
-registerSpecCommand(program);
 registerConfigCommand(program);
 registerPresetCommand(program);
 registerSchemaCommand(program);

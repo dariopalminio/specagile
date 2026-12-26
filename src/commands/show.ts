@@ -165,7 +165,7 @@ export class ShowCommand {
         return;
       }
       console.error(`Ambiguous item '${itemName}' matches both a change and a spec.`);
-      console.error('Pass --type change|spec, or use: specagile change show / specagile spec show');
+      console.error('Pass --type change|spec.');
       process.exitCode = 1;
       return;
     }
@@ -183,8 +183,8 @@ export class ShowCommand {
   private printNonInteractiveHint(): void {
     console.error('Nothing to show. Try one of:');
     console.error('  specagile show <item>');
-    console.error('  specagile change show');
-    console.error('  specagile spec show');
+    console.error('  specagile list');
+    console.error('  specagile list --specs');
     console.error('Or run in an interactive terminal.');
   }
 
