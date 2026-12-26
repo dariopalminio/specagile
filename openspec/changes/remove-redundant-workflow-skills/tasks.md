@@ -48,7 +48,7 @@ Los tests se corren con `pnpm exec vitest run <rutas>` (`pnpm test -- --run <rut
 
 - [x] 7.1 Suite completa en Windows, comparada con la de la rama antes del change: ningún fallo nuevo fuera de los conocidos de la máquina. Registrar el resultado en "Verification record" de `FORK.md`.
 - [x] 7.2 Suite completa en Linux (Docker, usuario sin privilegios, checkout con LF).
-- [ ] 7.3 CI en verde en `windows-latest`, macOS y `ubuntu-latest`, con los tests de rutas, enlaces y copias de `test/fork/retired-workflows-cli.test.ts`. Requiere que el mantenedor suba la rama.
+- [x] 7.3 CI en verde en `windows-latest`, macOS y `ubuntu-latest`, con los tests de rutas, enlaces y copias de `test/fork/retired-workflows-cli.test.ts`. Requiere que el mantenedor suba la rama.
 - [x] 7.4 `SPECAGILE_RELEASE_UPGRADES=1 pnpm exec vitest run test/cli-e2e/upgrade-from-releases.test.ts`, adaptado: un proyecto con todos los workflows de OpenSpec 1.x y 2.x termina sin ninguno de los cinco, ni como skill ni como comando.
 - [x] 7.5 Prueba manual en una carpeta y un home aislados, partiendo de SpecAgile 8.0.1 con un perfil `custom` que tiene los quince workflows: `update --dry-run`, `update`, un segundo `update` y `config profile`, con skills en el proyecto y después globales. Comprobar también `specagile new change`, `status` e `instructions`. Cada salida coincide con los escenarios de `fork-workflow-set`.
 
