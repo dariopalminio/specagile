@@ -119,13 +119,6 @@ describe('presets', { timeout: 30_000 }, () => {
       expect(fs.existsSync(change)).toBe(true);
     });
 
-    it.each([['validate'], ['show']])('stops specagile change %s', async (command) => {
-      link('missing');
-      const result = await run(['change', command, 'add-login', '--json']);
-      expect(result.exitCode).toBe(1);
-      expect(json(result).status[0].code).toBe('preset_not_found');
-    });
-
     it('runs commands that do not need presets', async () => {
       link('missing');
       expect((await run(['doctor'])).exitCode).toBe(0);
@@ -163,8 +156,6 @@ describe('presets', { timeout: 30_000 }, () => {
         [['validate', 'add-login']],
         [['show', 'add-login']],
         [['show', 'add-login', '--type', 'change']],
-        [['change', 'validate', 'add-login']],
-        [['change', 'show', 'add-login']],
         [['archive', 'add-login', '--yes']],
         [['archive', 'add-login', '--yes', '--no-validate']],
       ])('stops openspec %j', async (args) => {

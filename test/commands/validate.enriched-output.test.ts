@@ -59,7 +59,6 @@ The system SHALL report the future state.
 
   const entryPoints = [
     ['validate', 'c-archive'],
-    ['change', 'validate', 'c-archive'],
     ['validate', '--changes'],
     ['validate', '--all'],
   ];
@@ -87,9 +86,7 @@ The system SHALL report the future state.
 
         expect(result.exitCode).toBe(0);
         const output = JSON.parse(result.stdout);
-        const report = args[0] === 'change'
-          ? output
-          : output.items.find((item: { id: string }) => item.id === 'c-archive');
+        const report = output.items.find((item: { id: string }) => item.id === 'c-archive');
         expect(report.valid).toBe(true);
         expect(report.issues).toContainEqual(expect.objectContaining({
           level: 'INFO',
@@ -97,7 +94,7 @@ The system SHALL report the future state.
           message: expect.stringContaining('Archive would refuse this delta:'),
         }));
         expect(result.stderr).not.toContain('Archive would refuse this delta:');
-        if (args[0] !== 'change') expect(output.summary.totals.failed).toBe(0);
+        expect(output.summary.totals.failed).toBe(0);
       });
     }
   }
@@ -142,7 +139,7 @@ The system SHALL report the future state.
     }
   }
 
-  it('preserves INFO severity in the deprecated command when another delta is invalid', async () => {
+  it('preserves INFO severity when another delta is invalid', async () => {
     await writeArchiveBlocker();
     const invalidDir = path.join(changesDir, 'c-archive', 'specs', 'broken');
     await fs.mkdir(invalidDir, { recursive: true });
@@ -151,7 +148,7 @@ The system SHALL report the future state.
       '## ADDED Requirements\n\n### Requirement: Missing scenario\nThe system SHALL do something.\n'
     );
 
-    const result = await runCLI(['change', 'validate', 'c-archive', '--no-interactive'], { cwd: testDir });
+    const result = await runCLI(['validate', 'c-archive', '--no-interactive'], { cwd: testDir });
 
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('ℹ [INFO] widgets/spec.md: Archive would refuse this delta:');
@@ -172,7 +169,7 @@ The system SHALL report the future state.
       let code = 0;
       let stderr = '';
       try {
-        execFileSync('node', [bin, 'change', 'validate', changeId], { encoding: 'utf-8', stdio: 'pipe' });
+        execFileSync('node', [bin, 'validate', changeId, '--type', 'change'], { encoding: 'utf-8', stdio: 'pipe' });
       } catch (e: any) {
         code = e?.status ?? 1;
         stderr = e?.stderr?.toString?.() ?? '';
@@ -180,7 +177,7 @@ The system SHALL report the future state.
       expect(code).not.toBe(0);
       expect(stderr).toContain('has issues');
       expect(stderr).toContain('Next steps:');
-      expect(stderr).toContain('specagile change show');
+      expect(stderr).toContain(`specagile show ${changeId} --json --deltas-only`);
     } finally {
       process.chdir(originalCwd);
     }

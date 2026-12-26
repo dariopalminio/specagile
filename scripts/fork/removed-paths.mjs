@@ -37,6 +37,14 @@ export const FORK_REMOVED_PATHS = Object.freeze([
   'test/commands/dedicated-store-checkout.test.ts',
   'test/commands/declared-store-fallback.test.ts',
   'test/commands/global-default-store.test.ts',
+  // The `change` and `spec` commands: what registered `spec`, and the tests
+  // that only ran them ("Commands removed by this fork" in FORK.md).
+  'src/cli/commands/spec.ts',
+  'test/commands/change.interactive-show.test.ts',
+  'test/commands/change.interactive-validate.test.ts',
+  'test/commands/spec.interactive-show.test.ts',
+  'test/commands/spec.interactive-validate.test.ts',
+  'test/core/commands/change-command.list.test.ts',
 ]);
 
 /**

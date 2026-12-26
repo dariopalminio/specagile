@@ -1,12 +1,10 @@
 import { existsSync, readFileSync } from 'fs';
 import path, { join } from 'path';
 import { MarkdownParser } from '../core/parsers/markdown-parser.js';
-import { Validator } from '../core/validation/validator.js';
 import type { Spec } from '../core/schemas/index.js';
 import type { RootOutput } from '../core/root-selection.js';
 import { isInteractive } from '../utils/interactive.js';
 import { getSpecIds } from '../utils/item-discovery.js';
-import { discoverSpecFiles } from '../utils/spec-discovery.js';
 import { assertDiscoveredSpecFile } from '../utils/spec-path-containment.js';
 import { RELATIVE_SPECS_DIR, getSpecsDir, relativeSpecFile } from '../core/fork/layout.js';
 
@@ -88,8 +86,8 @@ export class SpecCommand {
   private specsDir: string;
   private rootPath?: string;
 
-  // rootPath is set only by root-aware callers (top-level `show`); the
-  // deprecated noun-form commands stay cwd-based.
+  // `specagile show`, the only command that uses this class, always passes the
+  // root it resolved. Without one, the current folder is the root.
   constructor(rootPath?: string) {
     this.rootPath = rootPath;
     this.specsDir = rootPath ? getSpecsDir(rootPath) : SPECS_DIR;
@@ -113,8 +111,8 @@ export class SpecCommand {
     const specPath = join(this.specsDir, specId, 'spec.md');
     assertSpecPath(this.specsDir, specPath);
     if (!existsSync(specPath)) {
-      // Root-aware callers get the absolute path; the cwd-based noun form
-      // keeps its historical forward-slash relative message on all platforms.
+      // With a root, the absolute path; without one, the relative path, with
+      // forward slashes on all platforms.
       const displayPath = this.rootPath ? specPath : relativeSpecFile(specId);
       throw new Error(`Spec '${specId}' not found at ${displayPath}`);
     }
@@ -138,119 +136,5 @@ export class SpecCommand {
       return;
     }
     printSpecTextRaw(this.specsDir, specPath);
-  }
-}
-
-export async function specShowCommand(
-  specId: string | undefined,
-  options: ShowOptions & { noInteractive?: boolean }
-): Promise<void> {
-  try {
-    const cmd = new SpecCommand();
-    await cmd.show(specId, options as any);
-  } catch (error) {
-    console.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    process.exitCode = 1;
-  }
-}
-
-export async function specListCommand(options: { json?: boolean; long?: boolean }): Promise<void> {
-  try {
-    if (!existsSync(SPECS_DIR)) {
-      console.log('No items found');
-      return;
-    }
-
-    const discovered = await discoverSpecFiles(SPECS_DIR);
-    const specs = discovered
-      .map(({ id, specFile }) => {
-        try {
-          assertSpecPath(SPECS_DIR, specFile);
-          const spec = parseSpecFromFile(SPECS_DIR, specFile, id);
-
-          return {
-            id,
-            title: spec.name,
-            requirementCount: spec.requirements.length
-          };
-        } catch {
-          return {
-            id,
-            title: id,
-            requirementCount: 0
-          };
-        }
-      })
-      .sort((a, b) => a.id.localeCompare(b.id));
-
-    if (options.json) {
-      console.log(JSON.stringify(specs, null, 2));
-    } else {
-      if (specs.length === 0) {
-        console.log('No items found');
-        return;
-      }
-      if (!options.long) {
-        specs.forEach(spec => console.log(spec.id));
-        return;
-      }
-      specs.forEach(spec => {
-        console.log(`${spec.id}: ${spec.title} [requirements ${spec.requirementCount}]`);
-      });
-    }
-  } catch (error) {
-    console.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    process.exitCode = 1;
-  }
-}
-
-export async function specValidateCommand(
-  specId: string | undefined,
-  options: { strict?: boolean; json?: boolean; noInteractive?: boolean }
-): Promise<void> {
-  try {
-    if (!specId) {
-      const canPrompt = isInteractive(options);
-      const specIds = await getSpecIds();
-      if (canPrompt && specIds.length > 0) {
-        const { select } = await import('@inquirer/prompts');
-        specId = await select({
-          message: 'Select a spec to validate',
-          choices: specIds.map(id => ({ name: id, value: id })),
-        });
-      } else {
-        throw new Error('Missing required argument <spec-id>');
-      }
-    }
-
-    const specPath = join(SPECS_DIR, specId, 'spec.md');
-    assertSpecPath(SPECS_DIR, specPath);
-    
-    if (!existsSync(specPath)) {
-      throw new Error(`Spec '${specId}' not found at ${relativeSpecFile(specId)}`);
-    }
-
-    const validator = new Validator(options.strict);
-    assertSpecPath(SPECS_DIR, specPath);
-    const report = await validator.validateSpec(specPath);
-
-    if (options.json) {
-      console.log(JSON.stringify(report, null, 2));
-    } else {
-      if (report.valid) {
-        console.log(`Specification '${specId}' is valid`);
-      } else {
-        console.error(`Specification '${specId}' has issues`);
-        report.issues.forEach(issue => {
-          const label = issue.level === 'ERROR' ? 'ERROR' : issue.level;
-          const prefix = issue.level === 'ERROR' ? '✗' : issue.level === 'WARNING' ? '⚠' : 'ℹ';
-          console.error(`${prefix} [${label}] ${issue.path}: ${issue.message}`);
-        });
-      }
-    }
-    process.exitCode = report.valid ? 0 : 1;
-  } catch (error) {
-    console.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
-    process.exitCode = 1;
   }
 }

@@ -23,6 +23,29 @@ With the `core` profile you lose nothing: it never had them. Removing these skil
 
 See [Profiles](docs-lab/customize/profiles.md#retired-workflows).
 
+**`specagile experimental`, `specagile change` and `specagile spec` are gone.** They repeated other commands, and were already marked as deprecated. Running one names the command to use, reads and writes nothing, and exits 1:
+
+| Removed | Use instead |
+|---|---|
+| `specagile experimental` | `specagile init` (`--tool <id>` is now `--tools <ids>`) |
+| `specagile change list` | `specagile list` |
+| `specagile change show <name>` | `specagile show <name> --type change` |
+| `specagile change validate <name>` | `specagile validate <name> --type change` |
+| `specagile spec list` | `specagile list --specs` |
+| `specagile spec show <id>` | `specagile show <id> --type spec` |
+| `specagile spec validate <id>` | `specagile validate <id> --type spec` |
+
+The skills never used them, so your projects need no update for this. `specagile new change` stays. If a script used one, check these differences:
+
+- **The replacements work from any folder of the project**, not only from its root. Outside a project they fail and exit 1, where the removed lists printed `No items found` and exited 0.
+- **`specagile list --json` prints an object** with `changes` or `specs`, and `root`, not an array. Each change has `name`, `completedTasks`, `totalTasks`, `lastModified` and `status`, where `change list` had `id`, `title`, `deltaCount` and `taskStatus`. The most recent change comes first; `--sort name` sorts by name.
+- **A change's title and number of deltas** come from `specagile show <name> --type change --json`.
+- **`specagile validate --json` has the report in `items[0]`**, with `summary` and `root`, and exits 1 when a change has errors. `change validate --json` printed the report alone and exited 0.
+- **`specagile show` with no name**, in a terminal, asks first whether you want a change or a spec.
+- **If you installed shell completions**, run `specagile completion install` again: the old script still offers `change` and `spec`.
+
+See [Removed commands](docs-lab/reference/cli.md#removed-commands).
+
 ### Patch Changes
 
 - **`specagile update` works again with a `sa-verify` left among the machine's skills.** SpecAgile 6.0.0 and earlier installed it, and 7.2.0 to 8.0.1 stopped with an error instead of updating the global skills. An unedited one is now removed without asking; one that was edited, or that SpecAgile has no record of installing, needs your confirmation or `--force`.

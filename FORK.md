@@ -33,6 +33,12 @@ This repository is a fork of [OpenSpec](https://github.com/Fission-AI/OpenSpec).
 | `test/commands/dedicated-store-checkout.test.ts` | Tests of the stores. See [No stores](#no-stores). |
 | `test/commands/declared-store-fallback.test.ts` | Tests of the stores. See [No stores](#no-stores). |
 | `test/commands/global-default-store.test.ts` | Tests of the stores. See [No stores](#no-stores). |
+| `src/cli/commands/spec.ts` | Registers the `spec` command. See [Commands removed by this fork](#commands-removed-by-this-fork). |
+| `test/commands/change.interactive-show.test.ts` | Tests of a removed command. See [Commands removed by this fork](#commands-removed-by-this-fork). |
+| `test/commands/change.interactive-validate.test.ts` | Tests of a removed command. See [Commands removed by this fork](#commands-removed-by-this-fork). |
+| `test/commands/spec.interactive-show.test.ts` | Tests of a removed command. See [Commands removed by this fork](#commands-removed-by-this-fork). |
+| `test/commands/spec.interactive-validate.test.ts` | Tests of a removed command. See [Commands removed by this fork](#commands-removed-by-this-fork). |
+| `test/core/commands/change-command.list.test.ts` | Tests of a removed command. See [Commands removed by this fork](#commands-removed-by-this-fork). |
 
 The list lives in [`scripts/fork/removed-paths.mjs`](scripts/fork/removed-paths.mjs) (`FORK_REMOVED_PATHS`). `test/fork/fork-docs.test.ts` fails if an entry is missing from this table, or if any removed path is tracked again.
 
@@ -43,7 +49,7 @@ These upstream files were edited only so the suite and CI work without the site.
 - `.github/workflows/security.yml`: the site audit step and the `website-lockfile` job are removed.
 - `.github/dependabot.yml`: the npm updates for the site are removed.
 
-The files edited because the fork has no stores are listed in [No stores](#no-stores).
+The files edited because the fork has no stores are listed in [No stores](#no-stores), and the ones edited for the removed commands in [Commands removed by this fork](#commands-removed-by-this-fork).
 
 ## Syncing with upstream
 
@@ -199,7 +205,7 @@ Upstream has five workflows SpecAgile stopped offering in 9.0.0, because its two
 | `bulk-archive` | `sa-bulk-archive-change` | `openspec-bulk-archive-change` | `sa-archive`, once per change |
 | `onboard` | `sa-onboard` | `openspec-onboard` | `specagile`, the router |
 
-So `ALL_WORKFLOWS` has the same ten ids as `CORE_WORKFLOWS`. The CLI commands stay as upstream has them (`specagile new change`, `archive`, `instructions`, …), and upstream's specs that describe the five (`opsx-new-skill`, `opsx-bulk-archive-skill`, `opsx-onboard-skill`, `cli-init`) are not edited: `openspec/specs/fork-workflow-set/spec.md` is the one that holds.
+So `ALL_WORKFLOWS` has the same ten ids as `CORE_WORKFLOWS`. Retiring them took no CLI command away (`specagile new change`, `archive` and `instructions` stay); the commands the fork did remove are in [Commands removed by this fork](#commands-removed-by-this-fork). Upstream's specs that describe the five (`opsx-new-skill`, `opsx-bulk-archive-skill`, `opsx-onboard-skill`, `cli-init`) are not edited: `openspec/specs/fork-workflow-set/spec.md` is the one that holds.
 
 ### Where they are defined
 
@@ -233,6 +239,48 @@ What to keep in a conflict:
 ### Offering them again
 
 Revert the commits of the change (`remove-redundant-workflow-skills`), then run `pnpm build && pnpm regen:parity-hashes && pnpm generate:skills`. Users' stored profiles still have the ids, unless they were saved again with `specagile config profile`, so `specagile update` installs the skills again.
+
+## Commands removed by this fork
+
+Upstream still has three commands it marks as deprecated. SpecAgile removed them in 9.0.0, because other commands do the same work and the `change` and `spec` groups only look in the current folder:
+
+| Command | What users are told to use |
+|---|---|
+| `experimental` | `specagile init --tools <ids>` |
+| `change list` | `specagile list`, and `specagile show <name> --type change --json` for the title and the number of deltas |
+| `change show` | `specagile show <name> --type change` |
+| `change validate` | `specagile validate <name> --type change` |
+| `spec list` | `specagile list --specs` |
+| `spec show` | `specagile show <id> --type spec` |
+| `spec validate` | `specagile validate <id> --type spec` |
+
+[`src/core/fork/removed-commands.ts`](src/core/fork/removed-commands.ts), the fork's own file, has this table and builds the error (`command_removed`). `src/cli/index.ts` registers its three names, hidden, only to report it, so a script that used one learns what to run. `change` or `spec` with any other subcommand, or none, names the three of its group. `CLI_SUBCOMMANDS` keeps the three names: they are still registered, and the list translates upstream's text.
+
+`specagile new change` is another command and stays. Upstream's specs that describe the three (`cli-change`, `cli-spec`, `cli-init`, `cli-show`, `cli-validate`, `openspec-conventions`) are not edited: `openspec/specs/fork-command-set/spec.md` is the one that holds.
+
+### Upstream files edited for the removed commands
+
+What to keep in a conflict:
+
+| File | Keep |
+|---|---|
+| `src/cli/commands/spec.ts` | Removed: the sync script leaves it out |
+| `src/cli/index.ts` | The fork's side: no `experimental` alias, no `change` group, no `failChangeCommand` and no `registerSpecCommand`, and the loop over `REMOVED_COMMAND_NAMES`. Upstream's side for `new change` |
+| `src/core/completions/command-registry.ts` | No `change` or `spec` at the first level. `new` keeps its `change` subcommand |
+| `src/commands/change.ts` | `show()`, what `--diff` uses, and `extractTitle()`, with upstream's changes to them. `list()`, `validate()`, `printNextSteps()` and `isDefinitelyMissing()` stay deleted |
+| `src/commands/spec.ts` | `SpecCommand`, with upstream's changes to it. `specShowCommand`, `specListCommand` and `specValidateCommand` stay deleted |
+| `src/commands/show.ts`, `src/commands/validate.ts`, `src/commands/change.ts` (the hint with no name), `src/core/validation/constants.ts` (`GUIDE_NO_DELTAS`) | The fork's suggestion: `--type change\|spec`, `specagile list`, `specagile list --specs` or `specagile show <change-id> --type change`. Upstream's side for the rest of the message |
+| Upstream tests that run one of the seven | The replacement. A case that repeats one the same file already has goes |
+
+When upstream changes `ChangeCommand.list()` or `ChangeCommand.validate()`, check whether `src/core/list.ts` or `src/commands/validate.ts` needs the same fix: the code is deleted here, so nothing else warns about it.
+
+### When a sync brings a command back
+
+If a merge registers one again, the CLI stops at startup with `cannot add command 'change'`, since Commander takes each name once. `test/fork/removed-commands.test.ts` fails and names the command when one of the three has subcommands, is visible or is registered another way, when the completions offer it, and when a line of `src/` (comments aside), `skills/` or `schemas/` names one of the seven. Write the command that replaces it.
+
+### Offering them again
+
+Revert the commits of the change (`remove-deprecated-cli-commands`), and take `src/cli/commands/spec.ts` and the five tests out of `FORK_REMOVED_PATHS` and of the table at the top of this page.
 
 ## SpecAgile identity
 
@@ -426,7 +474,7 @@ This repository still keeps `openspec/` (it is operated with upstream's CLI, and
 - **Root and config resolution**: `src/core/project-dir.ts`, `openspec-root.ts`, `planning-home.ts`, `root-selection.ts`, `project-config.ts`, `artifact-graph/resolver.ts`, `artifact-graph/instruction-loader.ts`.
 - **Commands and readers**: `src/commands/` (`change.ts`, `spec.ts`, `schema.ts`, `shared-gather.ts`, `doctor.ts`, `validate.ts`, `workflow/shared.ts`, `workflow/new-change.ts`), `src/core/` (`list.ts`, `view.ts`, `archive.ts`, `specs-apply.ts`, `references.ts`, `known-projects.ts`, `relationship-health.ts`, `parsers/spec-structure.ts`), `src/utils/` (`item-discovery.ts`, `change-utils.ts`, `nested-change.ts`, `change-metadata.ts`, `spec-path-containment.ts`) and `src/cli/index.ts` (the implicit root of `list`).
 - **Writers**: `src/core/init.ts`, `update.ts`, `update-plan.ts` (the `layout-migration` note), `legacy-cleanup.ts`, `project-skills-scope.ts`, `github-copilot/cloud-agent.ts`.
-- **Change metadata file** (`.specagile.yaml`): the readers, through `getChangeMetadataFile`, in `src/utils/change-metadata.ts` (`METADATA_FILENAME` takes `CHANGE_METADATA_FILE_NAME`; `readUnknownChangeMetadataKeys`, `readChangeMetadata`, `readBooleanMarker`), `src/core/archive.ts` (the two reads of the retirement authorization), `src/commands/workflow/instructions.ts` (the no-deltas warning) and `src/utils/nested-change.ts` (`CHANGE_ROOT_MARKERS` takes both names); the `metadataPath` of `src/commands/workflow/new-change.ts`; the messages that name the file, with `CHANGE_METADATA_FILE_NAME`, in `src/commands/change.ts`, `src/commands/validate.ts`, `src/commands/workflow/instructions.ts`, `src/core/artifact-graph/instruction-loader.ts` and `src/core/validation/constants.ts`; and the calls to the migration in `src/core/init.ts` and `src/core/update.ts`. Upstream's comments still say `.openspec.yaml`.
+- **Change metadata file** (`.specagile.yaml`): the readers, through `getChangeMetadataFile`, in `src/utils/change-metadata.ts` (`METADATA_FILENAME` takes `CHANGE_METADATA_FILE_NAME`; `readUnknownChangeMetadataKeys`, `readChangeMetadata`, `readBooleanMarker`), `src/core/archive.ts` (the two reads of the retirement authorization), `src/commands/workflow/instructions.ts` (the no-deltas warning) and `src/utils/nested-change.ts` (`CHANGE_ROOT_MARKERS` takes both names); the `metadataPath` of `src/commands/workflow/new-change.ts`; the messages that name the file, with `CHANGE_METADATA_FILE_NAME`, in `src/commands/validate.ts`, `src/commands/workflow/instructions.ts`, `src/core/artifact-graph/instruction-loader.ts` and `src/core/validation/constants.ts`; and the calls to the migration in `src/core/init.ts` and `src/core/update.ts`. Upstream's comments still say `.openspec.yaml`.
 - **Tests**: fixtures build their paths with `test/helpers/layout.ts` (and `createOpenSpecRoot` in `openspec-fixtures.ts`); the ones that build the former layout on purpose use `createFormerLayout`.
 
 ### When a sync touches the layout
@@ -530,6 +578,9 @@ Revert the commits of the change (`remove-stores`) and take its entries out of `
 | Release upgrades (Windows) | `remove-redundant-workflow-skills`: `SPECAGILE_RELEASE_UPGRADES=1`, `test/cli-e2e/upgrade-from-releases.test.ts` (task 7.4) | ✅ Passed | 21 passed. Two cases are new: projects made by OpenSpec 1.16.0 and 2.4.1 with every workflow end, after one `specagile update`, with no skill or command of the five retired ones |
 | Windows 11 (local, PowerShell) | `remove-redundant-workflow-skills`: manual check (task 7.5) | ✅ Passed | `node bin/specagile.js` in a temporary folder outside the repo, home and app-data folders isolated, starting from 8.0.1 (built from `4c15e416`) with a `custom` profile of the fifteen workflows, with the skills in the project and then for the machine. `update --dry-run` listed the five and changed nothing; `update` removed them from `.agents/skills/` and `.claude/skills/`, named them, said what to use instead and left `config.json` as it was; a second `update` changed nothing. `config profile` left the file alone with "Keep current settings", and dropped the five when the same ten were confirmed, after which `update` had no note. An edited global `sa-ff-change` stopped `update` off a terminal, and at one it went only after a yes (the keys came from a pipe to the real CLI). `new change`, `status` and `instructions specs` worked, the last two on a change 8.0.1 started |
 | CI (GitHub Actions) | `remove-redundant-workflow-skills`: PR #16, the CI workflow (task 7.3) | ✅ Passed | Commit `b344623b`, CI run 51879214256. The test matrix passes on `linux-bash` (`ubuntu-latest`, also with Node 22 and 24), `macos-bash` (`macos-26-intel`, two shards) and `windows-pwsh` (`windows-latest`, PowerShell, three shards). `test/fork/retired-workflows-cli.test.ts` (paths, links and copies) runs and passes on the three systems, 18 tests in each. Lint & Type Check and Upgrade from releases (`ubuntu-latest`, `windows-latest`) pass too. Apple Silicon was not covered: the CI matrix uses Intel for now, and in the Binaries workflow (run 51879214263) `Verify darwin-arm64` was still queued for a `macos-latest` runner when this was recorded, with its other jobs passed |
+| Windows 11 (local, PowerShell) | `remove-deprecated-cli-commands`: `pnpm build`, `pnpm lint`, `tsc --noEmit`, full suite (task 5.1) | ✅ Passed | Working tree on `8dee4633`, committed to a clone outside the repo, Node 26.13.0, pnpm 10.34.5. Compared with a full run of `8dee4633` in the same clone. Before: 5690 tests, 28 failed; the machine was busy with other runs, and 13 of those (presets, `update --dry-run`, `startup-modules`, `global-skills`, `sync-upstream`) did not fail in the second run. After: 5723 tests, 5518 passed, 17 failed, 188 skipped. 15 are also in the first run: symlinks without the privilege (`resolver` (6), `released-output-sweep` (2), `skill-links` (2), `schema`, `shared-skill-target`, one `update`), `package-install-scripts` and `update-flake-script`. The other two were this change's: `test/commands/preset-downloads.test.ts` still ran `change validate` and `change show`. It now runs the replacements, and passes on its own. The guards in `test/fork/removed-commands.test.ts` fail, naming the command, with a `specagile change show` added to `src/commands/show.ts` and a `spec` entry added to `COMMAND_REGISTRY`; with `spec` registered again the CLI doesn't load (`cannot add command 'spec'`). All three were removed afterwards |
+| Linux (Docker, `node:22-bookworm`) | `remove-deprecated-cli-commands`: install, build, lint, `tsc --noEmit`, full suite (task 5.2) | ✅ Passed | The same snapshot with `preset-downloads.test.ts` fixed, cloned inside the container, so the checkout has LF line endings as a clone would; unprivileged user `node`, Node 22.23.5, git 2.39.5, pnpm 10.34.5. Install, build, lint and typecheck clean. 5723 tests: 5701 passed, 0 failed, 22 skipped |
+| Windows 11 (local, PowerShell) | `remove-deprecated-cli-commands`: manual check (task 5.4) | ✅ Passed | `node bin/specagile.js` in a temporary folder outside the repo, home, config and app-data folders isolated. From the root of a project and from `packages\app`, the seven commands exit 1 and name their replacement, in text and with `--json` (one document, `command_removed`), and leave every file as it was; `experimental --tool claude` in an empty folder creates nothing. Each replacement works from both folders, with a change and a spec named `auth`. `new change`, `view`, `templates` and `workset list` work as before |
 
 CI runs on GitHub Actions for pull requests to `main` and pushes to `main`
 (`.github/workflows/ci.yml`). A branch gets no run until it has a pull request.

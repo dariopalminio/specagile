@@ -115,6 +115,8 @@ describe('top-level validate command', () => {
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('Ensure change has deltas in specs/');
     expect(result.stderr).not.toContain('delete the files under specs/');
+    expect(result.stderr).toContain('specagile show <change-id> --type change --json --deltas-only');
+    expect(result.stderr).not.toMatch(/specagile (change|spec)\b/);
   });
 
   it('validates all with --all and outputs JSON summary', async () => {
@@ -141,6 +143,8 @@ describe('top-level validate command', () => {
     const result = await runCLI(['validate', 'dup'], { cwd: testDir });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('Ambiguous item');
+    expect(result.stderr).toContain('Pass --type change|spec.');
+    expect(result.stderr).not.toMatch(/specagile (change|spec)\b/);
   });
 
   it('accepts change proposals saved with CRLF line endings', async () => {

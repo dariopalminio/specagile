@@ -292,7 +292,7 @@ export class ValidateCommand {
         return;
       }
       console.error(`Ambiguous item '${itemName}' matches both a change and a spec.`);
-      console.error('Pass --type change|spec, or use: specagile change validate / specagile spec validate');
+      console.error('Pass --type change|spec.');
       process.exitCode = 1;
       return;
     }

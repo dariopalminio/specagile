@@ -199,9 +199,9 @@ describe('openspec validate checks task numbering (#1520)', () => {
     expect(taskIssues).toEqual([]);
   });
 
-  it('applies the same warnings to the deprecated change validate command', async () => {
+  it('reports the same warnings in text', async () => {
     const result = await runCLI(
-      ['change', 'validate', 'bad-numbering', '--strict'],
+      ['validate', '--type', 'change', 'bad-numbering', '--strict'],
       { cwd: projectDir }
     );
 

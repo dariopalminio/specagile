@@ -25,10 +25,8 @@ const COMMAND_IMPLEMENTATIONS: Record<string, string[]> = {
   list: ['core/list.js'],
   view: ['core/view.js'],
   archive: ['core/archive.js'],
-  change: ['commands/change.js'],
-  spec: ['commands/spec.js'],
   validate: ['commands/validate.js'],
-  show: ['commands/show.js'],
+  show: ['commands/show.js', 'commands/change.js', 'commands/spec.js'],
   feedback: ['commands/feedback.js'],
   completion: ['commands/completion.js'],
   config: ['commands/config.js', 'commands/config-read.js'],
@@ -254,6 +252,17 @@ describe('CLI startup loads only what the command needs', () => {
     expect(status).toBe(1);
     expect(implementationsLoaded(own)).toEqual([]);
   });
+
+  it.each(['experimental --json', 'change list --json', 'spec show auth --json'])(
+    '`specagile %s` loads no command implementation: SpecAgile removed it',
+    async (invocation) => {
+      await ensureCliBuilt();
+      const { own, status } = loadedModules(invocation.split(' '));
+
+      expect(status).toBe(1);
+      expect(implementationsLoaded(own)).toEqual([]);
+    }
+  );
 
   it.each([
     ['status --json', 'status'],

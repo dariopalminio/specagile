@@ -47,8 +47,10 @@ describe('top-level show command', () => {
       const stderr = err.stderr.toString();
       expect(stderr).toContain('Nothing to show.');
       expect(stderr).toContain('specagile show <item>');
-      expect(stderr).toContain('specagile change show');
-      expect(stderr).toContain('specagile spec show');
+      const suggestions = stderr.split(/\r?\n/).map((line: string) => line.trim());
+      expect(suggestions).toContain('specagile list');
+      expect(suggestions).toContain('specagile list --specs');
+      expect(stderr).not.toMatch(/specagile (change|spec)\b/);
     } finally {
       process.chdir(originalCwd);
       process.env = originalEnv;
@@ -121,7 +123,8 @@ describe('top-level show command', () => {
       expect(err.status).not.toBe(0);
       const stderr = err.stderr.toString();
       expect(stderr).toContain('Ambiguous item');
-      expect(stderr).toContain('--type change|spec');
+      expect(stderr).toContain('Pass --type change|spec.');
+      expect(stderr).not.toMatch(/specagile (change|spec)\b/);
     } finally {
       process.chdir(originalCwd);
     }
@@ -206,28 +209,16 @@ describe('top-level show command', () => {
     }
   });
 
-  it('offers a scaffolded change when "change show" is called without a name', async () => {
-    await fs.mkdir(getToolDir(testDir), { recursive: true });
+  it('suggests a scaffolded change for a name close to it', async () => {
     await fs.mkdir(path.join(changesDir, 'scaffolded'), { recursive: true });
     await fs.writeFile(path.join(changesDir, 'scaffolded', '.openspec.yaml'), 'schema: spec-driven\n', 'utf-8');
 
-    const originalCwd = process.cwd();
-    const originalEnv = { ...process.env };
-    try {
-      process.chdir(testDir);
-      process.env.SPECAGILE_INTERACTIVE = '0';
-      let err: any;
-      try {
-        execFileSync('node', [openspecBin, 'change', 'show'], { encoding: 'utf-8' });
-      } catch (e) { err = e; }
-      expect(err).toBeDefined();
-      const stderr = err.stderr.toString();
-      expect(stderr).toContain('Available IDs:');
-      expect(stderr).toContain('scaffolded');
-    } finally {
-      process.chdir(originalCwd);
-      process.env = originalEnv;
-    }
+    const res = spawnSync('node', [openspecBin, 'show', 'scaffoldde'], {
+      encoding: 'utf-8',
+      cwd: testDir,
+    });
+    expect(res.status).not.toBe(0);
+    expect(res.stderr).toMatch(/Did you mean: .*scaffolded/);
   });
 
   it('prints nearest matches when not found', () => {

@@ -39,6 +39,10 @@ flujo corto comandos (`propose` → `implement` → `archive`)
 - Los stores: `src/core/store/`, `src/commands/store.ts`, `src/cli/commands/store.ts`,
   `relationship-health.ts`, `working-set.ts`, `shared-gather.ts`, sus páginas de
   `docs-lab/` y sus tests. La lista completa, en `removed-paths.mjs`.
+- `src/cli/commands/spec.ts` y los cinco tests que solo probaban los comandos
+  `change` y `spec`: `change.interactive-show`, `change.interactive-validate`,
+  `spec.interactive-show` y `spec.interactive-validate` en `test/commands/`, y
+  `test/core/commands/change-command.list.test.ts`.
 
 La lista canónica vive en `scripts/fork/removed-paths.mjs` (`FORK_REMOVED_PATHS`).
 Si se añade una ruta, actualizar también la tabla de `FORK.md`:
@@ -76,6 +80,13 @@ El fork está sincronizado con upstream 2.4.1, que no trae `specify` ni `plan`. 
   `FORK.md`. `init` y `update` quitan esos skills. No borrar sus plantillas ni
   sacarlos de `COMMAND_IDS`: sirven para reconocer lo que escribió OpenSpec.
   `test/fork/retired-workflows.test.ts` falla si vuelve alguno.
+- Comandos retirados: `specagile experimental` y los grupos `specagile change` y
+  `specagile spec` (`list`, `show` y `validate`) son de upstream y SpecAgile ya
+  no los ofrece. Quedan registrados, ocultos, solo para decir qué usar en su
+  lugar. La tabla está en `src/core/fork/removed-commands.ts`; ver "Commands
+  removed by this fork" en `FORK.md`. `specagile new change` sigue. No sacarlos
+  de `CLI_SUBCOMMANDS`. Ningún mensaje debe recomendarlos:
+  `test/fork/removed-commands.test.ts` falla si uno lo hace o si vuelve alguno.
 - Ya los trae upstream, no son cambios del fork: `archive --skip-specs` y
   `skip_specs: true` en los metadatos del change (`.specagile.yaml` en el fork;
   upstream lo llama `.openspec.yaml`), las acciones de ciclo de vida

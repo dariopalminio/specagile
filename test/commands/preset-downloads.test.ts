@@ -82,10 +82,10 @@ describe('presets linked from a git repo', { timeout: 30_000 }, () => {
     expect(host.connections).toBe(connections);
   });
 
-  it.each([['validate'], ['show']])('are downloaded by specagile change %s', async (command) => {
+  it.each([['validate'], ['show']])('are downloaded by specagile %s --type change', async (command) => {
     link(commit({ 'presets/strict.yaml': 'schema: spec-driven\n' }));
     fs.writeFileSync(path.join(addChange('add-login'), 'proposal.md'), '# Login\n');
-    const result = await run(['change', command, 'add-login']);
+    const result = await run([command, 'add-login', '--type', 'change']);
     expect(result.stderr).toContain(`Downloading the preset collection ${repo}...`);
     expect(result.stderr).not.toContain('Error:');
   });
