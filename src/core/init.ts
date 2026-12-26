@@ -35,6 +35,11 @@ import { getSkillReferenceTransformer, transformToSkillReferences, usesNaturalLa
 import { ENV_VAR_NAMES, PRODUCT_NAME, REPOSITORY_URL, SPECAGILE_BANNER, applyForkIdentity } from './fork/identity.js';
 import { formerSkillsKeptMessage, migrateFormerSkills } from './fork/former-skills.js';
 import {
+  describeRetiredProfileWorkflows,
+  describeRetiredSkills,
+  splitRetiredSkills,
+} from './fork/retired-workflows.js';
+import {
   installerAgent,
   AI_TOOLS,
   SKILL_LINKED_TOOL_IDS,
@@ -524,6 +529,7 @@ export class InitCommand {
         removedCommandCount: 0,
         leftCommandFiles: { kept: [], unchecked: [] },
         removedSkillCount: 0,
+        removedRetiredSkills: [],
       },
       configStatus,
       { write: false, skippedUndecided: false, present: [], collisions: [], keptFormerAgent: null, removed: 0 },
@@ -587,6 +593,8 @@ export class InitCommand {
     const cleanup = await installSharedSkills({ ...input, ops: realFileOps, writesToDisk: true });
     for (const error of cleanup.toolFailures.values()) throw error;
     console.log(chalk.dim("Removed this project's own OpenSpec skills"));
+    const retired = describeRetiredSkills(splitRetiredSkills(cleanup.removedSkills).retired);
+    if (retired) console.log(chalk.dim(retired));
   }
 
   private async validate(
@@ -1131,6 +1139,7 @@ export class InitCommand {
     removedCommandCount: number;
     leftCommandFiles: { kept: string[]; unchecked: string[] };
     removedSkillCount: number;
+    removedRetiredSkills: string[];
   }> {
     const createdTools: typeof tools = [];
     const refreshedTools: typeof tools = [];
@@ -1138,6 +1147,7 @@ export class InitCommand {
     let removedCommandCount = 0;
     const leftCommandFiles = { kept: [] as string[], unchecked: [] as string[] };
     let removedSkillCount = 0;
+    let removedRetiredSkills: string[] = [];
 
     // Read global config for profile and delivery settings (use --profile override if set)
     const globalConfig = getGlobalConfig();
@@ -1163,7 +1173,10 @@ export class InitCommand {
         view: DISK_VIEW,
         writesToDisk: true,
       });
-      if (shared.writtenSkillCount === 0) removedSkillCount += shared.removedSkillCount;
+      // SpecAgile: the retired workflows' skills are named apart, not counted.
+      const { retired, other } = splitRetiredSkills(shared.removedSkills);
+      removedRetiredSkills = retired;
+      if (shared.writtenSkillCount === 0) removedSkillCount += other.length;
       ownFolderErrors = shared.toolFailures;
 
     } catch (error) {
@@ -1276,6 +1289,7 @@ export class InitCommand {
       removedCommandCount,
       leftCommandFiles,
       removedSkillCount,
+      removedRetiredSkills,
     };
   }
 
@@ -1380,6 +1394,7 @@ export class InitCommand {
       removedCommandCount: number;
       leftCommandFiles: { kept: string[]; unchecked: string[] };
       removedSkillCount: number;
+      removedRetiredSkills: string[];
     },
     configStatus: 'created' | 'exists' | 'skipped',
     copilot: {
@@ -1441,6 +1456,15 @@ export class InitCommand {
     }
     if (results.removedSkillCount > 0) {
       console.log(chalk.dim(`Removed: ${results.removedSkillCount} skill directories`));
+    }
+    const removedRetired = describeRetiredSkills(results.removedRetiredSkills);
+    if (removedRetired) console.log(chalk.yellow(removedRetired));
+    // SpecAgile: the stored profile's workflows that no longer exist. Not when
+    // no tool got skills: there the profile installed nothing.
+    if (globalSkills || successfulTools.length > 0) {
+      const { profile, workflows } = getGlobalConfig();
+      const retiredNote = describeRetiredProfileWorkflows(this.resolveProfileOverride() ?? profile ?? 'core', workflows);
+      if (retiredNote) console.log(chalk.yellow(`Note: ${retiredNote}`));
     }
 
     // GitHub Copilot cloud files are opt-in — report what is actually on disk:
@@ -1538,8 +1562,9 @@ export class InitCommand {
     let advertisedAnInvocation = true;
     if (activeWorkflows.includes('propose')) {
       printStartHints('/opsx:propose');
-    } else if (activeWorkflows.includes('new')) {
-      printStartHints('/opsx:new');
+    } else if (activeWorkflows.includes('specify')) {
+      // SpecAgile: the first stage of the long flow. Upstream suggests /opsx:new.
+      printStartHints('/opsx:specify');
     } else {
       console.log("Done. Run 'specagile config profile' to configure your workflows.");
       advertisedAnInvocation = false;

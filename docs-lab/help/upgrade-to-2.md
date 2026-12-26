@@ -54,9 +54,9 @@ Running `update` again changes nothing.
 
 ## Old commands and their skills
 
-Each 1.x command has a skill with the same instructions:
+Seven of the 1.x commands have a skill with the same instructions. SpecAgile has none for the other five, and the table says what to use instead ([Retired workflows](../customize/profiles.md#retired-workflows)):
 
-| 1.x command | 2.0 skill |
+| 1.x command | Skill |
 |---|---|
 | `/opsx:propose` | `sa-propose` |
 | `/opsx:explore` | `sa-explore` |
@@ -64,12 +64,12 @@ Each 1.x command has a skill with the same instructions:
 | `/opsx:update` | `sa-update-change` |
 | `/opsx:sync` | `sa-sync-specs` |
 | `/opsx:archive` | `sa-archive` |
-| `/opsx:new` | `sa-new-change` |
-| `/opsx:continue` | `sa-continue-change` |
-| `/opsx:ff` | `sa-ff-change` |
+| `/opsx:new` | None. Use `sa-specify` or `sa-propose` |
+| `/opsx:continue` | None. Use `sa-specify`, `sa-plan` and `sa-tasks` |
+| `/opsx:ff` | None. Use `sa-propose` |
 | `/opsx:verify` | `sa-audit` |
-| `/opsx:bulk-archive` | `sa-bulk-archive-change` |
-| `/opsx:onboard` | `sa-onboard` |
+| `/opsx:bulk-archive` | None. Use `sa-archive`, once per change |
+| `/opsx:onboard` | None. Use `specagile`, the router |
 
 You can also ask for the work ("propose a change to add dark mode"). To invoke a skill by name, type `/sa-propose` in Claude Code and most other tools, or `$sa-propose` in Codex. [Supported tools](../reference/supported-tools.md#support-matrix) lists the spelling for each tool.
 

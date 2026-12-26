@@ -8,7 +8,7 @@ OpenSpec supports multiple customization options. This page shows what each one 
 
 | Option | What it changes | Use it when |
 |---|---|---|
-| [Profiles](profiles.md) | Which workflows are installed | You want additional workflows and working patterns, or to remove workflows you don't need |
+| [Profiles](profiles.md) | Which workflows are installed | You want to leave out workflows you don't use |
 | [Project configuration](project-config.md) | The instructions injected into every workflow run: context, rules, and operation guidance (`config.yaml`) | You want changes planned your way, like tasks always including Playwright tests |
 | [Lifecycle actions](lifecycle-actions.md) | Reusable actions at specific workflow checkpoints (`lifecycle:` in `config.yaml`) | You want a discrete step to happen at a particular point, like moving a linked issue to In Progress before implementation |
 | [Schemas](schemas.md) | What OpenSpec produces: the artifacts, their order, and their templates | Changes should produce different planning files, sections, or formats |

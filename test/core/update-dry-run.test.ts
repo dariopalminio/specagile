@@ -334,19 +334,64 @@ describe('openspec update --dry-run', () => {
     await expectPlanMatchesRealUpdate();
   });
 
+  // SpecAgile: the workflows the fork retired (src/core/fork/retired-workflows.ts).
+  describe('with retired workflows', () => {
+    const retiredNotes = (plan: { notes: { code: string; message: string }[] }) =>
+      plan.notes.filter((note) => note.code === 'retired-workflows');
+
+    it('notes the ones in the profile, and plans neither their skills nor a config change', async () => {
+      await writeGlobalConfig({ profile: 'custom', delivery: 'both', workflows: ['propose', 'ff', 'apply'] });
+      const config = await fs.readFile(getGlobalConfigPath(), 'utf-8');
+
+      const plan = await expectFullPlanMatchesRealUpdate();
+
+      expect(retiredNotes(plan)).toHaveLength(1);
+      expect(retiredNotes(plan)[0].message).toContain('ff (use sa-propose)');
+      expect(formatUpdatePlan(plan)).toContain('Note: Your custom profile has 1 workflow that no longer exists in SpecAgile');
+      expect(plan.changes.map((change) => change.path).join('\n')).not.toMatch(/sa-ff-change|config\.json/);
+      expect(await fs.readFile(getGlobalConfigPath(), 'utf-8')).toBe(config);
+
+      // Nothing left to change: the note stays, and the plan is empty.
+      const again = await expectFullPlanMatchesRealUpdate();
+      expect(again.changes).toEqual([]);
+      expect(retiredNotes(again)).toHaveLength(1);
+    });
+
+    it('has no note for the core profile, whatever list is stored', async () => {
+      await writeGlobalConfig({ profile: 'core', delivery: 'both', workflows: ['propose', 'new'] });
+
+      expect(retiredNotes(await expectFullPlanMatchesRealUpdate())).toEqual([]);
+    });
+
+    it('plans the removal of an installed one and leaves it in place', async () => {
+      const shared = path.join(testDir, '.agents', 'skills', 'sa-bulk-archive-change', 'SKILL.md');
+      await fs.mkdir(path.dirname(shared), { recursive: true });
+      await fs.writeFile(shared, 'name: sa-bulk-archive-change\n');
+
+      const plan = await new UpdateCommand({ dryRun: true }).plan(testDir);
+
+      expect(plan.changes).toEqual([
+        { path: '.agents/skills/sa-bulk-archive-change/SKILL.md', action: 'delete', tool: 'openspec' },
+      ]);
+      expect(await fs.readFile(shared, 'utf-8')).toBe('name: sa-bulk-archive-change\n');
+      await expectPlanMatchesRealUpdate();
+    });
+  });
+
   it('plans additions for newly selected workflows', async () => {
+    await withoutSaAudit();
     await writeGlobalConfig({ profile: 'custom', delivery: 'both', workflows: [...ALL_WORKFLOWS] });
 
     const changes = await expectPlanMatchesRealUpdate();
 
     // The shared skill, and Claude's link to it.
     expect(changes).toContainEqual({
-      path: '.agents/skills/sa-new-change/SKILL.md',
+      path: '.agents/skills/sa-audit/SKILL.md',
       action: 'add',
       tool: 'openspec',
     });
     expect(changes).toContainEqual({
-      path: process.platform === 'win32' ? '.claude/skills/sa-new-change/SKILL.md' : '.claude/skills/sa-new-change',
+      path: process.platform === 'win32' ? '.claude/skills/sa-audit/SKILL.md' : '.claude/skills/sa-audit',
       action: 'add',
       tool: 'claude',
     });

@@ -13,6 +13,7 @@ import {
   getConfiguredTools,
   getAllToolVersionStatus,
 } from '../../../src/core/shared/tool-detection.js';
+import { CURRENT_SKILL_NAMES } from '../../../src/core/fork/identity.js';
 
 describe('tool-detection', () => {
   let testDir: string;
@@ -30,8 +31,10 @@ describe('tool-detection', () => {
   });
 
   describe('SKILL_NAMES', () => {
+    // SpecAgile: eleven it installs, and the five of the workflows it retired.
     it('should contain every workflow skill, including the skill-only ones, plus the router', () => {
       expect(SKILL_NAMES).toHaveLength(16);
+      expect(CURRENT_SKILL_NAMES).toHaveLength(11);
       expect(SKILL_NAMES).toContain('specagile');
       expect(SKILL_NAMES).toContain('sa-specify');
       expect(SKILL_NAMES).toContain('sa-plan');
@@ -122,8 +125,30 @@ describe('tool-detection', () => {
       expect(getConfiguredTools(testDir)).toContain('codex');
     });
 
+    // SpecAgile: what an earlier version left, for update to find and remove.
+    it('should detect a tool that only has the skill of a retired workflow, with no current one counted', async () => {
+      const skillDir = path.join(testDir, '.claude', 'skills', 'sa-new-change');
+      await fs.mkdir(skillDir, { recursive: true });
+      await fs.writeFile(path.join(skillDir, 'SKILL.md'), 'test content');
+
+      expect(getToolSkillStatus(testDir, 'claude')).toEqual({ configured: true, fullyConfigured: false, skillCount: 0 });
+      expect(getConfiguredTools(testDir)).toContain('claude');
+      expect(getToolVersionStatus(testDir, 'claude', '9.0.0')).toMatchObject({ configured: true, needsUpdate: true });
+    });
+
+    it("should not take a user's skill with a similar name for a retired one", async () => {
+      for (const name of ['sa-onboarding', 'sa-new-change-log']) {
+        const skillDir = path.join(testDir, '.claude', 'skills', name);
+        await fs.mkdir(skillDir, { recursive: true });
+        await fs.writeFile(path.join(skillDir, 'SKILL.md'), 'mine');
+      }
+
+      expect(getToolSkillStatus(testDir, 'claude').configured).toBe(false);
+      expect(getConfiguredTools(testDir)).not.toContain('claude');
+    });
+
     it('should detect when all skills exist', async () => {
-      for (const skillName of SKILL_NAMES) {
+      for (const skillName of CURRENT_SKILL_NAMES) {
         const skillDir = path.join(testDir, '.claude', 'skills', skillName);
         await fs.mkdir(skillDir, { recursive: true });
         await fs.writeFile(path.join(skillDir, 'SKILL.md'), 'test content');
@@ -132,7 +157,7 @@ describe('tool-detection', () => {
       const status = getToolSkillStatus(testDir, 'claude');
       expect(status.configured).toBe(true);
       expect(status.fullyConfigured).toBe(true);
-      expect(status.skillCount).toBe(SKILL_NAMES.length);
+      expect(status.skillCount).toBe(CURRENT_SKILL_NAMES.length);
     });
 
   });

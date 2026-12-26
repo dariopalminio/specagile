@@ -39,7 +39,15 @@ import {
   stripVolatileFrontmatter,
 } from '../shared/skill-generation.js';
 import { classifySkillLinkSpot, isCheckedOutLink } from '../shared/skill-links.js';
-import { getVerifyChangeSkillTemplate, type SkillTemplate } from '../templates/skill-templates.js';
+import {
+  getBulkArchiveChangeSkillTemplate,
+  getContinueChangeSkillTemplate,
+  getFfChangeSkillTemplate,
+  getNewChangeSkillTemplate,
+  getOnboardSkillTemplate,
+  getVerifyChangeSkillTemplate,
+  type SkillTemplate,
+} from '../templates/skill-templates.js';
 import { getTransformerForTool, transformToSharedSkillReferences } from '../../utils/command-references.js';
 import { FORMER_RELEASE_FINGERPRINTS } from './former-release-fingerprints.js';
 import { FORMER_SA_SKILL_FINGERPRINTS } from './former-sa-skill-fingerprints.js';
@@ -52,7 +60,13 @@ import {
   usesSharedSkills,
 } from '../shared/skill-paths.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
-import { FORMER_SKILL_NAME_BY_WORKFLOW, applyForkIdentity, formerSkillNames } from './identity.js';
+import {
+  FORMER_SKILL_NAME_BY_WORKFLOW,
+  RETIRED_SKILL_NAME_BY_WORKFLOW,
+  applyForkIdentity,
+  formerSkillNames,
+  type RetiredWorkflowId,
+} from './identity.js';
 
 export interface FormerSkillMigrationInput {
   projectPath: string;
@@ -80,21 +94,32 @@ export interface FormerSkillMigrationResult {
   kept: string[];
 }
 
+/** A workflow OpenSpec wrote a skill for: SpecAgile's, and the ones it retired. */
+type FormerWorkflowId = WorkflowId | RetiredWorkflowId;
+
 /** Each workflow with a former name, and each of its names (`tasks` has none). */
-const FORMER_SKILLS: ReadonlyArray<{ workflow: WorkflowId; former: string }> = (
-  Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as WorkflowId[]
+const FORMER_SKILLS: ReadonlyArray<{ workflow: FormerWorkflowId; former: string }> = (
+  Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as FormerWorkflowId[]
 ).flatMap((workflow) => formerSkillNames(workflow).map((former) => ({ workflow, former })));
 const toPosix = (p: string) => p.split(path.sep).join('/');
 const FORMER_RELEASES = new Set<string>([...FORMER_RELEASE_FINGERPRINTS, ...FORMER_SA_SKILL_FINGERPRINTS]);
 
 /**
- * The upstream template a fork-owned one replaces, for each workflow whose
- * skill OpenSpec wrote with it: OpenSpec 2.1's `openspec-verify-change` is
- * upstream's verify text, while this version writes sa-audit's
- * (src/core/templates/workflows/audit.ts).
+ * The upstream template of each workflow whose skill OpenSpec wrote with it and
+ * this version does not: OpenSpec 2.1's `openspec-verify-change` is upstream's
+ * verify text, while this version writes sa-audit's
+ * (src/core/templates/workflows/audit.ts), and the retired workflows have no
+ * skill at all (src/core/fork/retired-workflows.ts).
  */
-const FORMER_TEMPLATE_BY_WORKFLOW: Readonly<Partial<Record<WorkflowId, () => SkillTemplate>>> = {
+const FORMER_TEMPLATE_BY_WORKFLOW: Readonly<
+  Partial<Record<WorkflowId, () => SkillTemplate>> & Record<RetiredWorkflowId, () => SkillTemplate>
+> = {
   verify: getVerifyChangeSkillTemplate,
+  new: getNewChangeSkillTemplate,
+  continue: getContinueChangeSkillTemplate,
+  ff: getFfChangeSkillTemplate,
+  'bulk-archive': getBulkArchiveChangeSkillTemplate,
+  onboard: getOnboardSkillTemplate,
 };
 
 /**
@@ -124,10 +149,9 @@ function templateTexts(template: SkillTemplate, version: string, toolId?: string
  * What this version writes for `workflow`'s skill (templateTexts), the same
  * with the text about stores OpenSpec's has and the fork takes out
  * (src/core/fork/store-text.ts), and, for a workflow in
- * FORMER_TEMPLATE_BY_WORKFLOW, what the upstream template the fork's replaces
- * writes.
+ * FORMER_TEMPLATE_BY_WORKFLOW, what its upstream template writes.
  */
-function currentSkillTexts(workflow: WorkflowId, version: string, toolId?: string): string[] {
+function currentSkillTexts(workflow: FormerWorkflowId, version: string, toolId?: string): string[] {
   const entries = [...getSkillTemplates(), ...getSkillTemplatesWithStoreText()].filter(
     (candidate) => candidate.workflowId === workflow
   );
@@ -339,18 +363,33 @@ export async function migrateFormerSkills(input: FormerSkillMigrationInput): Pro
   return result();
 }
 
+/** The `openspec-*` skills of the retired workflows: no `sa-*` skill takes their place. */
+const RETIRED_FORMER_NAMES = new Set<string>(
+  (Object.keys(RETIRED_SKILL_NAME_BY_WORKFLOW) as RetiredWorkflowId[]).flatMap(formerSkillNames)
+);
+const isRetiredSpot = (spot: string) => RETIRED_FORMER_NAMES.has(path.basename(spot));
+
 /** What `init` and `update` print about skills under their former names. */
 export function formatFormerSkillMigration(
   result: FormerSkillMigrationResult,
   options: { reportKept?: boolean } = {}
 ): string[] {
   const lines: string[] = [];
-  const { removed, kept } = result;
+  const { kept } = result;
+  const removed = result.removed.filter((spot) => !isRetiredSpot(spot));
+  const retired = result.removed.filter(isRetiredSpot);
   if (removed.length > 0) {
     lines.push(
       `Removed ${removed.length} unchanged skill${removed.length === 1 ? '' : 's'} under ${
         removed.length === 1 ? 'its' : 'their'
       } former name (replaced by sa-*): ${removed.join(', ')}.`
+    );
+  }
+  if (retired.length > 0) {
+    lines.push(
+      `Removed ${retired.length} unchanged OpenSpec skill${retired.length === 1 ? '' : 's'} of ${
+        retired.length === 1 ? 'a workflow' : 'workflows'
+      } SpecAgile no longer includes: ${retired.join(', ')}.`
     );
   }
   if ((options.reportKept ?? true) && kept.length > 0) {
@@ -360,12 +399,27 @@ export function formatFormerSkillMigration(
 }
 
 /** The note about skills kept under their former names (also used by `update --dry-run`). */
-export function formerSkillsKeptMessage(kept: readonly string[]): string {
-  const one = kept.length === 1;
-  return (
-    `Kept ${kept.length} skill${one ? '' : 's'} under ${one ? 'its' : 'their'} former name ` +
-    `that ${one ? 'differs' : 'differ'} from what OpenSpec or SpecAgile wrote (edited, or not recognized): ${kept.join(', ')}. ` +
-    `Nothing was changed there; the sa-* skills replace ${one ? 'it' : 'them'}. ` +
-    `Delete ${one ? 'it' : 'them'} once you have kept what you need.`
-  );
+export function formerSkillsKeptMessage(spots: readonly string[]): string {
+  const messages: string[] = [];
+  const kept = spots.filter((spot) => !isRetiredSpot(spot));
+  if (kept.length > 0) {
+    const one = kept.length === 1;
+    messages.push(
+      `Kept ${kept.length} skill${one ? '' : 's'} under ${one ? 'its' : 'their'} former name ` +
+        `that ${one ? 'differs' : 'differ'} from what OpenSpec or SpecAgile wrote (edited, or not recognized): ${kept.join(', ')}. ` +
+        `Nothing was changed there; the sa-* skills replace ${one ? 'it' : 'them'}. ` +
+        `Delete ${one ? 'it' : 'them'} once you have kept what you need.`
+    );
+  }
+  const retired = spots.filter(isRetiredSpot);
+  if (retired.length > 0) {
+    const one = retired.length === 1;
+    messages.push(
+      `Kept ${retired.length} skill${one ? '' : 's'} of ${one ? 'a workflow' : 'workflows'} SpecAgile no longer includes ` +
+        `that ${one ? 'differs' : 'differ'} from what OpenSpec wrote (edited, or not recognized): ${retired.join(', ')}. ` +
+        `Nothing was changed there, and SpecAgile installs nothing in ${one ? 'its' : 'their'} place. ` +
+        `Delete ${one ? 'it' : 'them'} once you have kept what you need.`
+    );
+  }
+  return messages.join('\n');
 }

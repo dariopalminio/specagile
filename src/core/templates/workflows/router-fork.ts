@@ -4,7 +4,8 @@
  * Upstream's router (router.ts, skill `openspec`, `/openspec`) is the entry
  * point to the workflows. SpecAgile installs it as `specagile` (`/specagile`),
  * and it also hands requests to the fork's own workflows: `sa-specify`,
- * `sa-plan`, `sa-tasks` and `sa-audit`.
+ * `sa-plan`, `sa-tasks` and `sa-audit`. The rows of the workflows the fork
+ * retired (src/core/fork/retired-workflows.ts) are taken out.
  *
  * Fork-owned, derived from router.ts at generation time, which is left
  * untouched so upstream syncs do not conflict: the name is the fork's, and the
@@ -43,6 +44,12 @@ export const ROUTER_TEXT_REPLACEMENTS: Replacements = [
     '| check the code against a change before archiving it | `/opsx:verify` |',
     '| audit a change against its artifacts before its pull request, read-only | `/opsx:verify` |',
   ],
+  // The workflows SpecAgile retired.
+  ['| start a change and write its plan one artifact at a time | `/opsx:new` |\n', ''],
+  ['| write the next artifact of a change | `/opsx:continue` |\n', ''],
+  ['| write every remaining artifact of a change at once | `/opsx:ff` |\n', ''],
+  ['| archive several finished changes at once | `/opsx:bulk-archive` |\n', ''],
+  ['| take a guided first run through OpenSpec | `/opsx:onboard` |\n', ''],
 ];
 
 /** Text in the description, which is generated as an unquoted YAML scalar. */

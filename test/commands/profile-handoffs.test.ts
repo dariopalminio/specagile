@@ -3,7 +3,7 @@ import { globalConfigDir } from '../helpers/global-folders.js';
 import { promises as fs } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ALL_WORKFLOWS, CORE_WORKFLOWS, withRouter } from '../../src/core/profiles.js';
+import { CORE_WORKFLOWS, withRouter } from '../../src/core/profiles.js';
 import { getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { createOpenSpecRoot } from '../helpers/openspec-fixtures.js';
 import { runCLI } from '../helpers/run-cli.js';
@@ -76,11 +76,11 @@ describe('profile handoff CLI regressions (#1734)', () => {
     await cli(['update']);
     await assertCore();
 
-    // Explicit opt-in still works; switching back removes the optional files.
-    await fs.writeFile(configFile, JSON.stringify({ profile: 'custom', delivery, workflows: ALL_WORKFLOWS }));
+    // SpecAgile: the core profile has every workflow, so a custom one can only
+    // leave some out; switching back adds the files again.
+    await fs.writeFile(configFile, JSON.stringify({ profile: 'custom', delivery, workflows: ['propose', 'apply'] }));
     await cli(['update']);
-    const continueFile = path.join(project, '.claude', 'skills', 'sa-continue-change', 'SKILL.md');
-    expect(await fs.readFile(continueFile, 'utf-8')).toContain('Continue working on a change');
+    expect((await fs.readdir(path.join(project, '.claude', 'skills'))).sort()).toEqual(['sa-implement', 'sa-propose', 'specagile']);
     await fs.writeFile(configFile, JSON.stringify({ profile: 'core', delivery }));
     await cli(['update']);
     await assertCore();

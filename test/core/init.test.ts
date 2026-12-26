@@ -3,10 +3,11 @@ import { promises as fs } from 'fs';
 import path from 'path';
 import os from 'os';
 import { InitCommand } from '../../src/core/init.js';
-import { saveGlobalConfig, getGlobalConfig } from '../../src/core/global-config.js';
+import { saveGlobalConfig, getGlobalConfig, getGlobalConfigPath } from '../../src/core/global-config.js';
 import { MAX_CONTEXT_SIZE, readProjectConfig } from '../../src/core/project-config.js';
 import { FileSystemUtils } from '../../src/utils/file-system.js';
 import { ALL_WORKFLOWS } from '../../src/core/profiles.js';
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
 import { getCommandContents } from '../../src/core/shared/skill-generation.js';
 import { CommandAdapterRegistry, generateCommands } from '../../src/core/command-generation/index.js';
 import { releasedCodexPrompt } from '../helpers/released-codex-prompt.js';
@@ -445,46 +446,32 @@ describe('InitCommand', () => {
         expect(content).toContain('description:');
       }
 
-      // Non-core skills should NOT be created
-      const nonCoreSkillNames = [
-        'sa-new-change',
-        'sa-continue-change',
-        'sa-ff-change',
-        'sa-bulk-archive-change',
-        'sa-onboard',
-      ];
-
-      for (const skillName of nonCoreSkillNames) {
-        const skillFile = path.join(testDir, '.claude', 'skills', skillName, 'SKILL.md');
-        expect(await fileExists(skillFile)).toBe(false);
-      }
+      // SpecAgile: nothing else, the skills of the workflows it retired among them.
+      const installed = async (dir: string) => (await fs.readdir(dir)).filter((name) => !name.startsWith('.')).sort();
+      const expected = [...coreSkillNames, 'specagile'].sort();
+      expect(await installed(path.join(testDir, '.agents', 'skills'))).toEqual(expected);
+      expect(await installed(path.join(testDir, '.claude', 'skills'))).toEqual(expected);
     });
 
-    it.each([
-      ['archive', 'sa-archive'],
-      ['bulk-archive', 'sa-bulk-archive-change'],
-    ] as const)(
-      'should install the sync workflow required by %s in a custom profile',
-      async (archiveWorkflow, archiveSkill) => {
-        saveGlobalConfig({
-          featureFlags: {},
-          profile: 'custom',
-          delivery: 'both',
-          workflows: ['propose', 'explore', 'apply', archiveWorkflow],
-        });
+    it('should install the sync workflow required by archive in a custom profile', async () => {
+      saveGlobalConfig({
+        featureFlags: {},
+        profile: 'custom',
+        delivery: 'both',
+        workflows: ['propose', 'explore', 'apply', 'archive'],
+      });
 
-        const initCommand = new InitCommand({ tools: 'claude', force: true });
-        await initCommand.execute(testDir);
+      const initCommand = new InitCommand({ tools: 'claude', force: true });
+      await initCommand.execute(testDir);
 
-        await expect(
-          fs.access(path.join(testDir, '.claude', 'skills', archiveSkill, 'SKILL.md'))
-        ).resolves.toBeUndefined();
-        await expect(
-          fs.access(path.join(testDir, '.claude', 'skills', 'sa-sync-specs', 'SKILL.md'))
-        ).resolves.toBeUndefined();
-        expect(await fileExists(path.join(testDir, '.claude', 'commands', 'opsx', 'sync.md'))).toBe(false);
-      }
-    );
+      await expect(
+        fs.access(path.join(testDir, '.claude', 'skills', 'sa-archive', 'SKILL.md'))
+      ).resolves.toBeUndefined();
+      await expect(
+        fs.access(path.join(testDir, '.claude', 'skills', 'sa-sync-specs', 'SKILL.md'))
+      ).resolves.toBeUndefined();
+      expect(await fileExists(path.join(testDir, '.claude', 'commands', 'opsx', 'sync.md'))).toBe(false);
+    });
 
     it('should not create command files for Claude Code by default', async () => {
       const initCommand = new InitCommand({ tools: 'claude', force: true });
@@ -1210,20 +1197,17 @@ describe('InitCommand - profile and detection features', () => {
       featureFlags: {},
       profile: 'custom',
       delivery: 'both',
-      workflows: ['explore', 'new', 'apply'],
+      workflows: ['explore', 'apply'],
     });
 
     // Override with --profile core
     const initCommand = new InitCommand({ tools: 'claude', force: true, profile: 'core' });
     await initCommand.execute(testDir);
 
-    // Core profile skills should be created
-    const proposeSkill = path.join(testDir, '.claude', 'skills', 'sa-propose', 'SKILL.md');
-    expect(await fileExists(proposeSkill)).toBe(true);
-
-    // Non-core skills (from the custom profile) should NOT be created
-    const newChangeSkill = path.join(testDir, '.claude', 'skills', 'sa-new-change', 'SKILL.md');
-    expect(await fileExists(newChangeSkill)).toBe(false);
+    // Core profile skills, which the custom profile leaves out, should be created
+    for (const skill of ['sa-propose', 'sa-audit']) {
+      expect(await fileExists(path.join(testDir, '.claude', 'skills', skill, 'SKILL.md')), skill).toBe(true);
+    }
   });
 
   it('should reject invalid --profile values', async () => {
@@ -1326,6 +1310,8 @@ describe('InitCommand - profile and detection features', () => {
   });
 
   it('should preserve legacy Codex prompts without replacement skills during non-interactive init', async () => {
+    // SpecAgile: opsx-onboard.md's replacement is propose, which this profile leaves out.
+    saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['explore', 'apply'] });
     const promptDir = path.join(process.env.CODEX_HOME!, 'prompts');
     const legacyPrompt = path.join(promptDir, 'opsx-onboard.md');
     await fs.mkdir(promptDir, { recursive: true });
@@ -1341,6 +1327,23 @@ describe('InitCommand - profile and detection features', () => {
     expect(await fileExists(
       path.join(testDir, '.agents', 'skills', 'sa-onboard', 'SKILL.md')
     )).toBe(false);
+  });
+
+  // SpecAgile: each retired workflow's prompt goes once Codex has its replacement.
+  it('should remove the global Codex prompts of the retired workflows with the core profile', async () => {
+    const promptDir = path.join(process.env.CODEX_HOME!, 'prompts');
+    const prompts = RETIRED_WORKFLOWS.map((workflow) => `opsx-${workflow}.md`);
+    await fs.mkdir(promptDir, { recursive: true });
+    for (const name of prompts) {
+      await fs.writeFile(path.join(promptDir, name), releasedCodexPrompt(name));
+    }
+
+    await new InitCommand({ tools: 'codex' }).execute(testDir);
+
+    for (const name of prompts) {
+      expect(await fileExists(path.join(promptDir, name)), name).toBe(false);
+    }
+    expect(getConsoleOutput()).not.toContain('Preserved deferred global prompts');
   });
 
   it('should defer global Codex prompt removal messaging until after interactive tool selection', async () => {
@@ -1792,7 +1795,7 @@ describe('InitCommand - profile and detection features', () => {
       featureFlags: {},
       profile: 'custom',
       delivery: 'both',
-      workflows: ['explore', 'new'],
+      workflows: ['explore', 'verify'],
     });
 
     const initCommand = new InitCommand({ tools: 'claude', force: true });
@@ -1800,9 +1803,9 @@ describe('InitCommand - profile and detection features', () => {
 
     // Custom profile skills should be created
     const exploreSkill = path.join(testDir, '.claude', 'skills', 'sa-explore', 'SKILL.md');
-    const newChangeSkill = path.join(testDir, '.claude', 'skills', 'sa-new-change', 'SKILL.md');
+    const auditSkill = path.join(testDir, '.claude', 'skills', 'sa-audit', 'SKILL.md');
     expect(await fileExists(exploreSkill)).toBe(true);
-    expect(await fileExists(newChangeSkill)).toBe(true);
+    expect(await fileExists(auditSkill)).toBe(true);
 
     // Non-selected skills should NOT be created
     const proposeSkill = path.join(testDir, '.claude', 'skills', 'sa-propose', 'SKILL.md');
@@ -1843,7 +1846,7 @@ describe('InitCommand - profile and detection features', () => {
       featureFlags: {},
       profile: 'custom',
       delivery: 'both',
-      workflows: ['explore', 'new'],
+      workflows: ['explore', 'verify'],
     });
 
     const initCommand = new InitCommand({ force: true });
@@ -1855,32 +1858,116 @@ describe('InitCommand - profile and detection features', () => {
     expect(showWelcomeScreenMock).toHaveBeenCalled();
     // The welcome screen must be handed the profile's workflows, otherwise it
     // advertises commands this profile never installs.
-    expect(showWelcomeScreenMock).toHaveBeenCalledWith(['explore', 'new'], { animate: true });
+    expect(showWelcomeScreenMock).toHaveBeenCalledWith(['explore', 'verify'], { animate: true });
     expect(confirmMock).not.toHaveBeenCalled();
 
     const exploreSkill = path.join(testDir, '.claude', 'skills', 'sa-explore', 'SKILL.md');
-    const newChangeSkill = path.join(testDir, '.claude', 'skills', 'sa-new-change', 'SKILL.md');
+    const auditSkill = path.join(testDir, '.claude', 'skills', 'sa-audit', 'SKILL.md');
     expect(await fileExists(exploreSkill)).toBe(true);
-    expect(await fileExists(newChangeSkill)).toBe(true);
+    expect(await fileExists(auditSkill)).toBe(true);
 
     const logCalls = (console.log as unknown as { mock: { calls: unknown[][] } }).mock.calls.flat().map(String);
     expect(logCalls.some((entry) => entry.includes('Applying custom profile'))).toBe(false);
   });
 
-  it('should name the workflows the core profile leaves out (#1076)', async () => {
+  it('should name the workflows a custom profile leaves out (#1076)', async () => {
+    saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['propose', 'explore', 'apply', 'verify', 'archive'] });
     const initCommand = new InitCommand({ tools: 'claude', force: true });
     await initCommand.execute(testDir);
 
     const logCalls = (console.log as unknown as { mock: { calls: unknown[][] } }).mock.calls.flat().map(String);
     const note = logCalls.find((entry) => entry.includes('more workflows are available'));
     expect(note).toBeTruthy();
-    for (const workflow of ['new', 'continue', 'ff', 'bulk-archive', 'onboard']) {
+    for (const workflow of ['specify', 'plan', 'tasks', 'update']) {
       expect(note).toContain(workflow);
     }
     // Workflows that were installed must not be advertised as missing
     expect(note).not.toContain('propose,');
     expect(note).not.toContain('verify');
     expect(logCalls.some((entry) => entry.includes('specagile config profile'))).toBe(true);
+  });
+
+  // SpecAgile: the core profile has every workflow the fork offers.
+  it('should not advertise more workflows with the core profile', async () => {
+    await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+
+    expect(getConsoleOutput()).not.toMatch(/more workflows? (is|are) available/);
+    expect(getConsoleOutput()).not.toContain('no longer exist');
+  });
+
+  // SpecAgile: a stored profile with workflows the fork retired (src/core/fork/retired-workflows.ts).
+  describe('a custom profile with retired workflows', () => {
+    const skills = async () =>
+      (await fs.readdir(path.join(testDir, '.agents', 'skills'))).filter((name) => !name.startsWith('.')).sort();
+    const notes = () =>
+      vi.mocked(console.log).mock.calls.flat().map(String).filter((entry) => entry.includes('no longer exist'));
+
+    it('installs the others, says once what to use instead, and leaves the profile as it was', async () => {
+      saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['explore', 'new', 'apply', 'archive'] });
+      const before = await fs.readFile(getGlobalConfigPath(), 'utf8');
+
+      await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+
+      expect(await skills()).toEqual(['sa-archive', 'sa-explore', 'sa-implement', 'sa-sync-specs', 'specagile']);
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0]).toContain('new (use sa-specify or sa-propose)');
+      expect(notes()[0]).toContain('specagile config profile');
+      expect(await fs.readFile(getGlobalConfigPath(), 'utf8')).toBe(before);
+    });
+
+    it('uses the core set when nothing else is left in the profile', async () => {
+      saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['new', 'continue'] });
+
+      await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+
+      expect(await skills()).toHaveLength(11);
+      expect(notes()).toHaveLength(1);
+      expect(notes()[0]).toContain('new (use sa-specify or sa-propose), continue (use sa-specify, sa-plan and sa-tasks)');
+      expect(notes()[0]).toContain('so the core set is used');
+    });
+
+    it('says nothing when --profile core leaves the stored workflows out', async () => {
+      saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['explore', 'new'] });
+
+      await new InitCommand({ tools: 'claude', force: true, profile: 'core' }).execute(testDir);
+
+      expect(notes()).toEqual([]);
+    });
+  });
+
+  it('removes the skills of retired workflows and names them, not counting them as deselected', async () => {
+    await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+    for (const name of ['sa-ff-change', 'sa-onboard']) {
+      const dir = path.join(testDir, '.agents', 'skills', name);
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(path.join(dir, 'SKILL.md'), `---\nname: ${name}\ndescription: Old\n---\n`);
+    }
+    vi.mocked(console.log).mockClear();
+
+    await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+
+    expect(getConsoleOutput()).toContain('Removed 2 skills SpecAgile no longer includes: sa-ff-change, sa-onboard.');
+    expect(await directoryExists(path.join(testDir, '.agents', 'skills', 'sa-onboard'))).toBe(false);
+  });
+
+  it.each([
+    ['claude', '/sa-specify'],
+    ['codex', '$sa-specify'],
+  ])('should suggest starting with specify when the profile has no propose (%s)', async (tool, reference) => {
+    saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['specify', 'plan', 'tasks', 'apply'] });
+
+    await new InitCommand({ tools: tool, force: true }).execute(testDir);
+
+    expect(getConsoleOutput()).toContain(`Start your first change: ${reference} "your idea"`);
+  });
+
+  it('should point at config profile when the profile has neither propose nor specify', async () => {
+    saveGlobalConfig({ featureFlags: {}, profile: 'custom', workflows: ['explore', 'apply'] });
+
+    await new InitCommand({ tools: 'claude', force: true }).execute(testDir);
+
+    expect(getConsoleOutput()).not.toContain('Start your first change');
+    expect(getConsoleOutput()).toContain("Done. Run 'specagile config profile' to configure your workflows.");
   });
 
   it('should not advertise missing workflows when the profile installs all of them', async () => {

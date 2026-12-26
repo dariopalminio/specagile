@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
 import {
   CORE_WORKFLOWS,
   ALL_WORKFLOWS,
@@ -38,10 +39,15 @@ describe('profiles', () => {
   describe('ALL_WORKFLOWS', () => {
     it('should contain expected workflow IDs', () => {
       const expected = [
-        'propose', 'explore', 'specify', 'plan', 'tasks', 'new', 'continue', 'apply', 'update',
-        'ff', 'sync', 'archive', 'bulk-archive', 'verify', 'onboard',
+        'propose', 'explore', 'specify', 'plan', 'tasks', 'apply', 'update',
+        'sync', 'archive', 'verify',
       ];
       expect([...ALL_WORKFLOWS]).toEqual(expected);
+    });
+
+    // SpecAgile: the core set is every workflow the fork offers.
+    it('should offer exactly the core workflows', () => {
+      expect([...ALL_WORKFLOWS].sort()).toEqual([...CORE_WORKFLOWS].sort());
     });
   });
 
@@ -52,12 +58,12 @@ describe('profiles', () => {
     });
 
     it('should return core workflows for core profile even if customWorkflows provided', () => {
-      const result = getProfileWorkflows('core', ['new', 'apply']);
+      const result = getProfileWorkflows('core', ['explore', 'apply']);
       expect(result).toEqual(CORE_WORKFLOWS);
     });
 
     it('should return custom workflows for custom profile', () => {
-      const customWorkflows = ['explore', 'new', 'apply', 'ff'];
+      const customWorkflows = ['explore', 'specify', 'apply', 'verify'];
       const result = getProfileWorkflows('custom', customWorkflows);
       expect(result).toEqual(customWorkflows);
     });
@@ -67,13 +73,13 @@ describe('profiles', () => {
       expect(result).toEqual(['propose', 'explore', 'apply', 'sync', 'archive']);
     });
 
-    it('should include sync when a custom profile selects bulk archive', () => {
-      const result = getProfileWorkflows('custom', ['explore', 'bulk-archive']);
-      expect(result).toEqual(['explore', 'sync', 'bulk-archive']);
+    it('should not add sync for the retired bulk archive', () => {
+      expect(getProfileWorkflows('custom', ['explore', 'bulk-archive'])).toEqual(['explore']);
+      expect(getProfileWorkflows('custom', ['explore', 'bulk-archive', 'archive'])).toEqual(['explore', 'sync', 'archive']);
     });
 
     it('should not duplicate or reorder an existing sync dependency', () => {
-      const workflows = ['sync', 'archive', 'bulk-archive'];
+      const workflows = ['sync', 'archive', 'verify'];
       const result = getProfileWorkflows('custom', workflows);
 
       expect(result).toEqual(workflows);
@@ -81,11 +87,11 @@ describe('profiles', () => {
     });
 
     it('should not mutate the custom workflow selection when adding sync', () => {
-      const workflows = ['archive', 'bulk-archive'];
+      const workflows = ['archive', 'verify'];
       const result = getProfileWorkflows('custom', workflows);
 
-      expect(result).toEqual(['sync', 'archive', 'bulk-archive']);
-      expect(workflows).toEqual(['archive', 'bulk-archive']);
+      expect(result).toEqual(['sync', 'archive', 'verify']);
+      expect(workflows).toEqual(['archive', 'verify']);
     });
 
     it('should return empty array for custom profile with no customWorkflows', () => {
@@ -96,6 +102,26 @@ describe('profiles', () => {
     it('should return empty array for custom profile with empty customWorkflows', () => {
       const result = getProfileWorkflows('custom', []);
       expect(result).toEqual([]);
+    });
+
+    // SpecAgile: a stored profile can still have the workflows the fork retired.
+    it('should leave the retired workflows out of a custom profile, and the stored list as it was', () => {
+      const workflows = ['explore', 'new', 'apply', 'onboard', 'archive', 'ff'];
+      const stored = [...workflows];
+
+      expect(getProfileWorkflows('custom', workflows)).toEqual(['explore', 'apply', 'sync', 'archive']);
+      expect(workflows).toEqual(stored);
+    });
+
+    it.each([
+      ['one', ['new']],
+      ['two', ['new', 'continue']],
+      ['all', [...RETIRED_WORKFLOWS]],
+    ])('should use the core workflows for a custom profile with only retired ones (%s)', (_label, workflows) => {
+      const stored = [...workflows];
+
+      expect(getProfileWorkflows('custom', workflows)).toEqual(CORE_WORKFLOWS);
+      expect(workflows).toEqual(stored);
     });
   });
 

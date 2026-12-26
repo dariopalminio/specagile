@@ -13,11 +13,9 @@ OpenSpec reuses words that mean something else in git, CI, and agent tooling. Ea
 | **Capability** | One behavior area of your system. Each has one spec at `specs/<capability>/spec.md`. | [Capabilities](schemas/spec-driven/index.md#proposalmd) |
 | **Change proposal** | One unit of work: a folder under `changes/<name>/` holding its planning artifacts. Often shortened to "change". Not a git commit. | [Propose](../start/quickstart.md#step-2-propose) |
 | **Command** | In OpenSpec 1.x, a typed entry point for a workflow (`/opsx:propose`, `/opsx-propose`). OpenSpec 2.0 installs skills only. | [Supported tools](supported-tools.md) |
-| **Continue** | Create the next planning artifact for an existing change proposal. Skill: `sa-continue-change`. | [Skills](skills.md) |
 | **Delivery** | In 1.x, how workflows were installed: as skills, commands, or both. Retired in 2.0. | [Upgrade to 2.0](../help/upgrade-to-2.md) |
 | **Delta spec** | A spec inside a change proposal listing only what changes, under `ADDED`, `MODIFIED`, `REMOVED`, and `RENAMED` headers. | [Delta specs](schemas/spec-driven/index.md#delta-specs-specmd) |
 | **Explore** | Think an idea through with the agent before proposing. Writes no code. Skill: `sa-explore`. | [Explore an idea](skills.md#sa-explore) |
-| **Fast-forward** | Create a change proposal with every planning artifact in one pass, ready to implement. Skill: `sa-ff-change`. Not a git fast-forward. | [Skills](skills.md) |
 | **Legacy workflow** | The pre-OPSX `/openspec:*` commands. |  |
 | **Loop** | The cycle a change proposal moves through: explore, propose, review, apply, archive. | [Quickstart](../start/quickstart.md) |
 | **Main specs** | The `specs/` tree: the current, agreed behavior of your system. Archiving merges deltas into it. A capability with no spec yet gets one from its `ADDED` requirements. | [Archive](../start/quickstart.md#step-5-archive) |

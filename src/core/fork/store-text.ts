@@ -81,14 +81,11 @@ export const STORE_TEXT_REPLACEMENTS: ReadonlyArray<StoreTextReplacement> = (
     ],
     [' (these may belong to a selected store, not the repo):', ':'],
 
-    // archive-change.ts and bulk-archive-change.ts
+    // archive-change.ts
     ['(use the store-aware `planningHome.root`', '(use the `planningHome.root`'],
 
     // apply-change.ts
     [' Keep the selected store on any follow-up command.', ''],
-
-    // onboard.ts
-    ['workflow for this change and the selected store.', 'workflow for this change.'],
 
     // The router and its references (router.ts, project-config.ts).
     [

@@ -159,6 +159,26 @@ describe('migration', () => {
     expect(scanInstalledWorkflows(projectDir, [requireTool('codex')])).toEqual([]);
     expect(scanInstalledWorkflows(projectDir, [requireTool('agents')])).toEqual(['explore']);
   });
+
+  // SpecAgile: the skill of a workflow it retired leaves the old root too, for
+  // the install to remove from the current one.
+  it('moves the skill of a retired workflow out of a former tool root, under either name', async () => {
+    await writeSkill(projectDir, 'sa-new-change', '.kimi');
+    await writeSkill(projectDir, 'openspec-onboard', '.kimi');
+    await writeSkill(projectDir, 'sa-onboarding', '.kimi');
+
+    expect(migrateLegacyToolDirs(projectDir)).toEqual([
+      expect.objectContaining({ toolId: 'kimi', from: '.kimi', to: '.kimi-code', skillDirs: 2, keptInPlace: 0 }),
+    ]);
+
+    const skill = (root: string, name: string) => fs.existsSync(path.join(projectDir, root, 'skills', name, 'SKILL.md'));
+    for (const name of ['sa-new-change', 'openspec-onboard']) {
+      expect(skill('.kimi', name), name).toBe(false);
+      expect(skill('.kimi-code', name), name).toBe(true);
+    }
+    expect(skill('.kimi', 'sa-onboarding')).toBe(true);
+  });
+
   describe('Antigravity .agent -> .agents', () => {
     it('moves managed skills and commands once the replacement exists', async () => {
       await writeSkill(projectDir, 'sa-explore', '.agent');

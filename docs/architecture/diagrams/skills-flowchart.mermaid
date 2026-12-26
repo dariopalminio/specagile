@@ -13,16 +13,11 @@ flowchart TD
     PLAN["sa-plan"]
     TASKS["sa-tasks"]
     PROPOSE["sa-propose"]
-    NEW["sa-new-change"]
-    CONT["sa-continue-change"]
-    FF["sa-ff-change"]
     UPDATE["sa-update-change"]
     IMPLEMENT["sa-implement"]
     AUDIT["sa-audit"]
     SYNC["sa-sync-specs"]
     ARCHIVE["sa-archive"]
-    BULK["sa-bulk-archive-change"]
-    ONBOARD["sa-onboard"]
 
     IDEA -. "aclarar requisitos" .-> EXP
     EXP -. "orienta" .-> SPECIFY
@@ -32,13 +27,7 @@ flowchart TD
     SPEC -. "diseño condicional omitido" .-> TASKS
     IDEA --> PROPOSE -->|"crea todos los artefactos"| READY
 
-    IDEA --> NEW -->|"crea el contenedor"| CHANGE
     CHANGE --> SPECIFY
-    CHANGE --> CONT
-    CONT -->|"un artefacto por vez; repetir"| CONT
-    CONT -->|"plan completo"| READY
-    CHANGE --> FF -->|"crea los artefactos pendientes"| READY
-
     CHANGE -. "revisar artefactos existentes" .-> UPDATE
     UPDATE -. "deja el cambio revisado" .-> CHANGE
 
@@ -48,9 +37,4 @@ flowchart TD
 
     SPEC -. "sin archivar" .-> SYNC --> MAIN
     CODE --> ARCHIVE --> DONE
-    CODE -->|"varios cambios"| BULK --> DONE
     ARCHIVE -. "sincroniza deltas si corresponde" .-> SYNC
-    BULK -. "sincroniza deltas incluidos" .-> SYNC
-
-    ONBOARD -. "guía un ciclo completo" .-> IDEA
-    ONBOARD -. "hasta el cierre" .-> DONE
