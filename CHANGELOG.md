@@ -14,7 +14,7 @@
 | `sa-bulk-archive-change` | `/opsx:bulk-archive` | `sa-archive`, once per change |
 | `sa-onboard` | `/opsx:onboard` | `/specagile`, the router, and the [Quickstart](docs-lab/start/quickstart.md) |
 
-With the `core` profile you lose nothing: it never had them. The CLI is the same, `specagile new change` included, and a change you started with one of these skills goes on with the others.
+With the `core` profile you lose nothing: it never had them. Removing these skills changes no CLI command: `specagile new change` still creates a change. A change you started with one of them goes on with the others.
 
 - **`specagile init` and `specagile update` remove these skills** from each project and from the machine's skills, and name the ones they removed. **If you edited one in a project, copy it under another name before you update**: it is removed like the skill of any workflow your profile leaves out. An edited skill among the machine's is removed only if you confirm it, or with `--force`. `specagile update --dry-run` shows what will go.
 - **A `custom` profile that has any of the five keeps working** with its other workflows. `init` and `update` ignore those, say what to use instead, and leave your saved profile as it is; a profile that had nothing else uses the core set. To take them out, run `specagile config profile` and confirm your selection.
