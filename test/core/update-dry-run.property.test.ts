@@ -25,6 +25,7 @@ import { RELATIVE_TOOL_DIR, getToolDir } from '../helpers/layout.js';
 const REGRESSION_SEEDS = [1208, 1209, 1232, 1286, 1307, 2062, 2241, 2337];
 const SEEDS = [...Array.from({ length: 40 }, (_, index) => index + 1), ...REGRESSION_SEEDS];
 
+// SpecAgile: with the five the fork retired, as a profile stored by SpecAgile 8 can have them.
 const WORKFLOWS = [
   'propose', 'explore', 'new', 'continue', 'apply', 'ff',
   'sync', 'archive', 'bulk-archive', 'verify', 'onboard', 'update',

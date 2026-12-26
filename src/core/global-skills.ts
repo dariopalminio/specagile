@@ -5,6 +5,7 @@ import { getSupportedAgents } from 'skills';
 import { AI_TOOLS, installerAgent, OPENSPEC_SKILL_NAMES } from './config.js';
 import { getGlobalDataDir } from './global-config.js';
 import { FORMER_SA_SKILL_NAMES } from './fork/identity.js';
+import { describeRetiredSkills, splitRetiredSkills } from './fork/retired-workflows.js';
 import { withRouter } from './profiles.js';
 import { getSkillTemplates } from './shared/skill-generation.js';
 import { getConfiguredTools } from './shared/tool-detection.js';
@@ -130,7 +131,9 @@ export async function installGlobalSkills(input: GlobalInstallInput) {
       const files = globalSkillChanges({
         name, shared, remove, force: input.rewriteCurrent,
         directories: remove ? removalDirs : targetsByDir,
-        released: released.get(name)!,
+        // SpecAgile: this version has no text for `sa-verify` or a retired
+        // workflow's skill, so only the install record can show it is unedited.
+        released: released.get(name) ?? new Map(),
         // SpecAgile: the global lock records the fork's repository (src/core/skill-installer.ts).
         installedHash: isSpecAgileSkillSource(record?.source) ? record.skillFolderHash : undefined,
       });
@@ -229,13 +232,21 @@ export function describeSkillsError(error: unknown): string {
   return typeof fix === 'string' && fix.length > 0 ? `${error.message} ${fix}` : error.message;
 }
 
-/** What to tell the user about skills a global refresh removes because the profile leaves them out. */
+/**
+ * What to tell the user about skills a global refresh removes: the retired
+ * workflows', which no profile can bring back (SpecAgile), then those the
+ * profile leaves out.
+ */
 export function describeRemovedSkills(names: readonly string[], done = true): string | undefined {
-  if (names.length === 0) return undefined;
-  const one = names.length === 1;
-  return (
-    `${done ? 'Removed' : 'Update will remove'} ${names.length} skill${one ? '' : 's'} your workflow profile doesn't include: ` +
-    `${names.join(', ')}. To keep ${one ? 'it' : 'them'}, add ${one ? 'its workflow' : 'their workflows'} with: specagile config profile`
-  );
+  const { retired, other } = splitRetiredSkills(names);
+  const lines = [describeRetiredSkills(retired, done)];
+  if (other.length > 0) {
+    const one = other.length === 1;
+    lines.push(
+      `${done ? 'Removed' : 'Update will remove'} ${other.length} skill${one ? '' : 's'} your workflow profile doesn't include: ` +
+        `${other.join(', ')}. To keep ${one ? 'it' : 'them'}, add ${one ? 'its workflow' : 'their workflows'} with: specagile config profile`
+    );
+  }
+  return lines.filter((line) => line !== undefined).join('\n') || undefined;
 }
 

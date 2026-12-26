@@ -11,17 +11,15 @@ import { RELATIVE_CHANGES_DIR, RELATIVE_CONFIG_FILE, RELATIVE_SCHEMAS_DIR, RELAT
 
 // Go through getSkillTemplates, the entry point init and update use. The text
 // is the same for every workflow list.
-const WORKFLOWS = ['archive', 'bulk-archive', 'sync'];
+const WORKFLOWS = ['archive', 'sync'];
 const skill = (workflowId: string): string =>
   generateSkillContent(
     getSkillTemplates(WORKFLOWS).find((entry) => entry.workflowId === workflowId)!.template,
     'test'
   );
 
-const surfaces = [
-  ['archive skill', skill('archive')],
-  ['bulk archive skill', skill('bulk-archive')],
-] as const;
+// SpecAgile: upstream checks its bulk archive skill here too, which the fork retired.
+const surfaces = [['archive skill', skill('archive')]] as const;
 
 describe('archive task discovery uses schema-resolved CLI progress', () => {
   let root: string;

@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { getSupportedAgents } from 'skills';
-import { CURRENT_SKILL_NAMES, REPOSITORY_URL } from './fork/identity.js';
+import { MANAGED_SKILL_NAMES, REPOSITORY_URL } from './fork/identity.js';
 
 export { OPENSPEC_DIR_NAME } from './project-dir.js';
 
-// SpecAgile: the skills this version writes (`sa-*`), from src/core/fork/identity.ts.
-export const OPENSPEC_SKILL_NAMES: readonly string[] = CURRENT_SKILL_NAMES;
+// SpecAgile: the skills an install manages, from src/core/fork/identity.ts: the ones this version
+// writes (`sa-*`), and those of the retired workflows, which it only ever removes.
+export const OPENSPEC_SKILL_NAMES: readonly string[] = MANAGED_SKILL_NAMES;
 
 export const OPENSPEC_MARKERS = {
   start: '<!-- OPENSPEC:START -->',

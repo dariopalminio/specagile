@@ -191,7 +191,7 @@ Ahora habla con tu IA:
 - **¿No sabes qué skill necesitas?** Pregúntale a `/specagile`, el router: revisa en qué punto está tu proyecto y luego responde o pasa el pedido al skill correcto. Viene con todos los perfiles.
 - **¿La misma configuración en muchos repos?** Comparte un esquema, el contexto, las reglas y las [acciones de ciclo de vida](docs-lab/customize/lifecycle-actions.md) como un [preset](docs-lab/customize/presets.md): `specagile preset add <preset> <repo-o-ruta>` lo vincula en `specagile/config.yaml`, y los changes nuevos lo usan.
 
-Todos estos están en el perfil por defecto. Si quieres el flujo ampliado (`sa-new-change`, `sa-continue-change`, `sa-ff-change`, `sa-bulk-archive-change`, `sa-onboard`), elígelo con `specagile config profile` y aplícalo con `specagile update`.
+Todos estos están en el perfil por defecto. Para dejar afuera los que no uses, elige tus workflows con `specagile config profile` y aplica el cambio con `specagile update` (consulta [Perfiles](docs-lab/customize/profiles.md)).
 
 Son skills. La mayoría de las herramientas los invocan como `/sa-propose`, y Codex como `$sa-propose`; también puedes pedir el trabajo con tus palabras. `specagile init` muestra la forma correcta para las herramientas que elegiste: consulta [Herramientas compatibles](docs-lab/reference/supported-tools.md). ¿Vienes de la 1.x y sus comandos `/opsx:*`? Consulta [Actualizar a la 2.0](docs-lab/help/upgrade-to-2.md).
 

@@ -14,22 +14,22 @@ import {
   FORMER_SKILL_NAMES,
   KNOWN_SKILL_NAMES,
   PACKAGE_NAME,
-  PRODUCT_TEXT_REPLACEMENTS,
+  MANAGED_SKILL_NAMES,
   REPOSITORY_URL,
+  RETIRED_SKILL_NAMES,
+  RETIRED_SKILL_NAME_BY_WORKFLOW,
   SKILL_NAME_BY_WORKFLOW,
   TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW,
   applyForkIdentity,
   applyForkNames,
   formerSkillNames,
   ROUTER_SKILL_DIR,
+  type RetiredWorkflowId,
 } from '../../src/core/fork/identity.js';
 import { LAYOUT_TEXT_REPLACEMENTS } from '../../src/core/fork/layout.js';
 import { ALL_WORKFLOWS, type WorkflowId } from '../../src/core/profiles.js';
-import {
-  generateSkillContent,
-  getCommandTemplates,
-  getSkillTemplates,
-} from '../../src/core/shared/skill-generation.js';
+import { OPENSPEC_SKILL_NAMES } from '../../src/core/config.js';
+import { getCommandTemplates, getSkillTemplates } from '../../src/core/shared/skill-generation.js';
 import { withUpstreamIdentity } from '../helpers/fork-identity.js';
 
 // `former` is undefined only for a workflow the fork added after the rename.
@@ -42,13 +42,17 @@ const EXPECTED_SKILL_NAMES: Record<WorkflowId, [former: string | undefined, curr
   apply: ['openspec-apply-change', 'sa-implement'],
   verify: ['openspec-verify-change', 'sa-audit'],
   archive: ['openspec-archive-change', 'sa-archive'],
+  update: ['openspec-update-change', 'sa-update-change'],
+  sync: ['openspec-sync-specs', 'sa-sync-specs'],
+};
+
+// The workflows SpecAgile retired: nothing installs their skills.
+const EXPECTED_RETIRED_SKILL_NAMES: Record<RetiredWorkflowId, [former: string, retired: string]> = {
   new: ['openspec-new-change', 'sa-new-change'],
   continue: ['openspec-continue-change', 'sa-continue-change'],
   ff: ['openspec-ff-change', 'sa-ff-change'],
   'bulk-archive': ['openspec-bulk-archive-change', 'sa-bulk-archive-change'],
   onboard: ['openspec-onboard', 'sa-onboard'],
-  update: ['openspec-update-change', 'sa-update-change'],
-  sync: ['openspec-sync-specs', 'sa-sync-specs'],
 };
 
 // The sa-* name a workflow had in an earlier SpecAgile release (2.1.1 to 6.0.0).
@@ -88,9 +92,32 @@ describe('fork identity tables', () => {
     }
   });
 
-  it('has a former name for every workflow but tasks, which never had one', () => {
+  it('keeps the five retired workflows in a table of their own, with their former names', () => {
+    expect(RETIRED_SKILL_NAME_BY_WORKFLOW).toEqual({
+      new: 'sa-new-change',
+      continue: 'sa-continue-change',
+      ff: 'sa-ff-change',
+      'bulk-archive': 'sa-bulk-archive-change',
+      onboard: 'sa-onboard',
+    });
+    expect(RETIRED_SKILL_NAMES).toEqual(Object.values(RETIRED_SKILL_NAME_BY_WORKFLOW));
+    for (const [workflow, [former, retired]] of Object.entries(EXPECTED_RETIRED_SKILL_NAMES)) {
+      expect(formerSkillNames(workflow as RetiredWorkflowId), workflow).toEqual([former]);
+      expect(RETIRED_SKILL_NAME_BY_WORKFLOW[workflow as RetiredWorkflowId]).toBe(retired);
+      expect(ALL_WORKFLOWS, workflow).not.toContain(workflow);
+      expect(CURRENT_SKILL_NAMES, retired).not.toContain(retired);
+    }
+  });
+
+  it('manages the skills it installs and the retired ones, and no other', () => {
+    expect(CURRENT_SKILL_NAMES).toHaveLength(11);
+    expect(MANAGED_SKILL_NAMES).toEqual([...CURRENT_SKILL_NAMES, ...RETIRED_SKILL_NAMES]);
+    expect(OPENSPEC_SKILL_NAMES).toEqual(MANAGED_SKILL_NAMES);
+  });
+
+  it('has a former name for every workflow, retired ones included, but tasks, which never had one', () => {
     expect(Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW).sort()).toEqual(
-      ALL_WORKFLOWS.filter((workflow) => workflow !== 'tasks').sort()
+      [...ALL_WORKFLOWS.filter((workflow) => workflow !== 'tasks'), ...Object.keys(RETIRED_SKILL_NAME_BY_WORKFLOW)].sort()
     );
     expect(formerSkillNames('tasks')).toEqual([]);
     // OpenSpec's fourteen, then SpecAgile's own former name.
@@ -143,6 +170,7 @@ describe('fork identity tables', () => {
       new Set([
         ROUTER_SKILL_DIR,
         ...Object.values(EXPECTED_SKILL_NAMES).flat().filter((name) => name !== undefined),
+        ...Object.values(EXPECTED_RETIRED_SKILL_NAMES).flat(),
         ...Object.values(FORMER_SA_SKILL_NAMES_BY_WORKFLOW_EXPECTED),
       ])
     );
@@ -158,7 +186,10 @@ describe('fork identity tables', () => {
 });
 
 describe('applyForkIdentity', () => {
-  it.each(Object.entries(EXPECTED_SKILL_NAMES).filter(([, [former]]) => former !== undefined))(
+  // The retired ones too: migration compares what OpenSpec wrote for them, translated.
+  it.each(
+    Object.entries({ ...EXPECTED_SKILL_NAMES, ...EXPECTED_RETIRED_SKILL_NAMES }).filter(([, [former]]) => former !== undefined)
+  )(
     'renames the %s skill in every reference form',
     (_workflow, [former, current]) => {
       expect(applyForkIdentity(`/${former}`)).toBe(`/${current}`);
@@ -296,39 +327,5 @@ describe('the layout in generated text', () => {
     for (const [label, text] of templateTexts()) {
       expect(withUpstreamIdentity(applyForkIdentity(text)), label).toBe(text);
     }
-  });
-});
-
-// SpecAgile: the greetings in upstream's text (PRODUCT_TEXT_REPLACEMENTS).
-describe('the greetings in generated text', () => {
-  const onboard = () => {
-    const entry = getSkillTemplates().find(({ workflowId }) => workflowId === 'onboard');
-    if (!entry) throw new Error('no onboard skill');
-    return entry.template;
-  };
-
-  it('translates each entry of the table, and only greets as SpecAgile', () => {
-    for (const [upstream, fork] of PRODUCT_TEXT_REPLACEMENTS) {
-      expect(applyForkIdentity(upstream), upstream).toBe(fork);
-      expect(applyForkIdentity(fork), fork).toBe(fork);
-      expect(fork, upstream).not.toContain('OpenSpec');
-    }
-  });
-
-  it("still matches upstream's text, so a sync that rewords a greeting fails here", () => {
-    const upstreamText = getSkillTemplates()
-      .map(({ template }) => template.instructions)
-      .join('\n');
-    for (const [upstream] of PRODUCT_TEXT_REPLACEMENTS) {
-      expect(upstreamText, upstream).toContain(upstream);
-    }
-  });
-
-  it("greets the user as SpecAgile in the generated onboard skill, from upstream's template", () => {
-    expect(onboard().instructions).toContain('## Welcome to OpenSpec!');
-
-    const generated = generateSkillContent(onboard(), '0.0.0');
-    expect(generated).toContain('## Welcome to SpecAgile!');
-    expect(generated).not.toContain('Welcome to OpenSpec');
   });
 });

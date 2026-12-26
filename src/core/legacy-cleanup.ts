@@ -128,20 +128,24 @@ export const LEGACY_SLASH_COMMAND_PATHS: Record<string, LegacySlashCommandPatter
 /**
  * Final OpenSpec-managed global Codex prompt filenames mapped to the workflows
  * they represented before Codex moved to skills-only delivery.
+ *
+ * SpecAgile: the prompts of the workflows it retired name the one that takes
+ * their place (src/core/fork/retired-workflows.ts), so they are removed once
+ * Codex has it, and a project that only had them gets it.
  */
 const LEGACY_GLOBAL_CODEX_WORKFLOWS: Record<string, readonly WorkflowId[]> = {
   'opsx-propose.md': ['propose'],
   'opsx-explore.md': ['explore'],
-  'opsx-new.md': ['new'],
-  'opsx-continue.md': ['continue'],
+  'opsx-new.md': ['propose'],
+  'opsx-continue.md': ['propose'],
   'opsx-apply.md': ['apply'],
   'opsx-update.md': ['update'],
-  'opsx-ff.md': ['ff'],
+  'opsx-ff.md': ['propose'],
   'opsx-sync.md': ['sync'],
   'opsx-archive.md': ['archive'],
-  'opsx-bulk-archive.md': ['bulk-archive'],
+  'opsx-bulk-archive.md': ['archive'],
   'opsx-verify.md': ['verify'],
-  'opsx-onboard.md': ['onboard'],
+  'opsx-onboard.md': ['propose'],
 };
 
 /**

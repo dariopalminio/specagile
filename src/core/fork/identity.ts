@@ -123,23 +123,42 @@ export const SKILL_NAME_BY_WORKFLOW: Readonly<Record<SkillWorkflowId, string>> =
   apply: 'sa-implement',
   verify: 'sa-audit',
   archive: 'sa-archive',
+  update: 'sa-update-change',
+  sync: 'sa-sync-specs',
+};
+
+/**
+ * The upstream workflows SpecAgile no longer offers, each with the skill
+ * SpecAgile 8 and earlier installed for it. Nothing installs these: they are
+ * the exact names `init` and `update` look for to remove what is left of them,
+ * never a prefix, so a user's `sa-onboarding` is never touched. What a stored
+ * profile does with these ids is in src/core/fork/retired-workflows.ts. See
+ * "Workflows removed by this fork" in FORK.md.
+ */
+export const RETIRED_SKILL_NAME_BY_WORKFLOW = {
   new: 'sa-new-change',
   continue: 'sa-continue-change',
   ff: 'sa-ff-change',
   'bulk-archive': 'sa-bulk-archive-change',
   onboard: 'sa-onboard',
-  update: 'sa-update-change',
-  sync: 'sa-sync-specs',
-};
+} as const;
+
+export type RetiredWorkflowId = keyof typeof RETIRED_SKILL_NAME_BY_WORKFLOW;
+
+/** The skills of the retired workflows (RETIRED_SKILL_NAME_BY_WORKFLOW). */
+export const RETIRED_SKILL_NAMES: readonly string[] = Object.values(RETIRED_SKILL_NAME_BY_WORKFLOW);
 
 /**
  * The name each workflow's skill had before (OpenSpec upstream and earlier
  * versions of this fork). Migration looks up exactly these names, never a
  * `openspec-*` glob, so a user's `openspec-helpers` is never touched. A
  * workflow the fork added after the rename (`tasks`) never had one: read the
- * table through `formerSkillNames`.
+ * table through `formerSkillNames`. The retired workflows keep theirs, so a
+ * project that comes from OpenSpec is still cleaned up.
  */
-export const FORMER_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<SkillWorkflowId, string>>> = {
+export const FORMER_SKILL_NAME_BY_WORKFLOW: Readonly<
+  Partial<Record<SkillWorkflowId | RetiredWorkflowId, string>>
+> = {
   explore: 'openspec-explore',
   propose: 'openspec-propose',
   specify: 'openspec-specify',
@@ -175,7 +194,9 @@ export const TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<Skill
  * (src/core/global-skills.ts) manage it, and text never translates it (no
  * template says `sa-verify`).
  */
-export const FORMER_SA_SKILL_NAME_BY_WORKFLOW: Readonly<Partial<Record<SkillWorkflowId, string>>> = {
+export const FORMER_SA_SKILL_NAME_BY_WORKFLOW: Readonly<
+  Partial<Record<SkillWorkflowId | RetiredWorkflowId, string>>
+> = {
   verify: 'sa-verify',
 };
 
@@ -189,7 +210,7 @@ export const FORMER_SA_SKILL_NAMES: readonly string[] = Object.values(FORMER_SA_
  * a workflow the fork added later (`tasks`), then the `sa-*` name an earlier
  * SpecAgile release gave it, if any (`verify`: `sa-verify`).
  */
-export function formerSkillNames(workflow: SkillWorkflowId): readonly string[] {
+export function formerSkillNames(workflow: SkillWorkflowId | RetiredWorkflowId): readonly string[] {
   return [FORMER_SKILL_NAME_BY_WORKFLOW[workflow], FORMER_SA_SKILL_NAME_BY_WORKFLOW[workflow]].filter(
     (name): name is string => name !== undefined
   );
@@ -198,16 +219,23 @@ export function formerSkillNames(workflow: SkillWorkflowId): readonly string[] {
 /** Skills this version writes (`sa-*`). */
 export const CURRENT_SKILL_NAMES: readonly string[] = Object.values(SKILL_NAME_BY_WORKFLOW);
 
+/**
+ * The `sa-*` skills an install keeps in step with the profile: those this
+ * version writes, and the retired ones, which no profile asks for and so are
+ * removed like any deselected skill.
+ */
+export const MANAGED_SKILL_NAMES: readonly string[] = [...CURRENT_SKILL_NAMES, ...RETIRED_SKILL_NAMES];
+
 /** Every former skill name: OpenSpec's (`openspec-*`), then SpecAgile's (`sa-verify`). */
 export const FORMER_SKILL_NAMES: readonly string[] = (
-  Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as SkillWorkflowId[]
+  Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as (SkillWorkflowId | RetiredWorkflowId)[]
 ).flatMap(formerSkillNames);
 
 /**
  * Every skill name OpenSpec or SpecAgile has installed: used to detect a set-up
  * project and to honor `keep` lines, never to decide what to write.
  */
-export const KNOWN_SKILL_NAMES: readonly string[] = [...CURRENT_SKILL_NAMES, ...FORMER_SKILL_NAMES];
+export const KNOWN_SKILL_NAMES: readonly string[] = [...MANAGED_SKILL_NAMES, ...FORMER_SKILL_NAMES];
 
 /**
  * The CLI's subcommands, hidden ones included. A test compares this list with
@@ -280,13 +308,18 @@ export const CLI_WORDS: readonly string[] = [
 // templates use for workflows that never had one
 // (TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW). Never SpecAgile's former `sa-*`
 // names: no template says them, and 2.1's translation never touched them.
-const SKILL_NAME_BY_FORMER: ReadonlyMap<string, string> = new Map(
-  (Object.keys(SKILL_NAME_BY_WORKFLOW) as SkillWorkflowId[]).flatMap((workflow) =>
+// The retired workflows are here too: migration compares what OpenSpec wrote
+// for them with their templates, both translated.
+const SKILL_NAME_BY_FORMER: ReadonlyMap<string, string> = new Map([
+  ...(Object.keys(SKILL_NAME_BY_WORKFLOW) as SkillWorkflowId[]).flatMap((workflow) =>
     [FORMER_SKILL_NAME_BY_WORKFLOW[workflow], TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW[workflow]]
       .filter((name): name is string => name !== undefined)
       .map((name): [string, string] => [name, SKILL_NAME_BY_WORKFLOW[workflow]])
-  )
-);
+  ),
+  ...(Object.keys(RETIRED_SKILL_NAME_BY_WORKFLOW) as RetiredWorkflowId[]).map(
+    (workflow): [string, string] => [FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!, RETIRED_SKILL_NAME_BY_WORKFLOW[workflow]]
+  ),
+]);
 
 const CLI_WORD_SET: ReadonlySet<string> = new Set(CLI_WORDS);
 
@@ -330,36 +363,16 @@ export function applyForkNames(text: string): string {
 }
 
 /**
- * Whole upstream texts that greet the user as OpenSpec in a generated skill,
- * each with SpecAgile's. Exact texts, no patterns: "OpenSpec" elsewhere in
- * prose stays as upstream wrote it.
- */
-export const PRODUCT_TEXT_REPLACEMENTS: ReadonlyArray<readonly [upstream: string, fork: string]> = [
-  // The onboard skill's first screen (src/core/templates/workflows/onboard.ts).
-  ['## Welcome to OpenSpec!', '## Welcome to SpecAgile!'],
-];
-
-/** Rewrites each text in PRODUCT_TEXT_REPLACEMENTS. */
-export function applyProductText(text: string): string {
-  let result = text;
-  for (const [upstream, fork] of PRODUCT_TEXT_REPLACEMENTS) {
-    result = result.split(upstream).join(fork);
-  }
-  return result;
-}
-
-/**
  * Rewrites text written by upstream into SpecAgile's identity: its names
  * (`applyForkNames`), then its layout paths (`applyLayoutText`), so
  * `<planningHome.root>/openspec/specs/` reads `<planningHome.root>/specs/`,
  * `<root.path>/openspec/config.yaml` reads `<root.path>/specagile/config.yaml`
- * and a change's `.openspec.yaml` reads `.specagile.yaml`, then the greetings
- * in PRODUCT_TEXT_REPLACEMENTS (`applyProductText`). Internal files
+ * and a change's `.openspec.yaml` reads `.specagile.yaml`. Internal files
  * (`.openspec-target`, `.openspec-store/`), the store location
- * `~/openspec/<id>` and any other "OpenSpec" in prose stay.
+ * `~/openspec/<id>` and "OpenSpec" in prose stay.
  *
  * Idempotent: text that already has the fork's identity comes back unchanged.
  */
 export function applyForkIdentity(text: string): string {
-  return applyProductText(applyLayoutText(applyForkNames(text)));
+  return applyLayoutText(applyForkNames(text));
 }

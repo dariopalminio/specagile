@@ -43,6 +43,7 @@ import {
   getSkillTemplates,
 } from '../../../src/core/shared/skill-generation.js';
 import { withUpstreamIdentity } from '../../helpers/fork-identity.js';
+import { withoutRetiredWorkflowText } from '../../../src/core/fork/retired-workflows.js';
 import { withoutStoreText } from '../../../src/core/fork/store-text.js';
 import { parseSchema } from '../../../src/core/artifact-graph/schema.js';
 
@@ -108,36 +109,26 @@ const EXPECTED_FUNCTION_HASHES: Record<string, string> = {
 
 const EXPECTED_GENERATED_SKILL_CONTENT_HASHES: Record<string, string> = {
   'sa-explore': '6cc1aae7c1f225ba39629be4a111a535929643608b2161381e0779e4b9a7cb38',
-  'sa-new-change': '586dbc53edd3ae3d61f42e4dadcc95c8f90f0a630c9be53dcc7ae788a58dafe3',
-  'sa-continue-change': 'f76378a1bf3cee2393374b6b205d33cfe0e3d9e04efbd77b5eebba3f81784ff1',
   'sa-implement': '7cfc1d4d60ab7f690a6981ec83a945710c7824a9ee0780349aa93e3c29a4cfe1',
-  'sa-ff-change': '8c1113e33cfb2b4e64c1560895447fb412bb97aa92d99220c6c348d71c5cf0c6',
-  'sa-sync-specs': 'fbc15259dfd54623b4cda5c6450043d72d534c8696f2ed4ac809e40e6a37bf6b',
+  'sa-sync-specs': '8a4056509627450be82a7c94747335a782a976c3f42ede283e22743da236cec5',
   'sa-archive': '29ae61b19d98d0941bac6cef97a7dcea7a43a8cac27c65c7156f9919d65804e7',
-  'sa-bulk-archive-change': 'af3aa87b981d61a65ec1620aeb9d84e2a0858ed196202f5aa32c919704986781',
   'sa-audit': '7e3e8ce7533905cb1f564761c758b43b829bb78370461ad5d62c90af558cd84a',
-  'sa-onboard': '7350bb60f6775a5300257ae73fb1fa0686634f51c59f4bf87cf18400386e4e82',
   'sa-propose': '85f018469faa4cbea8825b18cca0e950832008706d59c7f5ac2cc183abb45bb4',
-  'sa-update-change': '0924ac99c7b2f3021a8f2583e58e5f3b6dd060207b879812a0b0211b9782b602',
+  'sa-update-change': '825abe5378cd135d96c942ed7b7013f3391d48787c474de59a066badf8e6b40d',
   'sa-specify': 'a1b3d51c0dc6e51bf625dd71076c90b029d3fe1cca33585c2b2f6df47afb848f',
   'sa-plan': 'd0b3d239d51ce6eecbc2deb5aa6595ab2c767e16ef5e7f8f43c0afec57ffcb08',
   'sa-tasks': 'b37c7a82480bae419a9740d0b95814ea52d9fd4a155b7caa623de439bc1658a4',
-  'specagile': 'aaacddd88462ba0f9babfdfb0926133e5430170a18330007e184fc4481714566',
+  'specagile': '49a87bb6b490b2ed5bd497f6a89c40bc5840f1ee20c57d70369229e8f434f7c9',
 };
 
 // Intentionally excludes getFeedbackSkillTemplate: this list only models templates
 // deployed via generateSkillContent, while feedback is covered in function payload parity.
 const GENERATED_SKILL_FACTORIES: Array<[string, () => SkillTemplate]> = [
   ['sa-explore', getExploreSkillTemplate],
-  ['sa-new-change', getNewChangeSkillTemplate],
-  ['sa-continue-change', getContinueChangeSkillTemplate],
   ['sa-implement', getApplyChangeSkillTemplate],
-  ['sa-ff-change', getFfChangeSkillTemplate],
   ['sa-sync-specs', getSyncSpecsSkillTemplate],
   ['sa-archive', getArchiveChangeSkillTemplate],
-  ['sa-bulk-archive-change', getBulkArchiveChangeSkillTemplate],
   ['sa-audit', getAuditSkillTemplate],
-  ['sa-onboard', getOnboardSkillTemplate],
   ['sa-propose', getOpsxProposeSkillTemplate],
   ['sa-update-change', getUpdateChangeSkillTemplate],
   ['sa-specify', getSpecifySkillTemplate],
@@ -212,8 +203,11 @@ describe('skill templates split parity', () => {
       GENERATED_SKILL_FACTORIES.map(([dirName, createTemplate]) => [
         dirName,
         // SKILL.md records a digest of the skill's references, so this covers them too.
-        // SpecAgile: as deployed, without stores (src/core/fork/store-text.ts).
-        hash(generateSkillFiles(withoutStoreText(createTemplate()), 'PARITY-BASELINE').get('SKILL.md')!),
+        // SpecAgile: as deployed, without stores (src/core/fork/store-text.ts) or the
+        // workflows it retired (src/core/fork/retired-workflows.ts).
+        hash(
+          generateSkillFiles(withoutRetiredWorkflowText(withoutStoreText(createTemplate())), 'PARITY-BASELINE').get('SKILL.md')!
+        ),
       ])
     );
 

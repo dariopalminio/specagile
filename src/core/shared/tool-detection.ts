@@ -26,10 +26,11 @@ import { classifySkillLinkSpot, isCheckedOutLink } from './skill-links.js';
 import { normalizeGeneratedContent } from './generated-fingerprint.js';
 import { expectedSkillContents, projectSkillText } from '../skill-installer.js';
 import { FileSystemUtils } from '../../utils/file-system.js';
-import { FORMER_SKILL_NAMES, KNOWN_SKILL_NAMES } from '../fork/identity.js';
+import { CURRENT_SKILL_NAMES, FORMER_SKILL_NAMES, KNOWN_SKILL_NAMES, RETIRED_SKILL_NAMES } from '../fork/identity.js';
 
 /**
  * Names of skill directories created by openspec init.
+ * SpecAgile: the retired workflows' too, which only an earlier version created.
  */
 export const SKILL_NAMES = OPENSPEC_SKILL_NAMES;
 
@@ -175,7 +176,7 @@ export function getToolSkillStatus(
   const skillsDirs = skillDirsForTool(projectRoot, tool, view);
   let skillCount = 0;
 
-  for (const skillName of SKILL_NAMES) {
+  for (const skillName of CURRENT_SKILL_NAMES) {
     if (skillsDirs.some((skillsDir) =>
       view.exists(path.join(skillsDir, skillName, 'SKILL.md'))
     )) {
@@ -183,17 +184,18 @@ export function getToolSkillStatus(
     }
   }
 
-  // SpecAgile: skills under their former `openspec-*` names also mean the
-  // tool is set up; update installs the `sa-*` ones and migrates the rest.
+  // SpecAgile: skills under their former `openspec-*` names, or of a retired
+  // workflow, also mean the tool is set up; update installs the `sa-*` ones and
+  // migrates or removes the rest.
   const hasFormerSkill =
     skillCount === 0 &&
-    FORMER_SKILL_NAMES.some((skillName) =>
+    [...RETIRED_SKILL_NAMES, ...FORMER_SKILL_NAMES].some((skillName) =>
       skillsDirs.some((skillsDir) => view.exists(path.join(skillsDir, skillName, 'SKILL.md')))
     );
 
   return {
     configured: skillCount > 0 || hasFormerSkill,
-    fullyConfigured: skillCount === SKILL_NAMES.length,
+    fullyConfigured: skillCount === CURRENT_SKILL_NAMES.length,
     skillCount,
   };
 }

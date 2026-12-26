@@ -122,11 +122,42 @@ describe('profile sync drift detection', () => {
   it('detects drift when extra workflows are installed', () => {
     setupCoreSkills(tempDir);
     setupCoreCommands(tempDir);
-    writeSkill(tempDir, 'new');
-    writeCommand(tempDir, 'new');
 
-    const hasDrift = hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, 'both');
-    expect(hasDrift).toBe(true);
+    const withoutVerify = CORE_WORKFLOWS.filter((workflow) => workflow !== 'verify');
+    expect(hasProjectConfigDrift(tempDir, withoutVerify, 'both')).toBe(true);
+    expect(hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, 'both')).toBe(false);
+  });
+
+  // SpecAgile: the skill of a workflow it retired is one no profile asks for.
+  describe('the skill of a retired workflow', () => {
+    const writeRetired = (...root: string[]) => {
+      const skill = path.join(tempDir, ...root, 'skills', 'sa-onboard', 'SKILL.md');
+      fs.mkdirSync(path.dirname(skill), { recursive: true });
+      fs.writeFileSync(skill, 'name: sa-onboard\n');
+    };
+
+    it('is drift for Claude Code, in the shared folder or in its own', () => {
+      for (const root of ['.agents', '.claude']) {
+        fs.rmSync(path.join(tempDir, '.agents'), { recursive: true, force: true });
+        fs.rmSync(path.join(tempDir, '.claude'), { recursive: true, force: true });
+        setupCoreSkills(tempDir);
+        expect(hasToolProfileOrDeliveryDrift(tempDir, 'claude', CORE_WORKFLOWS, 'skills'), root).toBe(false);
+
+        writeRetired(root);
+
+        expect(hasToolProfileOrDeliveryDrift(tempDir, 'claude', CORE_WORKFLOWS, 'skills'), root).toBe(true);
+        expect(hasProjectConfigDrift(tempDir, CORE_WORKFLOWS, 'skills'), root).toBe(true);
+      }
+    });
+
+    it('is drift for Codex, which has no folder of its own to check', () => {
+      setupCodexCoreSkills(tempDir);
+      expect(hasToolProfileOrDeliveryDrift(tempDir, 'codex', CORE_WORKFLOWS, 'skills')).toBe(false);
+
+      writeRetired('.agents');
+
+      expect(hasToolProfileOrDeliveryDrift(tempDir, 'codex', CORE_WORKFLOWS, 'skills')).toBe(true);
+    });
   });
 
   describe('a tool own skills folder from before 2.0', () => {

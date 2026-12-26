@@ -110,11 +110,10 @@ These are the OpenSpec workflows, the actions you'll use as you work. Here they 
 ├── sa-audit/         audit a change against its plan before the PR
 ├── sa-update-change/        revise a change's plan
 ├── sa-sync-specs/           sync a change's spec updates into specs/
-├── sa-archive/       move a finished change to the archive
-└── sa-bulk-archive-change/  archive several changes at once (not included by default)
+└── sa-archive/       move a finished change to the archive
 ```
 
-This is the default set plus one optional workflow, and the `specagile` router, which comes with every profile. [Profiles](../customize/profiles.md) lists all fifteen workflows.
+These are the ten workflows, all installed by default, and the `specagile` router, which comes with every profile. [Profiles](../customize/profiles.md) shows how to leave some out.
 
 Each skill is written once, here, no matter how many tools you set up. A tool that doesn't read `.agents/skills/` (Claude Code, Kiro, and others) gets a link to each skill in its own folder, such as `.claude/skills/sa-propose`. Windows project installs use copies that Git can carry to another checkout. [Supported tools](../reference/supported-tools.md#where-skills-go) shows the layout and which tools get links.
 
@@ -140,7 +139,7 @@ Claude Code loads OpenSpec skills from `.claude/skills/sa-*`, which link to `.ag
 specagile update
 ```
 
-Restart Claude Code, then run `/sa-propose` in its chat. If only some workflows are missing, [change your profile](../customize/profiles.md#expanding-the-set-optional-workflows).
+Restart Claude Code, then run `/sa-propose` in its chat. If only some workflows are missing, [change your profile](../customize/profiles.md#leave-workflows-out).
 
 ### Install the skills once for every project
 

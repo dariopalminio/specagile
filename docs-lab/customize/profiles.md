@@ -2,11 +2,11 @@
 
 > Choose which workflows are installed.
 
-A profile is your preference for which OpenSpec workflows (the [skills](../start/setup.md#the-workflow-files-skills) in your AI tool) are installed across your machine. The default profile is `core`. Include or exclude workflows and your selection is saved as the `custom` profile.
+A profile is your preference for which OpenSpec workflows (the [skills](../start/setup.md#the-workflow-files-skills) in your AI tool) are installed across your machine. The default profile is `core`, which has every workflow. Leave some out and your selection is saved as the `custom` profile.
 
 ## The core set
 
-The `core` profile installs ten workflows, covering the whole loop from idea to archive:
+The `core` profile installs all ten workflows, covering the whole loop from idea to archive:
 
 | Workflow | What it's for |
 |---|---|
@@ -29,25 +29,37 @@ Each links to its full contract: arguments, what it creates, and what it respond
 
 Every profile also gets the [`specagile`](../reference/skills.md#specagile) skill, the router you can ask for anything. It isn't a workflow you pick, so it isn't in the list or the picker. It's installed as long as the profile has at least one workflow.
 
-## Expanding the set: optional workflows
+## Leave workflows out
 
-Five more workflows are available beyond the core set. Three of them (`new`, `continue`, `ff`) create a change proposal artifact by artifact, instead of all at once like `propose`.
-
-| Workflow | What it's for |
-|---|---|
-| [`new`](../reference/skills.md#sa-new-change) | Start a change proposal as an empty scaffold |
-| [`continue`](../reference/skills.md#sa-continue-change) | Create the next planning artifact in a change proposal, one at a time |
-| [`ff`](../reference/skills.md#sa-ff-change) | Create a change proposal and every planning artifact implementation needs, in one pass |
-| [`bulk-archive`](../reference/skills.md#sa-bulk-archive-change) | Archive several change proposals at once |
-| [`onboard`](../reference/skills.md#sa-onboard) | Learn the workflow by doing one real change proposal end to end |
-
-To change the set, run the interactive picker:
+If you don't use some of the ten, run the interactive picker and uncheck them:
 
 ```bash
 specagile config profile
 ```
 
-The picker lists all fifteen workflows as checkboxes, with the installed ones checked. Any selection that isn't exactly the core ten is saved as the `custom` profile, so you can also uncheck core workflows you don't use. A `custom` profile saved before `tasks` or `verify` joined the core set does not get them: check them in the picker, or reset with `specagile config profile core`.
+The picker lists the ten workflows as checkboxes, with the installed ones checked. Any selection that isn't all ten is saved as the `custom` profile. `archive` brings `sync` with it, because it uses that skill to update the specs.
+
+A `custom` profile saved before `tasks` or `verify` joined the core set does not get them: check them in the picker, or reset with `specagile config profile core`.
+
+## Retired workflows
+
+SpecAgile 8 and earlier also had five optional workflows. SpecAgile 9 no longer includes them, because the ten above do the same work:
+
+| Workflow | Skill it installed | Use instead |
+|---|---|---|
+| `new` | `sa-new-change` | [`sa-specify`](../reference/skills.md#sa-specify) or [`sa-propose`](../reference/skills.md#sa-propose), which create the change proposal |
+| `continue` | `sa-continue-change` | [`sa-specify`](../reference/skills.md#sa-specify), [`sa-plan`](../reference/skills.md#sa-plan) and [`sa-tasks`](../reference/skills.md#sa-tasks), one stage at a time |
+| `ff` | `sa-ff-change` | [`sa-propose`](../reference/skills.md#sa-propose) |
+| `bulk-archive` | `sa-bulk-archive-change` | [`sa-archive`](../reference/skills.md#sa-archive), once per change proposal |
+| `onboard` | `sa-onboard` | [`specagile`](../reference/skills.md#specagile), the router, and the [Quickstart](../start/quickstart.md) |
+
+A change proposal you started with one of them goes on with the others. The CLI didn't change: `specagile new change` still creates an empty one.
+
+If you had any of them installed:
+
+- **`specagile update` removes those skills** and names each one. In a project it removes them edited or not, as it does with any skill your profile leaves out. For the skills on your machine, it asks before removing an edited one. To keep an edited skill, copy it under another name before you update. `specagile update --dry-run` shows what will go.
+- **A `custom` profile that has them keeps working** with its other workflows. `specagile init` and `specagile update` say which ones no longer exist and what to use instead, and leave the saved profile as it is. If it has nothing else, the core set is used.
+- **To take them out of the profile**, run `specagile config profile` and confirm your selection, even without changing it.
 
 ## Delivery (retired in 2.0)
 
