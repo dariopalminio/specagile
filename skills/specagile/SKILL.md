@@ -50,16 +50,11 @@ When the user asks for work, find the row that matches, then use that skill and 
 | agree on what a change does first: write its proposal and specs, and stop before the plan | `sa-specify` |
 | design how to build a change that is already specified | `sa-plan` |
 | break a specified change into implementation tasks | `sa-tasks` |
-| start a change and write its plan one artifact at a time | `sa-new-change` |
-| write the next artifact of a change | `sa-continue-change` |
-| write every remaining artifact of a change at once | `sa-ff-change` |
 | revise the plan of an existing change | `sa-update-change` |
 | implement the tasks of a change | `sa-implement` |
 | audit a change against its artifacts before its pull request, read-only | `sa-audit` |
 | update the main specs from a change and keep the change open | `sa-sync-specs` |
 | finish a change and archive it | `sa-archive` |
-| archive several finished changes at once | `sa-bulk-archive-change` |
-| take a guided first run through OpenSpec | `sa-onboard` |
 
 - If the request could mean more than one row, ask which, naming the choices.
 - If the required skill is unavailable, stop at that step and tell the user which skill to add using `specagile config profile`, then `specagile update`. Do not substitute another workflow unless the user explicitly requests an alternative.

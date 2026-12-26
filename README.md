@@ -191,7 +191,7 @@ Now talk to your AI:
 - **Not sure which skill you need?** Ask `/specagile`, the router: it checks where your project stands, then answers or hands the request to the right skill. It comes with every profile.
 - **Same setup in many repos?** Share a schema, context, rules and [lifecycle actions](docs-lab/customize/lifecycle-actions.md) as a [preset](docs-lab/customize/presets.md): `specagile preset add <preset> <repo-or-path>` links it in `specagile/config.yaml`, and new changes use it.
 
-All of these are in the default profile. If you want the expanded workflow (`sa-new-change`, `sa-continue-change`, `sa-ff-change`, `sa-bulk-archive-change`, `sa-onboard`), select it with `specagile config profile` and apply with `specagile update`.
+All of these are in the default profile. To leave out the ones you don't use, choose your workflows with `specagile config profile` and apply with `specagile update` (see [Profiles](docs-lab/customize/profiles.md)).
 
 These are skills. Most tools invoke them as `/sa-propose` and Codex as `$sa-propose`, or you can ask for the work in plain words. `specagile init` prints the right form for the tools you picked — see [Supported Tools](docs-lab/reference/supported-tools.md). Coming from 1.x and its `/opsx:*` commands? See [Upgrade to 2.0](docs-lab/help/upgrade-to-2.md).
 

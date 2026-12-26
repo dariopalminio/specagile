@@ -212,13 +212,18 @@ describe('OpenSpec 2.0 skills: hardening', () => {
   const setProfile = (config: object) =>
     fs.writeFile(globalConfigFile(path.join(root, 'home', '.config')), JSON.stringify(config));
 
-  it('removes a file at an excluded built-in skill’s name', async () => {
+  it.each([
+    ['excluded built-in', 'sa-audit'],
+    // SpecAgile: no profile has a retired workflow, so its skill is always excluded.
+    ['retired', 'sa-onboard'],
+  ])('removes a file at an %s skill’s name', async (_kind, name) => {
+    await setProfile({ profile: 'custom', workflows: ['propose', 'explore', 'apply', 'archive'] });
     await new InitCommand({ tools: 'claude', force: true }).execute(project);
-    await fs.writeFile(p('.agents', 'skills', 'sa-onboard'), '../../team/sa-onboard');
+    await fs.writeFile(p('.agents', 'skills', name), `../../team/${name}`);
 
     await new UpdateCommand({ force: true }).execute(project);
 
-    expect(await exists('.agents/skills/sa-onboard')).toBe(false);
+    expect(await exists(`.agents/skills/${name}`)).toBe(false);
     await settles();
   });
 
@@ -238,30 +243,30 @@ describe('OpenSpec 2.0 skills: hardening', () => {
   );
 
   it('stops reporting profile drift once a dropped, edited skill is kept', async () => {
-    await setProfile({ profile: 'custom', workflows: ['propose', 'explore', 'apply', 'archive', 'onboard'] });
+    const workflows = CORE_WORKFLOWS.filter((workflow) => workflow !== 'verify');
     await new InitCommand({ tools: 'cursor', force: true }).execute(project);
-    await fs.appendFile(p('.agents', 'skills', 'sa-onboard', 'SKILL.md'), '\nOur notes.\n');
-    await setProfile({ profile: 'core' });
+    await fs.appendFile(p('.agents', 'skills', 'sa-audit', 'SKILL.md'), '\nOur notes.\n');
+    await setProfile({ profile: 'custom', workflows });
 
     await new UpdateCommand().execute(project);
 
-    expect(hasProjectConfigDrift(project, [...CORE_WORKFLOWS], 'skills')).toBe(false);
+    expect(hasProjectConfigDrift(project, workflows, 'skills')).toBe(false);
     logs = [];
     await new UpdateCommand().execute(project);
     expect(logs.join('\n')).not.toContain('not in profile');
   });
 
   it('recognizes its own skill whatever skills sat beside it', async () => {
-    await setProfile({ profile: 'custom', workflows: ['onboard', 'explore', 'apply', 'archive'] });
+    await setProfile({ profile: 'custom', workflows: ['verify', 'explore', 'apply', 'archive'] });
     await new InitCommand({ tools: 'cursor', force: true }).execute(project);
-    // The user removes a skill by hand, so onboard's text matches no set
+    // The user removes a skill by hand, so sa-audit's text matches no set
     // installed now.
     await fs.rm(p('.agents', 'skills', 'sa-explore'), { recursive: true });
     await setProfile({ profile: 'custom', workflows: ['apply', 'archive'] });
 
     await new UpdateCommand().execute(project);
 
-    expect(await exists('.agents/skills/sa-onboard')).toBe(false);
+    expect(await exists('.agents/skills/sa-audit')).toBe(false);
     expect(await read('.agents/skills/.openspec-target')).not.toContain('keep');
     await settles();
   });

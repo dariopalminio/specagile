@@ -10,10 +10,17 @@ import { UpdateCommand } from '../../src/core/update.js';
 import { CORE_WORKFLOWS, type WorkflowId } from '../../src/core/profiles.js';
 import {
   FORMER_SKILL_NAME_BY_WORKFLOW,
+  RETIRED_SKILL_NAME_BY_WORKFLOW,
   SKILL_NAME_BY_WORKFLOW,
   formerSkillNames,
+  type RetiredWorkflowId,
 } from '../../src/core/fork/identity.js';
-import { migrateFormerSkills } from '../../src/core/fork/former-skills.js';
+import {
+  formatFormerSkillMigration,
+  formerSkillsKeptMessage,
+  migrateFormerSkills,
+} from '../../src/core/fork/former-skills.js';
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
 import { AI_TOOLS } from '../../src/core/config.js';
 import { realFileOps } from '../../src/core/update-plan.js';
 import { DISK_VIEW } from '../../src/core/file-view.js';
@@ -22,7 +29,15 @@ import {
   getSkillTemplates,
   getSkillTemplatesWithStoreText,
 } from '../../src/core/shared/skill-generation.js';
-import { getVerifyChangeSkillTemplate } from '../../src/core/templates/skill-templates.js';
+import {
+  getBulkArchiveChangeSkillTemplate,
+  getContinueChangeSkillTemplate,
+  getFfChangeSkillTemplate,
+  getNewChangeSkillTemplate,
+  getOnboardSkillTemplate,
+  getVerifyChangeSkillTemplate,
+  type SkillTemplate,
+} from '../../src/core/templates/skill-templates.js';
 import { transformToSharedSkillReferences } from '../../src/utils/command-references.js';
 import type { GlobalConfig } from '../../src/core/global-config.js';
 import { withUpstreamIdentity } from '../helpers/fork-identity.js';
@@ -44,6 +59,14 @@ vi.mock('../../src/core/global-config.js', async (importOriginal) => {
 
 const require = createRequire(import.meta.url);
 const { version: VERSION } = require('../../package.json') as { version: string };
+/** Upstream's templates of the workflows SpecAgile retired: what OpenSpec writes their skills with. */
+const RETIRED_TEMPLATES: Record<RetiredWorkflowId, () => SkillTemplate> = {
+  new: getNewChangeSkillTemplate,
+  continue: getContinueChangeSkillTemplate,
+  ff: getFfChangeSkillTemplate,
+  'bulk-archive': getBulkArchiveChangeSkillTemplate,
+  onboard: getOnboardSkillTemplate,
+};
 const RELEASED_SKILLS = path.join(__dirname, '..', 'fixtures', 'released-output', 'v1.16.0-claude-skills');
 /** The sa-verify SKILL.md a SpecAgile release installed (2.1.2's text differs from 6.0.0's). */
 const releasedSaVerify = (tag: 'v2.1.2' | 'v6.0.0') =>
@@ -62,7 +85,7 @@ describe('migration of skills under their former openspec-* names', () => {
 
   const shared = (...parts: string[]) => path.join(testDir, '.agents', 'skills', ...parts);
   const claude = (...parts: string[]) => path.join(testDir, '.claude', 'skills', ...parts);
-  const former = (workflow: WorkflowId) => FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!;
+  const former = (workflow: WorkflowId | RetiredWorkflowId) => FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!;
   const current = (workflow: WorkflowId) => SKILL_NAME_BY_WORKFLOW[workflow];
   /** The core workflows a former release installed (`tasks` came after the rename). */
   const FORMER_CORE = CORE_WORKFLOWS.filter((workflow) => formerSkillNames(workflow).length > 0);
@@ -185,12 +208,109 @@ describe('migration of skills under their former openspec-* names', () => {
 
   it('removes a former skill whose workflow the profile no longer installs, without installing it', async () => {
     await openspecProject('shared-only');
-    await write(shared('openspec-onboard', 'SKILL.md'), upstreamSharedText('onboard', [...CORE_WORKFLOWS, 'onboard']));
+    mockState.config = {
+      featureFlags: {},
+      profile: 'custom',
+      delivery: 'both',
+      workflows: CORE_WORKFLOWS.filter((workflow) => workflow !== 'update'),
+    };
 
     await update();
 
-    expect(existsSync(shared('openspec-onboard'))).toBe(false);
-    expect(existsSync(shared('sa-onboard'))).toBe(false);
+    expect(existsSync(shared('openspec-update-change'))).toBe(false);
+    expect(existsSync(shared('sa-update-change'))).toBe(false);
+    expect(existsSync(shared('sa-propose', 'SKILL.md'))).toBe(true);
+  });
+
+  describe('the skills of the workflows SpecAgile retired', () => {
+    /** openspec-<skill> exactly as OpenSpec 2.4.1 installs it. */
+    const openspec241 = (workflow: RetiredWorkflowId) => {
+      const text = withUpstreamIdentity(
+        generateSkillContent(RETIRED_TEMPLATES[workflow](), '2.4.1', transformToSharedSkillReferences)
+      );
+      expect(text).toContain(`name: ${former(workflow)}\n`);
+      return text;
+    };
+
+    it.each([
+      ['links', 'LF'],
+      ['copies', 'LF'],
+      ['copies', 'CRLF'],
+    ] as const)('removes the untouched ones of OpenSpec 2.4.1 (%s, %s), names them and installs nothing instead', async (spots, eol) => {
+      await openspecProject(spots);
+      for (const workflow of RETIRED_WORKFLOWS) {
+        const text = eol === 'CRLF' ? openspec241(workflow).replace(/\n/g, '\r\n') : openspec241(workflow);
+        await write(shared(former(workflow), 'SKILL.md'), text);
+        if (spots === 'links') await link(shared(former(workflow)), claude(former(workflow)));
+        else await write(claude(former(workflow), 'SKILL.md'), text);
+      }
+
+      const output = await update();
+
+      const line = output.split('\n').find((entry) => entry.includes('of workflows SpecAgile no longer includes'));
+      for (const workflow of RETIRED_WORKFLOWS) {
+        expect(existsSync(shared(former(workflow))), workflow).toBe(false);
+        expect(existsSync(claude(former(workflow))), workflow).toBe(false);
+        expect(await isLink(claude(former(workflow))), workflow).toBe(false);
+        expect(existsSync(shared(RETIRED_SKILL_NAME_BY_WORKFLOW[workflow])), workflow).toBe(false);
+        expect(line, workflow).toContain(`.agents/skills/${former(workflow)}`);
+      }
+      expect(line).not.toContain('replaced by');
+      expect(line).not.toContain('openspec-propose');
+      // The rest are still said to be replaced, and none of these with them.
+      const replaced = output.split('\n').find((entry) => entry.includes('(replaced by sa-*)'))!;
+      expect(replaced).toContain('.agents/skills/openspec-propose');
+      expect(replaced).not.toContain('openspec-onboard');
+    });
+
+    it('removes one a 1.x release wrote in the tool folder', async () => {
+      await fs.mkdir(getToolDir(testDir), { recursive: true });
+      for (const workflow of RETIRED_WORKFLOWS) {
+        await write(
+          claude(former(workflow), 'SKILL.md'),
+          readFileSync(path.join(RELEASED_SKILLS, former(workflow), 'SKILL.md'), 'utf-8')
+        );
+      }
+
+      await update();
+
+      for (const workflow of RETIRED_WORKFLOWS) {
+        expect(existsSync(claude(former(workflow))), workflow).toBe(false);
+      }
+      expect(existsSync(claude('sa-propose', 'SKILL.md'))).toBe(true);
+    });
+
+    it('keeps an edited one and reports it, without saying that a sa-* skill replaces it', async () => {
+      await openspecProject('shared-only');
+      const edited = `${openspec241('ff')}\nOur team step.\n`;
+      await write(shared('openspec-ff-change', 'SKILL.md'), edited);
+
+      const output = await update();
+
+      expect(readFileSync(shared('openspec-ff-change', 'SKILL.md'), 'utf-8')).toBe(edited);
+      const line = output.split('\n').find((entry) => entry.includes('.agents/skills/openspec-ff-change'))!;
+      expect(line).toContain('Kept 1 skill of a workflow SpecAgile no longer includes');
+      expect(line).not.toContain('sa-* skills replace');
+      expect(existsSync(shared('sa-ff-change'))).toBe(false);
+    });
+
+    it('tells them apart from the replaced ones in every message', () => {
+      const replaced = '.agents/skills/openspec-propose';
+      const retired = '.agents/skills/openspec-new-change';
+
+      expect(formatFormerSkillMigration({ removed: [retired], kept: [] })).toEqual([
+        `Removed 1 unchanged OpenSpec skill of a workflow SpecAgile no longer includes: ${retired}.`,
+      ]);
+      expect(formatFormerSkillMigration({ removed: [replaced], kept: [] })).toEqual([
+        `Removed 1 unchanged skill under its former name (replaced by sa-*): ${replaced}.`,
+      ]);
+      const [first, second, ...rest] = formerSkillsKeptMessage([replaced, retired]).split('\n');
+      expect(first).toContain(replaced);
+      expect(first).toContain('the sa-* skills replace it');
+      expect(second).toContain(retired);
+      expect(second).not.toContain('sa-*');
+      expect(rest).toEqual([]);
+    });
   });
 
   it('keeps the user files beside an untouched SKILL.md', async () => {
@@ -250,6 +370,26 @@ describe('migration of skills under their former openspec-* names', () => {
       expect(existsSync(shared('openspec-propose'))).toBe(false);
       const installed = readFileSync(shared('sa-propose', 'SKILL.md'), 'utf-8');
       expect(installed).not.toMatch(/\bstores?\b/i);
+    });
+
+    // SpecAgile's own text of these two leaves out what they say about the
+    // workflows it retired (src/core/fork/retired-workflows.ts).
+    it.each([
+      ['update', 'openspec-update-change', 'the continue workflow'],
+      ['sync', 'openspec-sync-specs', 'bulk archive'],
+    ] as const)('is removed when it is not edited, for %s, whose text names a retired workflow', async (workflow, name, phrase) => {
+      const { template } = getSkillTemplatesWithStoreText().find(({ workflowId }) => workflowId === workflow)!;
+      const written = withUpstreamIdentity(generateSkillContent(template, '2.4.1', transformToSharedSkillReferences));
+      expect(written).toContain(`name: ${name}\n`);
+      expect(written).toContain(phrase);
+      await openspecProject('shared-only');
+      await write(shared(name, 'SKILL.md'), written);
+
+      await update();
+
+      expect(existsSync(shared(name))).toBe(false);
+      const installed = readFileSync(shared(current(workflow), 'SKILL.md'), 'utf-8');
+      expect(installed).not.toMatch(/the continue workflow|bulk archive/i);
     });
 
     it('is kept and reported when it is edited', async () => {
@@ -355,7 +495,7 @@ describe('migration of skills under their former openspec-* names', () => {
   });
 
   it('recognizes as untouched this version\'s text of every workflow, with upstream\'s names', async () => {
-    const every = Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as WorkflowId[];
+    const every = CORE_WORKFLOWS.filter((workflow) => formerSkillNames(workflow).length > 0);
     mockState.config = { featureFlags: {}, profile: 'custom', delivery: 'both', workflows: every };
     await fs.mkdir(getToolDir(testDir), { recursive: true });
     for (const workflow of every) {

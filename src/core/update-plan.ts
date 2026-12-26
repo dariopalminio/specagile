@@ -43,6 +43,8 @@ export type UpdatePlanNoteCode =
   | 'left-alone-skills'
   // SpecAgile: skills kept under their former `openspec-*` names.
   | 'kept-former-skills'
+  // SpecAgile: workflows in the stored profile that no longer exist (src/core/fork/retired-workflows.ts).
+  | 'retired-workflows'
   // SpecAgile: an edited Copilot agent kept at its former path (openspec.agent.md).
   | 'kept-former-copilot-agent'
   // SpecAgile: the former openspec/ layout moves (src/core/fork/layout-migration.ts).

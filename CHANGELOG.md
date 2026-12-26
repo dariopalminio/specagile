@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+### Breaking Changes
+
+**Five skills are gone.** SpecAgile had fifteen workflows, and its two flows use ten. The other five repeated them, so SpecAgile no longer offers, installs or publishes them:
+
+| Skill | Chat command | Use instead |
+|---|---|---|
+| `sa-new-change` | `/opsx:new` | `sa-specify` or `sa-propose`, which create the change |
+| `sa-continue-change` | `/opsx:continue` | `sa-specify`, `sa-plan` and `sa-tasks`, one stage at a time |
+| `sa-ff-change` | `/opsx:ff` | `sa-propose` |
+| `sa-bulk-archive-change` | `/opsx:bulk-archive` | `sa-archive`, once per change |
+| `sa-onboard` | `/opsx:onboard` | `/specagile`, the router, and the [Quickstart](docs-lab/start/quickstart.md) |
+
+With the `core` profile you lose nothing: it never had them. The CLI is the same, `specagile new change` included, and a change you started with one of these skills goes on with the others.
+
+- **`specagile init` and `specagile update` remove these skills** from each project and from the machine's skills, and name the ones they removed. **If you edited one in a project, copy it under another name before you update**: it is removed like the skill of any workflow your profile leaves out. An edited skill among the machine's is removed only if you confirm it, or with `--force`. `specagile update --dry-run` shows what will go.
+- **A `custom` profile that has any of the five keeps working** with its other workflows. `init` and `update` ignore those, say what to use instead, and leave your saved profile as it is; a profile that had nothing else uses the core set. To take them out, run `specagile config profile` and confirm your selection.
+- **`specagile config profile` shows ten workflows**, and the `specagile` router and the other skills no longer mention the five. With a profile that has `specify` and not `propose`, `specagile init` suggests starting with `sa-specify`.
+- **If you installed the skills with `npx skills add dariopalminio/specagile`**, run `specagile update`, or remove the five with `npx skills remove`.
+
+See [Profiles](docs-lab/customize/profiles.md#retired-workflows).
+
+### Patch Changes
+
+- **`specagile update` works again with a `sa-verify` left among the machine's skills.** SpecAgile 6.0.0 and earlier installed it, and 7.2.0 to 8.0.1 stopped with an error instead of updating the global skills. An unedited one is now removed without asking; one that was edited, or that SpecAgile has no record of installing, needs your confirmation or `--force`.
+
 ## 8.0.1
 
 ### Patch Changes

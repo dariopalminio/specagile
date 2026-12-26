@@ -20,6 +20,7 @@ import {
   DEFAULT_CONFIG,
 } from '../core/config-schema.js';
 import { CORE_WORKFLOWS, ALL_WORKFLOWS, getProfileWorkflows } from '../core/profiles.js';
+import { retiredWorkflowsIn } from '../core/fork/retired-workflows.js';
 import { OPENSPEC_DIR_NAME } from '../core/project-dir.js';
 import { detectFormerLayout } from '../core/fork/layout.js';
 import { asErrorMessage, isPromptCancellationError } from './shared-output.js';
@@ -201,14 +202,6 @@ export const WORKFLOW_PROMPT_META: Record<string, WorkflowPromptMeta> = {
     name: 'Write tasks',
     description: 'Create tasks from specs and design',
   },
-  new: {
-    name: 'New change',
-    description: 'Create a new change scaffold quickly',
-  },
-  continue: {
-    name: 'Continue change',
-    description: 'Resume work on an existing change',
-  },
   apply: {
     name: 'Apply tasks',
     description: 'Implement tasks from the current change',
@@ -216,10 +209,6 @@ export const WORKFLOW_PROMPT_META: Record<string, WorkflowPromptMeta> = {
   update: {
     name: 'Update change',
     description: 'Revise the planning artifacts of an existing change',
-  },
-  ff: {
-    name: 'Fast-forward',
-    description: 'Run a faster implementation workflow',
   },
   sync: {
     name: 'Sync specs',
@@ -229,18 +218,10 @@ export const WORKFLOW_PROMPT_META: Record<string, WorkflowPromptMeta> = {
     name: 'Archive change',
     description: 'Finalize and archive a completed change',
   },
-  'bulk-archive': {
-    name: 'Bulk archive',
-    description: 'Archive multiple completed changes together',
-  },
   // SpecAgile: verify installs as sa-audit (src/core/fork/identity.ts).
   verify: {
     name: 'Audit change',
     description: 'Audit a change before its pull request',
-  },
-  onboard: {
-    name: 'Onboard',
-    description: 'Guided onboarding flow for OpenSpec',
   },
 };
 
@@ -581,6 +562,9 @@ export async function configProfileCommand(name?: string): Promise<void> {
       workflows: [...currentState.workflows],
     };
     let workflowSelectionChanged = false;
+    // SpecAgile: the retired workflows still in the stored list. The picker
+    // cannot show them, so confirming takes them out even when nothing else changes.
+    const storedRetired = retiredWorkflowsIn(config.workflows);
 
     if (action === 'workflows') {
       const formatWorkflowChoice = (workflow: string) => {
@@ -614,6 +598,7 @@ export async function configProfileCommand(name?: string): Promise<void> {
       });
       nextState.workflows = selectedWorkflows;
       workflowSelectionChanged =
+        storedRetired.length > 0 ||
         selectedWorkflows.length !== currentState.workflows.length ||
         selectedWorkflows.some((workflow) => !currentState.workflows.includes(workflow));
       nextState.profile = workflowSelectionChanged
@@ -621,7 +606,10 @@ export async function configProfileCommand(name?: string): Promise<void> {
         : currentState.profile;
     }
 
-    const diff = diffProfileState(currentState, nextState);
+    const diff = diffProfileState(
+      { ...currentState, workflows: [...currentState.workflows, ...storedRetired] },
+      nextState
+    );
     if (!diff.hasChanges) {
       console.log('No config changes.');
       await maybeWarnProjectConfigDrift(process.cwd(), nextState, chalk.yellow);

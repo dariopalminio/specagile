@@ -24,6 +24,8 @@ interface SharedSkillInstallInput {
 export interface SharedSkillInstallResult {
   writtenSkillCount: number;
   removedSkillCount: number;
+  /** SpecAgile: the skills removed and not installed again, so a run can name the retired ones. */
+  removedSkills: string[];
   toolFailures: Map<string, Error>;
 }
 
@@ -69,7 +71,7 @@ export function ownSkillFolderNeedsWork(project: string, tool: AIToolOption, wan
 export async function installSharedSkills(input: SharedSkillInstallInput): Promise<SharedSkillInstallResult> {
   const { projectPath, ops, view } = input;
   const tools = input.tools.filter(usesSharedSkills);
-  const result: SharedSkillInstallResult = { writtenSkillCount: 0, removedSkillCount: 0, toolFailures: new Map() };
+  const result: SharedSkillInstallResult = { writtenSkillCount: 0, removedSkillCount: 0, removedSkills: [], toolFailures: new Map() };
   if (!tools.length) return result;
   const shared = resolveSharedSkillsDir(projectPath);
   FileSystemUtils.assertPathWithin(projectPath, shared);
@@ -161,6 +163,7 @@ export async function installSharedSkills(input: SharedSkillInstallInput): Promi
       }
     }
   }
+  const removedSkills = new Set(remove);
   // Only old OpenSpec layouts live outside the package's target directories.
   for (const dir of legacy) {
     for (const name of OPENSPEC_SKILL_NAMES) {
@@ -168,6 +171,7 @@ export async function installSharedSkills(input: SharedSkillInstallInput): Promi
       if (!present(spot, view)) continue;
       if (contents.has(name) && view.linkTarget?.(spot)) continue;
       await ops.removeDirectory(spot, 'openspec');
+      if (!contents.has(name)) removedSkills.add(name);
     }
   }
   const marker = skillToolListPath(projectPath);
@@ -189,6 +193,7 @@ export async function installSharedSkills(input: SharedSkillInstallInput): Promi
     await pruneEmptyParents(projectPath, dirs.map(dir => path.relative(projectPath, path.join(dir, '.removed'))));
   }
   result.writtenSkillCount = contents.size;
-  result.removedSkillCount = remove.size;
+  result.removedSkills = [...removedSkills];
+  result.removedSkillCount = removedSkills.size;
   return result;
 }

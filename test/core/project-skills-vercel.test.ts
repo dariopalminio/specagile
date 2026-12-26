@@ -237,7 +237,8 @@ describe("a project's skills, installed through the skills package", { timeout: 
   });
 
   it('states the sync safeguards for an agent that has to merge specs itself', () => {
-    for (const name of ['sa-archive', 'sa-bulk-archive-change']) {
+    // SpecAgile: upstream checks its bulk archive skill here too, which the fork retired.
+    for (const name of ['sa-archive']) {
       const text = published(name);
       expect(text).toContain('When you merge inline because the sync skill is not installed, keep its safeguards.');
       expect(text).toContain('retire_capabilities: true');

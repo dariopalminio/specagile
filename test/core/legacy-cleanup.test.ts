@@ -29,6 +29,8 @@ import { CommandAdapterRegistry } from '../../src/core/command-generation/regist
 import { resolveCommandSurfaceCapability } from '../../src/core/command-surface.js';
 import { ALL_WORKFLOWS } from '../../src/core/profiles.js';
 import { COMMAND_IDS } from '../../src/core/shared/tool-detection.js';
+import { RETIRED_WORKFLOWS, RETIRED_WORKFLOW_ALTERNATIVES } from '../../src/core/fork/retired-workflows.js';
+import { SKILL_NAME_BY_WORKFLOW } from '../../src/core/fork/identity.js';
 import { releasedCodexPrompt } from '../helpers/released-codex-prompt.js';
 import { RELATIVE_TOOL_DIR, getToolDir } from '../helpers/layout.js';
 
@@ -455,6 +457,23 @@ ${OPENSPEC_MARKERS.end}`);
       expect(result.directories).not.toContain('.cospec/openspec/commands');
     });
 
+    // SpecAgile: each Codex prompt waits for a workflow that can be installed.
+    it('should map every global Codex prompt to a workflow, those of the retired ones to their replacement', () => {
+      const { managedFileNames, workflowIdsByFileName } = LEGACY_GLOBAL_SLASH_COMMAND_PATHS.codex;
+      expect([...managedFileNames].sort()).toEqual(COMMAND_IDS.map((id) => `opsx-${id}.md`).sort());
+      for (const file of managedFileNames) {
+        const ids = workflowIdsByFileName![file];
+        expect(ids, file).toHaveLength(1);
+        expect(ALL_WORKFLOWS, file).toContain(ids[0]);
+      }
+      for (const workflow of RETIRED_WORKFLOWS) {
+        const [replacement] = workflowIdsByFileName![`opsx-${workflow}.md`];
+        expect(replacement, workflow).toBe(workflow === 'bulk-archive' ? 'archive' : 'propose');
+      }
+      expect(RETIRED_WORKFLOW_ALTERNATIVES['bulk-archive'].skills).toEqual([SKILL_NAME_BY_WORKFLOW.archive]);
+      expect(RETIRED_WORKFLOW_ALTERNATIVES.ff.skills).toEqual([SKILL_NAME_BY_WORKFLOW.propose]);
+    });
+
     it('should not report any file a current command adapter writes as a legacy artifact', async () => {
       // Codex is the only legacy tool id with no adapter, so it is the only
       // entry with no current output for this invariant to compare against.
@@ -464,7 +483,8 @@ ${OPENSPEC_MARKERS.end}`);
       expect(withoutAdapter).toEqual(['codex']);
 
       const currentFiles = CommandAdapterRegistry.getAll().flatMap((adapter) =>
-        ALL_WORKFLOWS.map((workflowId) => adapter.getFilePath(workflowId))
+        // SpecAgile: 1.x also had commands for the workflows the fork retired.
+        [...new Set([...ALL_WORKFLOWS, ...COMMAND_IDS])].map((workflowId) => adapter.getFilePath(workflowId))
       );
       expect(currentFiles.every((filePath) => !path.isAbsolute(filePath))).toBe(true);
 

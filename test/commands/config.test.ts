@@ -105,15 +105,15 @@ describe('config command integration', () => {
     await runConfigCommand([
       'set',
       'workflows',
-      '["new","ff","apply","archive"]',
+      '["explore","verify","apply","archive"]',
     ]);
 
     const { getGlobalConfig } = await import('../../src/core/global-config.js');
     const config = getGlobalConfig();
 
-    expect(config.workflows).toEqual(['new', 'ff', 'apply', 'archive']);
+    expect(config.workflows).toEqual(['explore', 'verify', 'apply', 'archive']);
     expect(consoleLogSpy).toHaveBeenCalledWith(
-      'Set workflows = new,ff,apply,archive'
+      'Set workflows = explore,verify,apply,archive'
     );
   });
 
@@ -344,7 +344,7 @@ describe('config profile command', () => {
     const { CORE_WORKFLOWS } = await import('../../src/core/profiles.js');
 
     // Simulate custom selection that differs from core
-    const selectedWorkflows = ['explore', 'new', 'apply', 'ff', 'verify'];
+    const selectedWorkflows = ['explore', 'specify', 'apply', 'verify'];
     const isCoreMatch =
       selectedWorkflows.length === CORE_WORKFLOWS.length &&
       CORE_WORKFLOWS.every((w: string) => selectedWorkflows.includes(w));

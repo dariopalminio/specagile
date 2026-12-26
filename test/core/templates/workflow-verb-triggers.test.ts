@@ -23,17 +23,12 @@ import {
  */
 const NATURAL_VERB_BY_WORKFLOW: Record<string, string> = {
   explore: 'explore',
-  new: 'new change',
-  continue: 'continue',
   apply: 'implement',
   update: 'update change',
-  ff: 'ff',
   sync: 'sync',
   archive: 'archive',
-  'bulk-archive': 'bulk-archive',
   // SpecAgile: verify installs as sa-audit, triggered by "specagile audit".
   verify: 'audit',
-  onboard: 'onboard',
   propose: 'propose',
   specify: 'specify',
   plan: 'plan',
@@ -53,10 +48,6 @@ const NATURAL_VERB_BY_WORKFLOW: Record<string, string> = {
 const DELIBERATE_CLI_PHRASE_CLAIMS: Record<string, string> = {
   'specagile archive':
     'both archive and merge delta specs, but the workflow confirms with the user and verifies the merge capability-by-capability before anything moves, where the bare command does it in one shot; an agent asked to archive should take the checked path',
-  'specagile archive all': 'same, for several changes at once (bulk-archive)',
-  'specagile archive these changes': 'same, for several changes at once (bulk-archive)',
-  'specagile new change':
-    'the new-change workflow runs this exact CLI command as its first step, then continues with the artifacts',
   'specagile update change':
     'distinct from `specagile update`, which the update-change description redirects to the CLI command',
 };
@@ -65,13 +56,9 @@ const DELIBERATE_CLI_PHRASE_CLAIMS: Record<string, string> = {
  * Pairs where one skill's phrase is a prefix of another skill's, so an
  * utterance matching the longer one also contains the shorter. Declared with
  * the reason it is safe; anything undeclared is an accidental misroute.
+ * SpecAgile: upstream's two are bulk-archive's, which the fork retired.
  */
-const DELIBERATE_PHRASE_SHADOWING: Record<string, string> = {
-  'specagile archive < specagile archive all':
-    'plural requests are claimed explicitly by bulk-archive so they outweigh the bare literal',
-  'specagile archive < specagile archive these changes':
-    'plural requests are claimed explicitly by bulk-archive so they outweigh the bare literal',
-};
+const DELIBERATE_PHRASE_SHADOWING: Record<string, string> = {};
 
 /**
  * Every command name the CLI registers, at any depth, including aliases.

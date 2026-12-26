@@ -109,16 +109,16 @@ describe('welcome screen', () => {
     expect(output).not.toContain('/opsx:');
   });
 
-  it('advertises expanded commands when a custom profile installs them', async () => {
+  it('advertises only the stages a custom profile installs', async () => {
     const { showWelcomeScreen } = await import('../../src/ui/welcome-screen.js');
     renderStatically();
 
-    await showWelcomeScreen(['new', 'continue', 'apply']);
+    await showWelcomeScreen(['specify', 'plan', 'apply']);
 
     const output = writtenOutput();
 
-    expect(output).toContain('sa-new-change');
-    expect(output).toContain('sa-continue-change');
+    expect(output).toContain('sa-specify');
+    expect(output).toContain('sa-plan');
     expect(output).not.toContain('sa-propose');
   });
 

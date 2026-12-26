@@ -66,6 +66,16 @@ El fork está sincronizado con upstream 2.4.1, que no trae `specify` ni `plan`. 
 - Si se agrega `implement`, va en un template propio del fork, como `specify` y
   `plan`. No renombrar `apply-change.ts` (es de upstream) ni sumar ids a
   `COMMAND_IDS`.
+- Workflows retirados: `new`, `continue`, `ff`, `bulk-archive` y `onboard`
+  (skills `sa-new-change`, `sa-continue-change`, `sa-ff-change`,
+  `sa-bulk-archive-change` y `sa-onboard`) son de upstream y SpecAgile ya no
+  los ofrece: quedan diez workflows, los del perfil `core`. La lista está en
+  `RETIRED_SKILL_NAME_BY_WORKFLOW` (`src/core/fork/identity.ts`) y su
+  comportamiento (perfiles guardados, avisos, textos) en
+  `src/core/fork/retired-workflows.ts`; ver "Workflows removed by this fork" en
+  `FORK.md`. `init` y `update` quitan esos skills. No borrar sus plantillas ni
+  sacarlos de `COMMAND_IDS`: sirven para reconocer lo que escribió OpenSpec.
+  `test/fork/retired-workflows.test.ts` falla si vuelve alguno.
 - Ya los trae upstream, no son cambios del fork: `archive --skip-specs` y
   `skip_specs: true` en los metadatos del change (`.specagile.yaml` en el fork;
   upstream lo llama `.openspec.yaml`), las acciones de ciclo de vida

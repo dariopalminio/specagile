@@ -6,12 +6,13 @@ import {
   generateSkillContent,
   generateSkillFiles,
 } from '../../../src/core/shared/skill-generation.js';
+import { RETIRED_WORKFLOWS } from '../../../src/core/fork/retired-workflows.js';
 
 describe('skill-generation', () => {
   describe('getSkillTemplates', () => {
-    it('should return all 16 skill templates, the router included', () => {
+    it('should return all 11 skill templates, the router included', () => {
       const templates = getSkillTemplates();
-      expect(templates).toHaveLength(16);
+      expect(templates).toHaveLength(11);
     });
 
     it('should have unique directory names', () => {
@@ -25,17 +26,13 @@ describe('skill-generation', () => {
       const templates = getSkillTemplates();
       const dirNames = templates.map(t => t.dirName);
 
+      expect(dirNames).toContain('specagile');
       expect(dirNames).toContain('sa-explore');
-      expect(dirNames).toContain('sa-new-change');
-      expect(dirNames).toContain('sa-continue-change');
       expect(dirNames).toContain('sa-implement');
       expect(dirNames).toContain('sa-update-change');
-      expect(dirNames).toContain('sa-ff-change');
       expect(dirNames).toContain('sa-sync-specs');
       expect(dirNames).toContain('sa-archive');
-      expect(dirNames).toContain('sa-bulk-archive-change');
       expect(dirNames).toContain('sa-audit');
-      expect(dirNames).toContain('sa-onboard');
       expect(dirNames).toContain('sa-propose');
       expect(dirNames).toContain('sa-specify');
       expect(dirNames).toContain('sa-plan');
@@ -70,8 +67,13 @@ describe('skill-generation', () => {
       expect(ids).toContain('explore');
       expect(ids).toContain('apply');
       expect(ids).toContain('archive');
-      expect(ids).not.toContain('new');
-      expect(ids).not.toContain('ff');
+      expect(ids).not.toContain('specify');
+      expect(ids).not.toContain('verify');
+    });
+
+    // SpecAgile: the retired workflows have no skill, asked for or not.
+    it('should return nothing for the retired workflows', () => {
+      expect(getSkillTemplates(RETIRED_WORKFLOWS)).toEqual([]);
     });
 
     it('should return empty array when filter matches nothing', () => {

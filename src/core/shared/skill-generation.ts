@@ -6,15 +6,10 @@
 
 import {
   getExploreSkillTemplate,
-  getNewChangeSkillTemplate,
-  getContinueChangeSkillTemplate,
   getApplyChangeSkillTemplate,
   getUpdateChangeSkillTemplate,
-  getFfChangeSkillTemplate,
   getSyncSpecsSkillTemplate,
   getArchiveChangeSkillTemplate,
-  getBulkArchiveChangeSkillTemplate,
-  getOnboardSkillTemplate,
   getOpsxProposeSkillTemplate,
   getSpecifySkillTemplate,
   getPlanSkillTemplate,
@@ -40,6 +35,7 @@ import type { SkillWorkflowId } from '../profiles.js';
 import { createHash } from 'node:crypto';
 import { OPENSPEC_CLI_ALLOWED_TOOLS } from './allowed-tools.js';
 import { SKILL_NAME_BY_WORKFLOW, applyForkIdentity } from '../fork/identity.js';
+import { withoutRetiredWorkflowText } from '../fork/retired-workflows.js';
 import { withoutStoreText } from '../fork/store-text.js';
 
 /**
@@ -84,36 +80,36 @@ export function stripVolatileFrontmatter(content: string): string {
   return content.replace(/^ {2}generatedBy: .*\n/m, '');
 }
 
-/** SpecAgile: every skill, without upstream's text about stores (src/core/fork/store-text.ts). */
+/**
+ * SpecAgile: every skill, without upstream's text about stores
+ * (src/core/fork/store-text.ts) and about the workflows the fork retired
+ * (src/core/fork/retired-workflows.ts).
+ */
 function allSkillTemplates(): SkillTemplateEntry[] {
   return getSkillTemplatesWithStoreText().map((entry) => ({
     ...entry,
-    template: withoutStoreText(entry.template),
+    template: withoutRetiredWorkflowText(withoutStoreText(entry.template)),
   }));
 }
 
 /**
  * SpecAgile: the skills as their templates write them, stores included. Never
  * installed: src/core/fork/former-skills.ts recognizes what OpenSpec wrote with
- * them.
+ * them. Upstream's new, continue, ff, bulk-archive and onboard are not here: see
+ * "Workflows removed by this fork" in FORK.md.
  */
 export function getSkillTemplatesWithStoreText(): SkillTemplateEntry[] {
   // SpecAgile: folder names come from the fork's identity table (`sa-*`).
   const dir = (workflowId: SkillWorkflowId) => ({ dirName: SKILL_NAME_BY_WORKFLOW[workflowId], workflowId });
   return [
     { template: getExploreSkillTemplate(), ...dir('explore') },
-    { template: getNewChangeSkillTemplate(), ...dir('new') },
-    { template: getContinueChangeSkillTemplate(), ...dir('continue') },
     { template: getApplyChangeSkillTemplate(), ...dir('apply') },
     { template: getUpdateChangeSkillTemplate(), ...dir('update') },
-    { template: getFfChangeSkillTemplate(), ...dir('ff') },
     { template: getSyncSpecsSkillTemplate(), ...dir('sync') },
     { template: getArchiveChangeSkillTemplate(), ...dir('archive') },
-    { template: getBulkArchiveChangeSkillTemplate(), ...dir('bulk-archive') },
     // SpecAgile: verify installs as sa-audit, upstream's verify text framed as
     // an audit before the PR (src/core/templates/workflows/audit.ts).
     { template: getAuditSkillTemplate(), ...dir('verify') },
-    { template: getOnboardSkillTemplate(), ...dir('onboard') },
     { template: getOpsxProposeSkillTemplate(), ...dir('propose') },
     // SpecAgile's skill-only workflows: no command template (they never had one).
     { template: getSpecifySkillTemplate(), ...dir('specify') },

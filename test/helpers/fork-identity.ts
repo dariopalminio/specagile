@@ -2,10 +2,11 @@ import {
   CLI_NAME,
   CLI_WORDS,
   FORMER_SKILL_NAME_BY_WORKFLOW,
-  PRODUCT_TEXT_REPLACEMENTS,
+  RETIRED_SKILL_NAME_BY_WORKFLOW,
   SKILL_NAME_BY_WORKFLOW,
   TEMPLATE_ONLY_SKILL_NAME_BY_WORKFLOW,
   applyForkIdentity,
+  type RetiredWorkflowId,
 } from '../../src/core/fork/identity.js';
 import { LAYOUT_TEXT_REPLACEMENTS } from '../../src/core/fork/layout.js';
 import type { WorkflowId } from '../../src/core/profiles.js';
@@ -13,9 +14,8 @@ import { AUDIT_TEXT_REPLACEMENTS } from '../../src/core/templates/workflows/audi
 
 /**
  * The inverse of `applyForkIdentity` for text generated from upstream
- * templates: the greetings back to OpenSpec's (the inverse of
- * PRODUCT_TEXT_REPLACEMENTS), the layout paths back to `openspec/…` (the
- * inverse of LAYOUT_TEXT_REPLACEMENTS), `sa-*` names back to `openspec-*`,
+ * templates: the layout paths back to `openspec/…` (the inverse of
+ * LAYOUT_TEXT_REPLACEMENTS), `sa-*` names back to `openspec-*`,
  * `specagile <word>` back to `openspec <word>`. Upstream tests that pin a
  * template's wording on a generated skill compare through this, so they stay as
  * upstream wrote them (and merge cleanly on sync); the fork's identity itself
@@ -23,9 +23,6 @@ import { AUDIT_TEXT_REPLACEMENTS } from '../../src/core/templates/workflows/audi
  */
 export function withUpstreamIdentity(text: string): string {
   let result = text;
-  for (const [upstream, fork] of PRODUCT_TEXT_REPLACEMENTS) {
-    result = result.split(fork).join(upstream);
-  }
   for (const [upstream, fork] of LAYOUT_BY_LENGTH) {
     result = result.split(fork).join(upstream);
   }
@@ -66,11 +63,13 @@ export function releasedFixtureSkillName(name: string): string {
   return FORMER_BY_CURRENT.get(name) ?? name;
 }
 
+// The retired workflows' names too: their templates still translate.
+const SA_NAME_BY_WORKFLOW = { ...SKILL_NAME_BY_WORKFLOW, ...RETIRED_SKILL_NAME_BY_WORKFLOW };
 // Only OpenSpec's names a release installed (`tasks` has none). SpecAgile's
 // former `sa-verify` is not one: templates and the released fixtures never say it.
 const FORMER_BY_CURRENT = new Map(
-  (Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as WorkflowId[]).map(
-    (workflow) => [SKILL_NAME_BY_WORKFLOW[workflow], FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!] as const
+  (Object.keys(FORMER_SKILL_NAME_BY_WORKFLOW) as (WorkflowId | RetiredWorkflowId)[]).map(
+    (workflow) => [SA_NAME_BY_WORKFLOW[workflow], FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!] as const
   )
 );
 // The names templates are written with: the former ones, and the fork's

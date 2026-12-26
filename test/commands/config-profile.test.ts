@@ -65,7 +65,7 @@ describe('deriveProfileFromWorkflowSelection', () => {
 
   it('returns custom when selection is a superset of core workflows', async () => {
     const { deriveProfileFromWorkflowSelection } = await import('../../src/commands/config.js');
-    expect(deriveProfileFromWorkflowSelection(['propose', 'explore', 'specify', 'plan', 'tasks', 'apply', 'verify', 'update', 'sync', 'archive', 'new'])).toBe('custom');
+    expect(deriveProfileFromWorkflowSelection(['propose', 'explore', 'specify', 'plan', 'tasks', 'apply', 'verify', 'update', 'sync', 'archive', 'one-more'])).toBe('custom');
   });
 
   it('returns core when selection has exactly core workflows in different order', async () => {
@@ -140,6 +140,7 @@ describe('config profile interactive flow', () => {
 
   function addExtraNewWorkflowArtifacts(projectDir: string): void {
     // As 2.0 writes it: the shared copy and Claude's link to it.
+    // SpecAgile: the skill of a workflow it retired, so extra to every profile.
     const dirName = 'sa-new-change';
     const sharedDir = path.join(projectDir, '.agents', 'skills', dirName);
     fs.mkdirSync(sharedDir, { recursive: true });
@@ -236,10 +237,94 @@ describe('config profile interactive flow', () => {
       },
     });
     const proposeChoice = checkboxCall.choices.find((choice: { value: string }) => choice.value === 'propose');
-    const onboardChoice = checkboxCall.choices.find((choice: { value: string }) => choice.value === 'onboard');
     expect(proposeChoice.checked).toBe(true);
-    expect(onboardChoice.checked).toBe(false);
     expect(getGlobalConfig().workflows).toEqual(['propose', 'explore']);
+  });
+
+  // SpecAgile: a stored profile can still have the workflows the fork retired.
+  describe('with retired workflows in the stored profile', () => {
+    const store = async (workflows: string[], profile: 'core' | 'custom' = 'custom') => {
+      const { saveGlobalConfig, getGlobalConfigPath } = await import('../../src/core/global-config.js');
+      saveGlobalConfig({ featureFlags: {}, profile, delivery: 'both', workflows });
+      return getGlobalConfigPath();
+    };
+    const output = () => consoleLogSpy.mock.calls.flat().map(String).join('\n');
+
+    it('offers the ten workflows, and none of the retired ones', async () => {
+      const { RETIRED_WORKFLOWS } = await import('../../src/core/fork/retired-workflows.js');
+      const { select, checkbox } = await getPromptMocks();
+      await store(['explore', 'new', 'apply']);
+      select.mockResolvedValueOnce('workflows');
+      checkbox.mockResolvedValueOnce(['explore', 'apply']);
+
+      await runConfigCommand(['profile']);
+
+      const choices: Array<{ value: string; name: string; checked: boolean }> = checkbox.mock.calls[0][0].choices;
+      expect(choices).toHaveLength(10);
+      expect(choices.filter((choice) => (RETIRED_WORKFLOWS as readonly string[]).includes(choice.value))).toEqual([]);
+      expect(choices.map((choice) => choice.name).join('\n')).not.toMatch(/New change|Continue change|Fast-forward|Bulk archive|Onboard/);
+      expect(choices.filter((choice) => choice.checked).map((choice) => choice.value)).toEqual(['explore', 'apply']);
+    });
+
+    it('takes them out when the same selection is confirmed, and says so', async () => {
+      const { getGlobalConfig } = await import('../../src/core/global-config.js');
+      const { describeRetiredProfileWorkflows } = await import('../../src/core/fork/retired-workflows.js');
+      const { select, checkbox } = await getPromptMocks();
+      await store(['explore', 'new', 'apply']);
+      select.mockResolvedValueOnce('workflows');
+      checkbox.mockResolvedValueOnce(['explore', 'apply']);
+
+      await runConfigCommand(['profile']);
+
+      expect(getGlobalConfig().profile).toBe('custom');
+      expect(getGlobalConfig().workflows).toEqual(['explore', 'apply']);
+      expect(output()).toContain('workflows: removed new');
+      expect(output()).not.toContain('No config changes.');
+      // The next init or update has nothing to say about the profile.
+      expect(describeRetiredProfileWorkflows(getGlobalConfig().profile!, getGlobalConfig().workflows)).toBeUndefined();
+    });
+
+    it('saves the core profile when only retired ones were stored and the core set is confirmed', async () => {
+      const { getGlobalConfig } = await import('../../src/core/global-config.js');
+      const { CORE_WORKFLOWS } = await import('../../src/core/profiles.js');
+      const { select, checkbox } = await getPromptMocks();
+      await store(['new', 'continue']);
+      select.mockResolvedValueOnce('workflows');
+      checkbox.mockResolvedValueOnce([...CORE_WORKFLOWS]);
+
+      await runConfigCommand(['profile']);
+
+      expect(getGlobalConfig().profile).toBe('core');
+      expect(getGlobalConfig().workflows).toEqual([...CORE_WORKFLOWS]);
+      expect(output()).toContain('workflows: removed continue, new');
+    });
+
+    it('takes them out of the list stored under the core profile too', async () => {
+      const { getGlobalConfig } = await import('../../src/core/global-config.js');
+      const { CORE_WORKFLOWS } = await import('../../src/core/profiles.js');
+      const { select, checkbox } = await getPromptMocks();
+      await store(['propose', 'onboard'], 'core');
+      select.mockResolvedValueOnce('workflows');
+      checkbox.mockResolvedValueOnce([...CORE_WORKFLOWS]);
+
+      await runConfigCommand(['profile']);
+
+      expect(getGlobalConfig().profile).toBe('core');
+      expect(getGlobalConfig().workflows).toEqual([...CORE_WORKFLOWS]);
+    });
+
+    it('changes nothing when the current settings are kept', async () => {
+      const { select, checkbox } = await getPromptMocks();
+      const configPath = await store(['explore', 'new', 'apply']);
+      const before = fs.readFileSync(configPath, 'utf-8');
+      select.mockResolvedValueOnce('keep');
+
+      await runConfigCommand(['profile']);
+
+      expect(checkbox).not.toHaveBeenCalled();
+      expect(fs.readFileSync(configPath, 'utf-8')).toBe(before);
+      expect(output()).toContain('No config changes.');
+    });
   });
 
   it('workflow picker should use friendly names with descriptions', async () => {

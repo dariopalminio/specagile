@@ -40,8 +40,6 @@ const ONBOARDING_COMMANDS: readonly OnboardingCommand[] = [
   { workflow: 'specify', command: '/opsx:specify', skill: SKILL_NAME_BY_WORKFLOW.specify, description: 'Specify a change' },
   { workflow: 'plan', command: '/opsx:plan', skill: SKILL_NAME_BY_WORKFLOW.plan, description: 'Design a change' },
   { workflow: 'tasks', command: '/opsx:tasks', skill: SKILL_NAME_BY_WORKFLOW.tasks, description: 'Write the tasks' },
-  { workflow: 'new', command: '/opsx:new', skill: SKILL_NAME_BY_WORKFLOW.new, description: 'Scaffold a change' },
-  { workflow: 'continue', command: '/opsx:continue', skill: SKILL_NAME_BY_WORKFLOW.continue, description: 'Next artifact' },
   { workflow: 'apply', command: '/opsx:apply', skill: SKILL_NAME_BY_WORKFLOW.apply, description: 'Implement tasks' },
 ];
 
@@ -62,8 +60,8 @@ export function getOnboardingCommands(
  *
  * Setup output otherwise never names the workflows that exist but were not
  * installed, so a user on the default profile has no way to learn that
- * `/opsx:ff` and friends are one command away. The docs say it; nobody reads
- * the docs before typing a command that isn't there.
+ * the others are one command away. The docs say it; nobody reads the docs
+ * before typing a command that isn't there.
  */
 export function formatOptionalWorkflowsNote(
   installedWorkflows: readonly string[]

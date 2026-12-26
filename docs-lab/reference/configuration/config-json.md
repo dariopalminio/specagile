@@ -22,7 +22,7 @@ These are SpecAgile's own settings: OpenSpec's config, in its `openspec` folder,
 
 ### profile
 
-Which workflow set `specagile init` installs. Defaults to `core`: propose, explore, apply, update, sync, and archive. Setting `custom` installs exactly the `workflows` list instead.
+Which workflow set `specagile init` installs. Defaults to `core`, which has all ten workflows. Setting `custom` installs the `workflows` list instead.
 
 ### delivery
 
@@ -30,7 +30,7 @@ Retired in OpenSpec 2.0, which installs skills only. The value is still accepted
 
 ### workflows
 
-The workflows a `custom` profile installs; ignored when the profile is `core`. Valid ids: `propose`, `explore`, `new`, `continue`, `apply`, `update`, `ff`, `sync`, `archive`, `bulk-archive`, `verify`, `onboard`.
+The workflows a `custom` profile installs; ignored when the profile is `core`. Valid ids: `propose`, `explore`, `specify`, `plan`, `tasks`, `apply`, `verify`, `update`, `sync`, `archive`. A list from SpecAgile 8 or earlier can also have `new`, `continue`, `ff`, `bulk-archive` or `onboard`: they are ignored, with a note ([Retired workflows](../../customize/profiles.md#retired-workflows)).
 
 ### featureFlags
 

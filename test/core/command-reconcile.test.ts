@@ -11,7 +11,9 @@ import {
   CommandAdapterRegistry,
   generateCommands,
 } from '../../src/core/command-generation/index.js';
-import { ALL_WORKFLOWS, CORE_WORKFLOWS } from '../../src/core/profiles.js';
+import { CORE_WORKFLOWS } from '../../src/core/profiles.js';
+import { COMMAND_IDS } from '../../src/core/shared/tool-detection.js';
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
 
 const WORKFLOWS = ['propose', 'apply', 'archive'] as const;
 
@@ -128,12 +130,49 @@ describe('reconcileCommandFiles', () => {
   it('removes a file left over from a wider profile than the one in use', async () => {
     // Written when every workflow was installed, reconciled against a narrower
     // set: still our generated output, so it must not be reported as an edit.
-    const written = await writeGeneratedCommands(projectPath, 'claude', ALL_WORKFLOWS);
+    const written = await writeGeneratedCommands(projectPath, 'claude', COMMAND_IDS);
 
     const result = await reconcileCommandFiles(projectPath, 'claude', ['propose']);
 
     expect(result.kept).toEqual([]);
     expect(result.removed.sort()).toEqual([...written].sort());
+  });
+
+  // SpecAgile: OpenSpec 1.x wrote commands for the workflows the fork retired
+  // too, and they still go, though no skill takes their place.
+  describe('the commands of the retired workflows, with the core profile', () => {
+    it.each([
+      ['LF', (text: string) => text],
+      ['CRLF, as a Windows checkout has them', (text: string) => text.replace(/\n/g, '\r\n')],
+    ])('removes the unedited ones (%s)', async (_label, checkedOut) => {
+      const written = await writeGeneratedCommands(projectPath, 'claude', RETIRED_WORKFLOWS);
+      expect(written.map((cmdPath) => path.basename(cmdPath)).sort()).toEqual([
+        'bulk-archive.md', 'continue.md', 'ff.md', 'new.md', 'onboard.md',
+      ]);
+      for (const cmdPath of written) {
+        const full = path.join(projectPath, cmdPath);
+        await fs.writeFile(full, checkedOut(await fs.readFile(full, 'utf-8')));
+      }
+
+      const result = await reconcileCommandFiles(projectPath, 'claude', CORE_WORKFLOWS);
+
+      expect(result.removed.sort()).toEqual([...written].sort());
+      expect(result.kept).toEqual([]);
+      expect(result.unchecked).toEqual([]);
+    });
+
+    it('keeps and reports an edited one, and still removes the rest', async () => {
+      const written = await writeGeneratedCommands(projectPath, 'claude', RETIRED_WORKFLOWS);
+      const edited = path.join('.claude', 'commands', 'opsx', 'ff.md');
+      const text = `${await fs.readFile(path.join(projectPath, edited), 'utf-8')}\nOur own step.\n`;
+      await fs.writeFile(path.join(projectPath, edited), text);
+
+      const result = await reconcileCommandFiles(projectPath, 'claude', CORE_WORKFLOWS);
+
+      expect(result.kept).toEqual([edited]);
+      expect(result.removed.sort()).toEqual(written.filter((cmdPath) => cmdPath !== edited).sort());
+      expect(await fs.readFile(path.join(projectPath, edited), 'utf-8')).toBe(text);
+    });
   });
 
   it('leaves a user file at the command path of a workflow that never had a command', async () => {

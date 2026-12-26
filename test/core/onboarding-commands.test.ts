@@ -5,6 +5,7 @@ import {
   getOnboardingCommands,
 } from '../../src/core/onboarding-commands.js';
 import { ALL_WORKFLOWS, CORE_WORKFLOWS } from '../../src/core/profiles.js';
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
 
 describe('getOnboardingCommands', () => {
   it('omits commands the profile does not install', () => {
@@ -29,8 +30,6 @@ describe('getOnboardingCommands', () => {
       '/opsx:specify',
       '/opsx:plan',
       '/opsx:tasks',
-      '/opsx:new',
-      '/opsx:continue',
       '/opsx:apply',
     ]);
   });
@@ -45,16 +44,20 @@ describe('getOnboardingCommands', () => {
     expect(byWorkflow.get('tasks')).toBe('Write the tasks');
   });
 
-  it('includes expanded commands when a custom profile installs them', () => {
-    const commands = getOnboardingCommands(['new', 'continue', 'apply']).map((c) => c.command);
+  it('shows only the stages a custom profile installs', () => {
+    const commands = getOnboardingCommands(['specify', 'plan', 'apply']).map((c) => c.command);
 
-    expect(commands).toEqual(['/opsx:new', '/opsx:continue', '/opsx:apply']);
+    expect(commands).toEqual(['/opsx:specify', '/opsx:plan', '/opsx:apply']);
+  });
+
+  it('never hints at a retired workflow', () => {
+    expect(getOnboardingCommands(RETIRED_WORKFLOWS)).toEqual([]);
   });
 
   it('returns lifecycle order regardless of the order workflows are given', () => {
-    const commands = getOnboardingCommands(['apply', 'continue', 'propose']).map((c) => c.command);
+    const commands = getOnboardingCommands(['apply', 'plan', 'propose']).map((c) => c.command);
 
-    expect(commands).toEqual(['/opsx:propose', '/opsx:continue', '/opsx:apply']);
+    expect(commands).toEqual(['/opsx:propose', '/opsx:plan', '/opsx:apply']);
   });
 
   it('returns nothing when no onboarding workflow is installed', () => {
@@ -74,12 +77,15 @@ describe('getOnboardingCommands', () => {
 });
 
 describe('formatOptionalWorkflowsNote', () => {
-  it('names every workflow the core profile leaves out', () => {
-    const note = formatOptionalWorkflowsNote(CORE_WORKFLOWS);
+  it('says nothing for the core profile, which has every workflow', () => {
+    expect(formatOptionalWorkflowsNote(CORE_WORKFLOWS)).toBeNull();
+  });
 
-    expect(note).not.toBeNull();
+  it('names every workflow a custom profile leaves out', () => {
+    const note = formatOptionalWorkflowsNote(['propose', 'explore', 'apply', 'sync', 'archive']);
+
     expect(note?.[0]).toBe(
-      'Note: 5 more workflows are available (new, continue, ff, bulk-archive, onboard).'
+      'Note: 5 more workflows are available (specify, plan, tasks, update, verify).'
     );
     expect(note?.[1]).toBe(
       'Add them with `specagile config profile`.'
@@ -88,20 +94,20 @@ describe('formatOptionalWorkflowsNote', () => {
 
   it('lists the missing workflows in declaration order, not the order given', () => {
     const installed = ALL_WORKFLOWS.filter(
-      (workflow) => workflow !== 'new' && workflow !== 'verify'
+      (workflow) => workflow !== 'plan' && workflow !== 'verify'
     );
 
     const note = formatOptionalWorkflowsNote([...installed].reverse());
 
-    expect(note?.[0]).toBe('Note: 2 more workflows are available (new, verify).');
+    expect(note?.[0]).toBe('Note: 2 more workflows are available (plan, verify).');
   });
 
   it('reads as a singular sentence when exactly one workflow is missing', () => {
     const note = formatOptionalWorkflowsNote(
-      ALL_WORKFLOWS.filter((workflow) => workflow !== 'onboard')
+      ALL_WORKFLOWS.filter((workflow) => workflow !== 'verify')
     );
 
-    expect(note?.[0]).toBe('Note: 1 more workflow is available (onboard).');
+    expect(note?.[0]).toBe('Note: 1 more workflow is available (verify).');
     expect(note?.[1]).toBe(
       'Add it with `specagile config profile`.'
     );

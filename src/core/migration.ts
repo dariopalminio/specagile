@@ -12,7 +12,8 @@ import { WORKFLOW_TO_SKILL_DIR } from './profile-sync-drift.js';
 import { COMMAND_IDS } from './shared/tool-detection.js';
 import { ALL_WORKFLOWS, CORE_WORKFLOWS, SKILL_WORKFLOWS } from './profiles.js';
 import { getSkillReferenceTransformer } from '../utils/command-references.js';
-import { applyForkIdentity, formerSkillNames } from './fork/identity.js';
+import { RETIRED_SKILL_NAME_BY_WORKFLOW, applyForkIdentity, formerSkillNames } from './fork/identity.js';
+import { RETIRED_WORKFLOWS } from './fork/retired-workflows.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import { isToolListed } from './shared-skill-target.js';
 import { DISK_VIEW, type FileView } from './file-view.js';
@@ -301,9 +302,11 @@ function migrateSkillDirs(
   // under its own name (src/core/fork/former-skills.ts then retires it from the
   // current root); after generation it is judged against the current skill
   // with the fork's identity applied, and dropped or kept, never moved.
-  // Every skill folder, the router's included, so none is left behind.
-  const candidates = SKILL_WORKFLOWS.flatMap((workflowId) => {
-    const current = WORKFLOW_TO_SKILL_DIR[workflowId];
+  // Every skill folder, the router's and the retired workflows' included, so
+  // none is left behind: a retired one is then removed from the current root.
+  const skillDirs = { ...WORKFLOW_TO_SKILL_DIR, ...RETIRED_SKILL_NAME_BY_WORKFLOW };
+  const candidates = [...SKILL_WORKFLOWS, ...RETIRED_WORKFLOWS].flatMap((workflowId) => {
+    const current = skillDirs[workflowId];
     return [
       { dirName: current, destinationName: current, formerName: false },
       ...formerSkillNames(workflowId).map((former) => ({

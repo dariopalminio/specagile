@@ -7,7 +7,15 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { currentGeneratablePaths, findStaleReleasedFiles } from '../../src/core/released-output-sweep.js';
 import { LEGACY_TOOL_ROOTS } from '../../src/core/migration.js';
-import { CURRENT_SKILL_NAMES, FORMER_SKILL_NAMES, SKILL_NAME_BY_WORKFLOW } from '../../src/core/fork/identity.js';
+import {
+  CURRENT_SKILL_NAMES,
+  FORMER_SKILL_NAMES,
+  FORMER_SKILL_NAME_BY_WORKFLOW,
+  RETIRED_SKILL_NAMES,
+  SKILL_NAME_BY_WORKFLOW,
+} from '../../src/core/fork/identity.js';
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
+import { COMMAND_IDS } from '../../src/core/shared/tool-detection.js';
 import { globalConfigFile } from '../helpers/global-folders.js';
 
 /**
@@ -360,6 +368,44 @@ describe.skipIf(!enabled)('upgrading projects from released versions', () => {
     expect(result.output).not.toMatch(/Kept \d+ command files?/);
     const commands = listFiles(box.project).filter((rel) => /(^|\/)opsx[-/:][^/]+$/.test(rel));
     expect(commands).toEqual([]);
+  }, 600_000);
+
+  // SpecAgile retired five of OpenSpec's workflows
+  // (src/core/fork/retired-workflows.ts): what a release installed for them
+  // goes, and nothing takes its place, also when the profile still has them.
+  it.each([
+    ['1.16.0', { delivery: 'both' }],
+    // 2.4.1 installs for the machine unless the config says otherwise.
+    ['2.4.1', { skillsScope: 'project' }],
+  ])('leaves no skill or command of a retired workflow from a %s project with every workflow', async (version, extra) => {
+    const profile = { profile: 'custom', workflows: [...COMMAND_IDS], ...extra };
+    const box = await initWith(version, `retired-${version}`, 'claude,cursor,codex', profile);
+    await chooseInSpecAgile(box.home, profile);
+    const retiredOutput = () =>
+      [...listFiles(box.project), ...listLinks(box.project)].filter((rel) =>
+        RETIRED_WORKFLOWS.some(
+          (workflow) =>
+            rel.split('/').includes(FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!) ||
+            new RegExp(`(^|/)opsx[-/]${workflow}\\.[^/]+$`).test(rel)
+        )
+      );
+    // The release did install all five.
+    for (const workflow of RETIRED_WORKFLOWS) {
+      expect(retiredOutput().join('\n'), workflow).toContain(FORMER_SKILL_NAME_BY_WORKFLOW[workflow]!);
+    }
+
+    const result = run(currentBin, ['update'], box);
+    expect(result.status, result.output).toBe(0);
+    expect(retiredOutput()).toEqual([]);
+    const folders = [...listFiles(box.project), ...listLinks(box.project)].flatMap((rel) => rel.split('/'));
+    expect(RETIRED_SKILL_NAMES.filter((name) => folders.includes(name))).toEqual([]);
+    expect(existsSync(path.join(box.project, '.agents', 'skills', SKILL_NAME_BY_WORKFLOW.propose, 'SKILL.md'))).toBe(true);
+    expect(result.output).toContain('5 workflows that no longer exist in SpecAgile');
+    expect(result.output).not.toMatch(/Kept \d+ (command files?|skills?)/);
+
+    const before = snapshot(box.project);
+    expect(run(currentBin, ['update'], box).output).toContain('up to date');
+    expect(snapshot(box.project)).toEqual(before);
   }, 600_000);
 
   // A folder inside a tool folder can be a link to somewhere else (shared

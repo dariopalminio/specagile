@@ -11,7 +11,7 @@ import { isToolListed } from './shared-skill-target.js';
 import { ownSkillFolderNeedsWork } from './shared/shared-skill-install.js';
 import { FileSystemUtils } from '../utils/file-system.js';
 import { DISK_VIEW, type FileView } from './file-view.js';
-import { SKILL_NAME_BY_WORKFLOW } from './fork/identity.js';
+import { RETIRED_SKILL_NAMES, SKILL_NAME_BY_WORKFLOW } from './fork/identity.js';
 import { isRedundantLegacyCopy } from './shared/skill-content-equivalence.js';
 import {
   resolveToolSkillsDir,
@@ -124,6 +124,10 @@ export function hasToolProfileOrDeliveryDrift(
     const dirName = WORKFLOW_TO_SKILL_DIR[workflow];
     const skillDir = path.join(skillsDir, dirName);
     if (!view.exists(path.join(skillDir, 'SKILL.md'))) continue;
+    return true;
+  }
+  // SpecAgile: no profile asks for a retired workflow, so its skill always goes.
+  if (RETIRED_SKILL_NAMES.some((dirName) => view.exists(path.join(skillsDir, dirName, 'SKILL.md')))) {
     return true;
   }
 

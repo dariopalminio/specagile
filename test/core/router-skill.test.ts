@@ -4,6 +4,12 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import os from 'os';
 import path from 'path';
 import { skillFolderHash } from '../../src/core/skill-installer.js';
+import { CURRENT_SKILL_NAMES, RETIRED_SKILL_NAMES } from '../../src/core/fork/identity.js';
+import { RETIRED_WORKFLOWS } from '../../src/core/fork/retired-workflows.js';
+import {
+  ROUTER_TEXT_REPLACEMENTS,
+  getSpecAgileRouterSkillTemplate,
+} from '../../src/core/templates/skill-templates.js';
 import { cliProjectRoot, runCLI } from '../helpers/run-cli.js';
 
 // The router skill and its references/ files, installed and refreshed by the
@@ -95,6 +101,28 @@ describe('the router skill and its references', { timeout: 60_000 }, () => {
     expect(filesIn(path.join(cliProjectRoot, 'skills', ROUTER))).toEqual(ROUTER_FILES);
     const skill = published('SKILL.md');
     for (const reference of REFERENCES) expect(skill).toContain(`\`${reference}\``);
+  });
+
+  // SpecAgile: the fork's own rows, and none for the workflows it retired.
+  it('leads to each skill SpecAgile installs, and to no retired one', () => {
+    const rows = published('SKILL.md').split('\n').filter((line) => /^\|.*\| `[^`]+` \|$/.test(line));
+    const skills = rows.map((row) => row.match(/`([^`]+)` \|$/)![1]);
+
+    expect(skills.sort()).toEqual(CURRENT_SKILL_NAMES.filter((name) => name !== ROUTER).sort());
+    for (const file of ROUTER_FILES) {
+      for (const name of RETIRED_SKILL_NAMES) expect(published(file), `${file}: ${name}`).not.toContain(name);
+    }
+    const { instructions } = getSpecAgileRouterSkillTemplate();
+    for (const workflow of RETIRED_WORKFLOWS) expect(instructions).not.toContain(`\`/opsx:${workflow}\``);
+  });
+
+  it('fails to generate, showing the text, when upstream rewords the row of a retired workflow', () => {
+    const row = '| take a guided first run through OpenSpec | `/opsx:onboard` |\n';
+    expect(ROUTER_TEXT_REPLACEMENTS).toContainEqual([row, '']);
+    const reworded = '| take a tour of OpenSpec | `/opsx:onboard` |\n';
+    const table = ROUTER_TEXT_REPLACEMENTS.map(([upstream, fork]) => [upstream === row ? reworded : upstream, fork] as const);
+
+    expect(() => getSpecAgileRouterSkillTemplate(table)).toThrow(/no longer contains "\| take a tour of OpenSpec/);
   });
 
   describe('in a project', () => {

@@ -18,6 +18,11 @@ import {
   migrateFormerSkills,
   type FormerSkillMigrationResult,
 } from './fork/former-skills.js';
+import {
+  describeRetiredProfileWorkflows,
+  describeRetiredSkills,
+  splitRetiredSkills,
+} from './fork/retired-workflows.js';
 import { AI_TOOLS } from './config.js';
 import { RELATIVE_CONFIG_FILE, detectFormerLayout, getToolDir } from './fork/layout.js';
 import {
@@ -175,6 +180,10 @@ export class UpdateCommand {
   /** The workflows the project update settled on, for the global refresh that follows it. */
   private settledWorkflows: readonly string[] | undefined;
   private globalPlan?: UpdatePlan['globalSkills'];
+  /** SpecAgile: the retired workflows' skills this run took out of the project. */
+  private readonly removedRetiredSkills = new Set<string>();
+  /** SpecAgile: whether this run already said the profile has retired workflows. */
+  private retiredWorkflowsReported = false;
   private ops: UpdateFileOps = realFileOps;
 
   constructor(options: UpdateCommandOptions = {}) {
@@ -250,6 +259,8 @@ export class UpdateCommand {
     if (!this.dryRun) rememberProject(resolvedProjectPath);
     this.settledWorkflows = undefined;
     this.layoutMigrationRan = false;
+    this.removedRetiredSkills.clear();
+    this.retiredWorkflowsReported = false;
     this.globalPlan = undefined;
     this.asks = false;
 
@@ -393,6 +404,10 @@ export class UpdateCommand {
         dryRun: this.dryRun,
       });
       if (this.dryRun) {
+        if (!preview) {
+          this.recorder ??= new UpdatePlanRecorder(planRoot);
+          this.reportRetiredWorkflows();
+        }
         if (result.unchanged) return;
         const needsApproval = !this.force && result.changes.some(file => file.edit !== 'clean');
         const write = preview || needsApproval ? 'possible' : 'definite';
@@ -419,6 +434,7 @@ export class UpdateCommand {
       // A profile with no workflows has its own line above.
       const removed = result.skills.length ? describeRemovedSkills(result.removedSkills) : undefined;
       if (removed) this.log(chalk.yellow(removed));
+      this.reportRetiredWorkflows();
     } catch (error) {
       const message = `Could not update the skills for this machine: ${describeSkillsError(error)}`;
       // A plan reports what would fail; it does not fail itself.
@@ -610,6 +626,7 @@ export class UpdateCommand {
       for (const line of formatFormerSkillMigration(formerSkills, { reportKept: false })) {
         this.log(chalk.dim(line));
       }
+      this.reportRemovedRetiredSkills();
       await this.removeEarlierReleaseLeftovers(
         resolvedProjectPath,
         [],
@@ -773,6 +790,7 @@ export class UpdateCommand {
     if (removedDeselectedSkillCount > 0) {
       this.log(chalk.dim(`Removed: ${removedDeselectedSkillCount} skill directories (deselected workflows)`));
     }
+    this.reportRemovedRetiredSkills();
 
     // 12. Show onboarding message for newly configured tools from legacy upgrade.
     // Each tool gets its documented skill invocation, and disagreements fall
@@ -853,6 +871,7 @@ export class UpdateCommand {
     const empty: SharedSkillInstallResult = {
       writtenSkillCount: 0,
       removedSkillCount: 0,
+      removedSkills: [],
       toolFailures: new Map(),
     };
     if (!toolOptions(toolsToRefresh).some(usesSharedSkills)) return empty;
@@ -866,7 +885,11 @@ export class UpdateCommand {
         view: this.view,
         writesToDisk: !this.dryRun,
       });
-      return result;
+      // SpecAgile: the summary names the retired workflows' skills, so its
+      // count of the deselected ones leaves them out.
+      const { retired, other } = splitRetiredSkills(result.removedSkills);
+      for (const name of retired) this.removedRetiredSkills.add(name);
+      return { ...result, removedSkillCount: other.length };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       // Each tool sharing the folder fails with this; the plan lists those
@@ -1295,6 +1318,30 @@ export class UpdateCommand {
   }
 
   /**
+   * SpecAgile: names the retired workflows' skills this run took out of the
+   * project, which no profile can bring back.
+   */
+  private reportRemovedRetiredSkills(): void {
+    const removed = describeRetiredSkills([...this.removedRetiredSkills]);
+    if (removed) this.log(chalk.yellow(removed));
+  }
+
+  /**
+   * SpecAgile: says, once per run, which workflows of the stored profile no
+   * longer exist and what to use instead. The profile is left as it is; a dry
+   * run notes it in the plan.
+   */
+  private reportRetiredWorkflows(): void {
+    if (this.retiredWorkflowsReported) return;
+    this.retiredWorkflowsReported = true;
+    const { profile, workflows } = getGlobalConfig();
+    const message = describeRetiredProfileWorkflows(profile ?? 'core', workflows);
+    if (!message) return;
+    this.log(chalk.yellow(`Note: ${message}`));
+    this.recorder?.addNote('retired-workflows', message);
+  }
+
+  /**
    * Prints the profile notes, in order, with one pointer at
    * `openspec config profile` rather than three.
    *
@@ -1307,6 +1354,7 @@ export class UpdateCommand {
     desiredWorkflows: readonly string[] | undefined,
     profile: Profile
   ): void {
+    this.reportRetiredWorkflows();
     const printedExtraNote = this.displayExtraWorkflowsNote(
       projectPath,
       configuredTools,

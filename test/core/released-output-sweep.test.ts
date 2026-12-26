@@ -12,6 +12,7 @@ import {
 import { RELEASED_GENERATED_PATHS } from '../../src/core/shared/released-generated-fingerprints.js';
 import { CommandAdapterRegistry } from '../../src/core/command-generation/index.js';
 import { COMMAND_IDS } from '../../src/core/shared/tool-detection.js';
+import { RETIRED_SKILL_NAMES } from '../../src/core/fork/identity.js';
 import {
   detectLegacyArtifacts,
   legacyCleanupDeletesOnlyReleasedOutput,
@@ -214,6 +215,16 @@ describe('stale released output', () => {
     expect(unknown).toEqual([]);
   });
 
+  // SpecAgile: the install removes these by name, so the sweep never takes them
+  // for leftovers of another release.
+  it('counts the skills of the retired workflows among the managed paths', () => {
+    const current = currentGeneratablePaths();
+    for (const name of RETIRED_SKILL_NAMES) {
+      expect(current, name).toContain(`.agents/skills/${name}/SKILL.md`);
+      expect(current, name).toContain(`.claude/skills/${name}`);
+    }
+  });
+
   it('prunes only the folders its removals emptied', async () => {
     await write(STALE, 'x');
     await write('.codex/config.toml', 'mine');
@@ -230,8 +241,8 @@ describe('stale released output', () => {
     await fs.writeFile(
       globalConfigFile(xdg),
       JSON.stringify({ profile: 'custom', delivery: 'both', workflows: [
-        'propose', 'explore', 'new', 'continue', 'apply', 'update',
-        'ff', 'sync', 'archive', 'bulk-archive', 'verify', 'onboard',
+        'propose', 'explore', 'specify', 'plan', 'tasks', 'apply', 'update',
+        'sync', 'archive', 'verify',
       ] })
     );
     const result = await runCLI(['init', '--tools', 'all'], {

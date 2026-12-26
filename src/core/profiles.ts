@@ -6,6 +6,7 @@
  */
 
 import type { Profile } from './global-config.js';
+import { withoutRetiredWorkflows } from './fork/retired-workflows.js';
 
 /**
  * Core workflows included in the 'core' profile.
@@ -29,7 +30,10 @@ export const CORE_WORKFLOWS = [
  *
  * `specify`, `plan` and `tasks` are SpecAgile's own (see FORK.md). They ship
  * as skills only and never had a command file, so they are absent from
- * COMMAND_IDS.
+ * COMMAND_IDS. Upstream's `new`, `continue`, `ff`, `bulk-archive` and `onboard`
+ * are left out on purpose: SpecAgile retired them (see
+ * src/core/fork/retired-workflows.ts and "Workflows removed by this fork" in
+ * FORK.md).
  */
 export const ALL_WORKFLOWS = [
   'propose',
@@ -37,16 +41,11 @@ export const ALL_WORKFLOWS = [
   'specify',
   'plan',
   'tasks',
-  'new',
-  'continue',
   'apply',
   'update',
-  'ff',
   'sync',
   'archive',
-  'bulk-archive',
   'verify',
-  'onboard',
 ] as const;
 
 export type WorkflowId = (typeof ALL_WORKFLOWS)[number];
@@ -76,16 +75,19 @@ export function withRouter(workflows: readonly string[]): readonly string[] {
  *
  * - 'core' profile always returns CORE_WORKFLOWS
  * - 'custom' profile returns the provided customWorkflows and required dependencies
+ *
+ * SpecAgile: a custom profile's retired workflows are left out, and one that had
+ * nothing else gets CORE_WORKFLOWS. An empty profile still installs nothing: that
+ * one is the user's choice.
  */
 export function getProfileWorkflows(
   profile: Profile,
   customWorkflows?: string[]
 ): readonly string[] {
   if (profile === 'custom') {
-    const workflows = customWorkflows ?? [];
-    const syncDependentIndex = workflows.findIndex(
-      (workflow) => workflow === 'archive' || workflow === 'bulk-archive'
-    );
+    const workflows = withoutRetiredWorkflows(customWorkflows ?? []);
+    if (customWorkflows?.length && workflows.length === 0) return CORE_WORKFLOWS;
+    const syncDependentIndex = workflows.indexOf('archive');
 
     if (syncDependentIndex !== -1 && !workflows.includes('sync')) {
       return [
