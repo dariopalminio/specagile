@@ -7,7 +7,7 @@ Define los nombres `sa-*` de los skills que instala SpecAgile, cómo el contenid
 ## Requirements
 
 ### Requirement: Los skills se instalan con nombres `sa-*`
-SpecAgile SHALL instalar cada workflow como un skill con el nombre de esta tabla, tanto en la carpeta como en el campo `name` del `SKILL.md`: explore→`sa-explore`, propose→`sa-propose`, specify→`sa-specify`, plan→`sa-plan`, tasks→`sa-tasks`, apply→`sa-implement`, verify→`sa-audit`, archive→`sa-archive`, new→`sa-new-change`, continue→`sa-continue-change`, ff→`sa-ff-change`, bulk-archive→`sa-bulk-archive-change`, onboard→`sa-onboard`, update→`sa-update-change`, sync→`sa-sync-specs`.
+SpecAgile SHALL instalar cada workflow como un skill con el nombre de esta tabla, tanto en la carpeta como en el campo `name` del `SKILL.md`: explore→`sa-explore`, propose→`sa-propose`, specify→`sa-specify`, plan→`sa-plan`, tasks→`sa-tasks`, apply→`sa-implement`, verify→`sa-audit`, archive→`sa-archive`, update→`sa-update-change`, sync→`sa-sync-specs`.
 
 #### Scenario: Instalar el perfil core para Claude Code
 - **WHEN** el usuario ejecuta `specagile init --tools claude` en un proyecto nuevo con el perfil `core`
@@ -58,7 +58,7 @@ Cuando un skill generado remite a otro workflow, SHALL nombrar el skill `sa-*` e
 - **THEN** la remisión es `sa-sync-specs`
 
 ### Requirement: Las frases de activación usan `specagile`
-La descripción de cada skill SHALL nombrar la frase de activación `specagile <verbo>` de su workflow y SHALL no nombrar frases `openspec <verbo>`. Los verbos son: explore, propose, specify, plan, tasks, implement, audit, archive, new change, continue, ff, bulk-archive, onboard, update change y sync.
+La descripción de cada skill SHALL nombrar la frase de activación `specagile <verbo>` de su workflow y SHALL no nombrar frases `openspec <verbo>`. Los verbos son: explore, propose, specify, plan, tasks, implement, audit, archive, update change y sync.
 
 #### Scenario: Activar implement por frase
 - **WHEN** se genera `sa-implement/SKILL.md`
@@ -89,7 +89,12 @@ Las sugerencias que muestra `specagile init` al terminar SHALL nombrar los skill
 - **THEN** la carpeta `skills/` contiene una carpeta `sa-*` por workflow, `sa-tasks` y `sa-audit` incluidas, y ninguna `openspec-*` ni `sa-verify`
 
 ### Requirement: Nombres anteriores en una lista explícita
-SpecAgile SHALL reconocer como nombres anteriores de OpenSpec solo los catorce de una lista fija, uno por workflow: `openspec-explore`, `openspec-propose`, `openspec-specify`, `openspec-plan`, `openspec-apply-change`, `openspec-verify-change`, `openspec-archive-change`, `openspec-new-change`, `openspec-continue-change`, `openspec-ff-change`, `openspec-bulk-archive-change`, `openspec-onboard`, `openspec-update-change` y `openspec-sync-specs`. El workflow `tasks` no tiene nombre anterior.
+SpecAgile SHALL reconocer como nombres anteriores de OpenSpec solo los catorce de una lista fija: `openspec-explore`, `openspec-propose`, `openspec-specify`, `openspec-plan`, `openspec-apply-change`, `openspec-verify-change`, `openspec-archive-change`, `openspec-new-change`, `openspec-continue-change`, `openspec-ff-change`, `openspec-bulk-archive-change`, `openspec-onboard`, `openspec-update-change` y `openspec-sync-specs`. El workflow `tasks` no tiene nombre anterior.
+
+#### Scenario: Los nombres de los workflows retirados siguen en la lista
+- **GIVEN** el proyecto tiene `.agents/skills/openspec-ff-change/SKILL.md`, escrito por OpenSpec, y SpecAgile ya no instala un skill que lo reemplace
+- **WHEN** el usuario ejecuta `specagile update`
+- **THEN** la CLI lo reconoce como un skill de OpenSpec: lo quita si no tiene cambios, o lo conserva y lo informa si el usuario lo editó
 
 #### Scenario: Un skill del usuario con prefijo parecido no se toca
 - **GIVEN** el proyecto tiene `.agents/skills/openspec-helpers/SKILL.md`, escrito por el usuario
@@ -124,9 +129,14 @@ Después de instalar los `sa-*`, `specagile init` y `specagile update` SHALL qui
 - **THEN** se quita esa copia y su carpeta vacía, y queda `.claude\skills\sa-propose\`
 
 #### Scenario: Skill de un workflow que el perfil ya no instala
-- **GIVEN** `.agents/skills/openspec-onboard/SKILL.md` sin editar y un perfil que no incluye `onboard`
+- **GIVEN** `.agents/skills/openspec-update-change/SKILL.md` sin editar y un perfil que no incluye `update`
 - **WHEN** el usuario ejecuta `specagile update`
-- **THEN** se quita `openspec-onboard` y no se instala `sa-onboard`
+- **THEN** se quita `openspec-update-change` y no se instala `sa-update-change`
+
+#### Scenario: Skill de OpenSpec de un workflow retirado
+- **GIVEN** `.agents/skills/openspec-onboard/SKILL.md` y `.agents/skills/openspec-new-change/SKILL.md` sin editar, como los instaló OpenSpec 2.4.1
+- **WHEN** el usuario ejecuta `specagile update`
+- **THEN** se quitan los dos, la salida los nombra y no se instala ningún skill en su lugar
 
 #### Scenario: Otros archivos del usuario en la carpeta
 - **GIVEN** `.agents/skills/openspec-explore/` contiene un `SKILL.md` sin editar y un archivo `notes.md` del usuario
@@ -224,6 +234,12 @@ Cuando `specagile init` o `specagile update` instalan o actualizan los skills gl
 - **WHEN** el usuario ejecuta `specagile update` y se actualizan los skills globales
 - **THEN** existe `~/.agents/skills/sa-audit/SKILL.md` y ya no existe `~/.agents/skills/sa-verify/`
 - **AND** tampoco queda `sa-verify` en la carpeta global de skills de cada herramienta configurada
+
+#### Scenario: `sa-verify` global que no se puede verificar
+- **GIVEN** `~/.agents/skills/sa-verify/SKILL.md` fue editado, o la CLI no tiene registro de haberlo instalado
+- **WHEN** se actualizan los skills globales
+- **THEN** la CLI pide confirmación antes de quitarlo, o sin terminal termina con error y menciona `--force`, como con cualquier otro skill global
+- **AND** la actualización no falla por no reconocer `sa-verify`
 
 #### Scenario: Skills globales en Windows
 - **GIVEN** en Windows existe `%USERPROFILE%\.agents\skills\sa-verify\SKILL.md`, instalado por SpecAgile 6.0.0
