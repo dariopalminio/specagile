@@ -29,7 +29,7 @@ Los tests se corren con `pnpm exec vitest run <rutas>` (`pnpm test -- --run <rut
 
 - [x] 5.1 Suite completa en Windows, comparada con la de la rama antes del change: ningún fallo nuevo fuera de los conocidos de la máquina. Registrar el resultado en "Verification record" de `FORK.md`.
 - [x] 5.2 Suite completa en Linux (Docker, usuario sin privilegios, checkout con LF).
-- [ ] 5.3 CI en verde en `windows-latest`, macOS y `ubuntu-latest`, con `test/fork/removed-commands-cli.test.ts`, que prueba los reemplazos desde una subcarpeta. Requiere que el mantenedor suba la rama.
+- [x] 5.3 CI en verde en `windows-latest`, macOS y `ubuntu-latest`, con `test/fork/removed-commands-cli.test.ts`, que prueba los reemplazos desde una subcarpeta. Requiere que el mantenedor suba la rama.
 - [x] 5.4 Prueba manual con `node bin/specagile.js` en un proyecto de prueba fuera del repositorio, desde la raíz y desde una subcarpeta: los siete comandos retirados, en texto y con `--json`, y el reemplazo que nombra cada uno. Comprobar también `new change`, `view`, `templates` y `workset list`. Cada salida coincide con los escenarios de `fork-command-set`.
 
 ## Workflow follow-up
