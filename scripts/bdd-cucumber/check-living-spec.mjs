@@ -89,19 +89,21 @@ function parseFeature(file) {
 function checkFeatureTags(feature) {
   const file = show(feature.file);
   const parts = relative(FEATURES_DIR, feature.file).slice(0, -'.feature'.length).split(sep);
-  if (parts.length !== 3 || !parts.every((part) => KEBAB_CASE.test(part))) {
-    fail('LSPEC-01', file + ': expected <domain>/<capability>/<feature>.feature in kebab-case');
+  const canonical = parts.length === 3 && parts.every((part) => KEBAB_CASE.test(part));
+  if (!canonical) {
+    fail('LSPEC-01', file + ': move to specs/features/<domain>/<capability>/<feature>.feature in kebab-case');
   }
   if (!feature.line) {
     fail('LSPEC-03', file + ': missing Feature:');
     return;
   }
+  if (!canonical) return;
   const [domain, capability] = parts;
   const where = file + ':' + feature.line;
-  if (capability && !feature.tags.includes('@' + capability)) {
+  if (!feature.tags.includes('@' + capability)) {
     fail('LSPEC-03', where + ': missing capability tag @' + capability);
   }
-  if (domain && !feature.tags.includes('@' + domain)) {
+  if (!feature.tags.includes('@' + domain)) {
     fail('LSPEC-04', where + ': missing domain tag @' + domain);
   }
 }

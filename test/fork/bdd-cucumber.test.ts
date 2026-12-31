@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -79,6 +79,30 @@ it('requires a kebab-case domain, capability and file', () => {
   expect(result.stderr).toContain('LSPEC-01');
   expect(result.stderr).toContain('shop/find.feature');
   expect(result.stderr).toContain('orders/Bad_name.feature');
+});
+
+it('requires moving a flat legacy feature before the whole tree passes', () => {
+  check();
+  const source = join(root, 'specs', 'features', 'checkout.feature');
+  write('specs/features/checkout.feature', `@sales @orders
+Feature: Checkout
+  Rule: Place an order
+    The shop MUST accept the order.
+    @api
+    Scenario: Submit the basket
+      Then the order is accepted
+`);
+  const result = runChecker();
+  expect(result.status).not.toBe(0);
+  expect(result.stderr).toContain('LSPEC-01');
+  expect(result.stderr).not.toContain('missing domain tag @checkout');
+
+  const destination = join(root, 'specs', 'features', 'sales', 'orders', 'checkout.feature');
+  mkdirSync(dirname(destination), { recursive: true });
+  renameSync(source, destination);
+  const migrated = runChecker();
+  expect(migrated.status, migrated.stderr).toBe(0);
+  expect(migrated.stdout).toContain('2 features');
 });
 
 it('matches both feature tags to the path', () => {

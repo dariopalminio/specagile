@@ -45,7 +45,7 @@ different suites. Each scenario has one verification level.
 
 ### Feature files and tags
 
-- [ ] **LSPEC-01** Keep at least one feature under `specs/features/`. Use the path above with each variable segment in kebab-case. Preserve established paths during migration and record any legacy exception.
+- [ ] **LSPEC-01** Keep at least one feature under `specs/features/`. Every feature must follow the path above with each variable segment in kebab-case. Keep existing canonical paths. Move legacy files to canonical paths before applying the delta.
 - [ ] **LSPEC-02** Keep all tracked living specifications in this tree. Suites read the canonical files directly or through a reproducible discovery step. Check the repository inventory for parallel copies.
 - [ ] **LSPEC-03** Tag each `Feature:` with its capability directory name, for example `@refunds` for `payments/refunds/issue-refund.feature`.
 - [ ] **LSPEC-04** Also tag the feature with its domain, such as `@payments`. Reserve level and run tags for their defined purposes.
@@ -55,7 +55,7 @@ different suites. Each scenario has one verification level.
 
 ### Requirements and permanent specifications
 
-- [ ] **LSPEC-37** Keep one permanent specification per capability. During migration, map all existing requirements and scenarios, including unchanged ones, to the feature. Verify equivalence before removing the former main spec. Before archive, check for a remaining `specs/<path>/spec.md` for each affected capability.
+- [ ] **LSPEC-37** Keep one permanent specification per capability. In the change's `design.md`, map each legacy `spec.md` or noncanonical `.feature` path to its canonical feature path. Verify all requirements and scenarios, including unchanged ones, before removing the source. Update suite references and confirm discovery at the destination. Before archive, check both the original and canonical paths for leftover specifications.
 - [ ] **LSPEC-38** Give each requirement a named `Rule:` with a normative description containing `MUST` and at least one scenario. When updating a legacy file, move the scenarios of each touched requirement into its rule. Keep untouched standalone scenarios before the first rule.
 - [ ] **LSPEC-39** Use at most one verification-level tag per scenario. An untagged level selects E2E.
 - [ ] **LSPEC-40** Give each `@api`, `@unit` and `@build` scenario a unique title across those levels. Match it to an active test with the same title in the appropriate suite. For parameterised cases, retain the scenario title in the mapping and account for every example row. Verify execution and outcome in the suite report.
