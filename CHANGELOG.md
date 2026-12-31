@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 9.1.0
+
 ### Minor Changes
 
 - **A preset for teams that work with BDD.** With `bdd-cucumber`, your `.feature` files are the only permanent specification, for every capability, including an API with no user interface. Link it with `specagile preset add bdd-cucumber https://github.com/dariopalminio/specagile`, or from a local copy of the repository. A project that doesn't link it works as before, and so do the changes already in progress in one that does.
