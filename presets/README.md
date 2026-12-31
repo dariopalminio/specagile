@@ -1,10 +1,9 @@
 # Especificación viva con BDD y Cucumber
 
 El preset [`bdd-cucumber`](bdd-cucumber.yaml) usa los archivos `.feature` de
-`specs/features/` como única fuente de verdad para las capacidades con interfaz
-de usuario. El `spec.md` de un cambio propone qué modificar. Antes de archivarlo,
-el agente comprueba que el `.feature` ya refleja el cambio. Las capacidades sin
-interfaz de usuario conservan su `spec.md` y se sincronizan como de costumbre.
+`specs/features/` como especificación permanente de todas las capacidades, incluidas
+las API sin interfaz gráfica. El `spec.md` de cada cambio contiene el delta temporal.
+Un mismo archivo puede reunir escenarios de navegador y de API.
 
 ## Instalar el preset
 
@@ -50,12 +49,12 @@ referencia como esta.
 
 > Antes de modificar `specs/features/`, consulta `docs/guardrails/bdd-cucumber-checklist.md`.
 
-La guía presupone un monorepo con suites E2E y comandos de pnpm. Adapta las
+Las reglas de navegador se aplican solo a las suites E2E. Adapta las
 rutas y los comandos a tu proyecto conservando los identificadores `LSPEC-xx`.
 
 ## Instalar la comprobación en el proyecto
 
-El preset pide al agente que ejecute la comprobación del proyecto si existe.
+El preset exige ejecutar la comprobación de la especificación viva antes de archivar.
 Para habilitarla, copia [check-living-spec.mjs](../scripts/bdd-cucumber/check-living-spec.mjs)
 a `tools/check-living-spec.mjs` en tu proyecto. Con la copia local del ejemplo,
 en PowerShell puedes hacerlo así.
@@ -63,11 +62,11 @@ en PowerShell puedes hacerlo así.
 ```powershell
 New-Item -ItemType Directory -Force tools
 Copy-Item ../specagile/scripts/bdd-cucumber/check-living-spec.mjs tools/check-living-spec.mjs
-node tools/check-living-spec.mjs
 ```
 
-El script solo requiere Node.js. Para que el agente encuentre el comando,
-añade esta entrada a `scripts` en el `package.json` del proyecto y menciónala
+La comprobación solo requiere Node.js y usa los módulos incluidos en él. Ejecuta
+`node tools/check-living-spec.mjs` desde la raíz del proyecto. Si tu proyecto usa
+`package.json`, puedes añadir el siguiente comando a `scripts` y mencionarlo
 en las instrucciones del proyecto.
 
 ```json
@@ -80,9 +79,11 @@ en las instrucciones del proyecto.
 
 Ejecuta `npm run check:living-spec` desde la raíz. También puedes pasar la
 raíz como argumento, por ejemplo `node tools/check-living-spec.mjs ../mi-app`.
-El comando `npm run check:living-spec` equivale al `pnpm lint:spec` de la guía
-si ambos ejecutan el mismo script. Este comprueba `LSPEC-07`, `LSPEC-37` a
-`LSPEC-40` y la parte de `LSPEC-05` que corresponde a `@unit` y `@build`.
+El script lee únicamente los `.feature` de `specs/features/` con palabras clave de
+Gherkin en inglés. Comprueba las rutas y etiquetas (`LSPEC-01`, `LSPEC-03` a
+`LSPEC-07`), las reglas y los niveles (`LSPEC-38` y `LSPEC-39`) y la unicidad de
+los títulos de `@api`, `@unit` y `@build` (`LSPEC-40`). La selección de `@smoke`
+es estática. Confirma el descubrimiento y la ejecución en cada suite.
 Para las demás reglas, consulta las secciones **How to run the validation**
 y **Semantic rules** del guardrail.
 
@@ -119,33 +120,77 @@ comportamiento en un escenario propio. Elige un único nivel por escenario.
 | Etiqueta de nivel | Cómo se verifica |
 | --- | --- |
 | Sin etiqueta de nivel | Cucumber ejecuta el flujo E2E visible para el usuario. |
+| `@api` | Una prueba de integración llama directamente a la API y comprueba su respuesta y efectos. |
 | `@unit` | Una prueba unitaria o de componente lleva el título exacto del escenario. |
 | `@build` | Una prueba del paquete compilado lleva el título exacto del escenario. |
 | `@manual` | Una persona registra el resultado. Sin evidencia queda pendiente. |
 
-Incluye el filtro `not @wip and not @manual and not @unit and not @build`
+Incluye el filtro `not @wip and not @manual and not @unit and not @build and not @api`
 en los perfiles y comandos de Cucumber (`LSPEC-12`). Según `LSPEC-05`, cada escenario
 E2E o manual debe llevar su propia etiqueta de ejecución (`@smoke`, `@sanity`
-o `@regression`). Omítela en los escenarios `@unit` y `@build`.
+o `@regression`). Omítela en los escenarios `@api`, `@unit` y `@build`.
+
+## Verificar una API sin navegador
+
+En `specs/features/ventas/pagos/consultar-pago.feature` puedes definir un contrato
+de API. Usa `@api` sobre el escenario. Cada archivo con flujos de navegador conserva
+al menos un E2E `@smoke`. Un archivo exclusivo de API necesita al menos una prueba
+de integración activa y puede ejecutarse sin instalar Cucumber.
+
+```gherkin
+@ventas @pagos
+Feature: Consulta de pagos
+
+  Rule: Informar de pagos inexistentes
+    La API MUST devolver 404 cuando el pago solicitado no existe.
+
+    @api
+    Scenario: Consultar un pago inexistente
+      Given el pago solicitado no existe
+      When se consulta el pago por su identificador
+      Then la respuesta tiene estado 404
+```
+
+Crea una prueba con el título exacto en la suite de integración del proyecto.
+El siguiente ejemplo usa Node.js y una API de prueba que reserva el identificador
+`inexistente` para pagos ausentes. Para reproducirlo, guarda este código en `tests/api/pagos.test.ts`.
+
+```ts
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+test('Consultar un pago inexistente', async () => {
+  const url = new URL('/pagos/inexistente', process.env.API_BASE_URL);
+  const response = await fetch(url);
+  assert.equal(response.status, 404);
+});
+```
+
+Con Node.js 22.20 o posterior, define `API_BASE_URL` con la URL de tu entorno
+de pruebas y ejecuta `node --test tests/api/pagos.test.ts`. Comprueba en el
+informe que el escenario se ejecutó y pasó. El título debe ser único entre
+los escenarios `@api`, `@unit` y `@build`.
 
 ## Verificar y archivar un cambio
 
-Las tres acciones automáticas de `specagile lifecycle actions` guían al agente.
-
-1. **Antes de implementar**, actualiza los `.feature`, comprueba los pasos
-   con `--dry-run` y verifica que los escenarios E2E nuevos fallen por el
-   comportamiento que falta.
-2. **Al terminar la implementación**, compara los escenarios con el cambio,
-   ejecuta las pruebas de cada nivel y registra los resultados y pendientes.
-3. **Antes de archivar**, comprueba que el `.feature` incorpore todos los
-   requisitos y escenarios del cambio. Para las capacidades con `.feature`,
-   elige **Archive without syncing** para evitar un `spec.md` duplicado.
+1. **Antes de implementar**, prepara cada archivo y demuestra el fallo esperado
+   en la suite de su nivel. Ejecuta `--dry-run` de Cucumber solo donde haya E2E.
+2. **Al terminar**, ejecuta las pruebas de cada nivel y registra los resultados.
+   Si el cambio incluye E2E y `@api`, registra la evidencia de ambas suites.
+3. **Antes de archivar**, compara cada delta con su archivo vigente. Si existe
+   `specs/<ruta>/spec.md` heredado, migra primero **todos** sus requisitos a
+   `specs/features/<ruta>.feature`, incluidos los que el cambio deja intactos.
+   Verifica la equivalencia antes de retirar el original. Si hay discrepancias,
+   detente y resuélvelas antes de continuar.
+4. Cuando todos los deltas estén incorporados, elige **Archive without syncing**
+   (`specagile archive <change> --skip-specs`). Esta opción afecta al cambio
+   completo. Si usas la CLI directamente, realiza antes las comprobaciones
+   del agente. La CLI omite la sincronización de todas las capacidades.
 
 El script devuelve código 1 e identifica cada incumplimiento con `LSPEC-xx`.
 Si aparece `LSPEC-01`, comprueba la raíz indicada y que exista al menos un
-`.feature` en `specs/features/`. Para `@unit` y `@build`, busca pruebas bajo
-`packages/` en archivos `*.test.ts`, `*.test.tsx`, `*.build.ts` y `*.build.tsx`.
-Si tu proyecto usa otra estructura, adapta esas rutas en la copia local.
+`.feature` en `specs/features/`. Antes de archivar, comprueba por separado que cada
+capacidad afectada tenga una sola especificación vigente (`LSPEC-37`).
 
 `Living spec OK` confirma las comprobaciones estáticas. Para demostrar que
-el comportamiento funciona, ejecuta también Cucumber y las pruebas del proyecto.
+el comportamiento funciona, ejecuta las suites correspondientes a los niveles presentes.
