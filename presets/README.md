@@ -174,6 +174,42 @@ de pruebas y ejecuta `node --test tests/api/pagos.test.ts`. Comprueba en el
 informe que el escenario se ejecutó y pasó. El título debe ser único entre
 los escenarios `@api`, `@unit` y `@build`.
 
+## Ejecutar por ruta o por ruta:línea
+
+Para probar ambos selectores, mueve la `Rule:` completa de `consultar-pago.feature`
+al final de `confirmar-pago.feature` y elimina el archivo que quedó sin escenarios.
+Conserva las líneas en blanco del ejemplo de confirmación. La primera línea es
+`@ventas @pagos` y la línea 8 contiene `Scenario: El cliente vuelve a confirmar un pago aprobado`.
+
+Con Cucumber.js y los pasos del proyecto configurados, añade este script a
+`scripts` en `package.json`. Ejecuta los comandos desde la raíz del proyecto.
+
+```json
+{
+  "test:e2e:single": "cucumber-js --tags \"not @wip and not @manual and not @unit and not @build and not @api\""
+}
+```
+
+**Por ruta**, ejecuta las dos suites del archivo mixto. Para seleccionar el
+`@api` en Node.js, pasa su título exacto a `--test-name-pattern`.
+
+```sh
+npm run test:e2e:single -- specs/features/ventas/pagos/confirmar-pago.feature
+node --test --test-name-pattern="^Consultar un pago inexistente$" tests/api/pagos.test.ts
+```
+
+**Por ruta:línea**, ejecuta solo el escenario E2E.
+
+```sh
+npm run test:e2e:single -- specs/features/ventas/pagos/confirmar-pago.feature:8
+```
+
+Compara los títulos de los informes con la selección esperada (`LSPEC-15` y
+`LSPEC-20`). Por ruta, Cucumber debe ejecutar solo «El cliente vuelve a confirmar
+un pago aprobado» y Node.js solo «Consultar un pago inexistente». Por línea,
+debe aparecer únicamente el primero. Si falta un caso o aparece uno extra,
+la selección falla. Comprueba también el resultado de cada caso en su informe.
+
 ## Verificar y archivar un cambio
 
 1. **Antes de implementar**, prepara cada archivo y demuestra el fallo esperado
