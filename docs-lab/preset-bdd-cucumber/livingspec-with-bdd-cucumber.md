@@ -4,6 +4,8 @@
 ## Introducción
 
 Se busca extender SpecAgile para habilitar la implementación de Living Spec utilizando BDD con Cucumber.
+Al archivar un cambio, SpecAgile deja la especificación en `spec.md`, un texto que ninguna prueba ejecuta y que puede alejarse del comportamiento real sin que nadie lo note. Un equipo que trabaja con BDD ya escribe esos mismos escenarios en archivos `.feature`, así que mantiene dos especificaciones de lo mismo.
+El preset busca dejar una sola: los `.feature` pasan a ser la especificación permanente, y un cambio se archiva cuando hay evidencia de que cada escenario se verificó.
 
 ## Preset
 

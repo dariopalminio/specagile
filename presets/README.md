@@ -181,12 +181,26 @@ al final de `confirmar-pago.feature` y elimina el archivo que quedó sin escenar
 Conserva las líneas en blanco del ejemplo de confirmación. La primera línea es
 `@ventas @pagos` y la línea 8 contiene `Scenario: El cliente vuelve a confirmar un pago aprobado`.
 
-Con Cucumber.js y los pasos del proyecto configurados, añade este script a
+Con Cucumber.js y los pasos del proyecto configurados, añade estos scripts a
 `scripts` en `package.json`. Ejecuta los comandos desde la raíz del proyecto.
 
 ```json
 {
+  "test:e2e": "npm run test:e2e:single -- \"specs/features/**/*.feature\"",
   "test:e2e:single": "cucumber-js --tags \"not @wip and not @manual and not @unit and not @build and not @api\""
+}
+```
+
+Usa `test:e2e` para la suite completa y deja `paths` fuera de la configuración de
+Cucumber.js. Si la defines, Cucumber.js suma esas rutas a la del comando y ejecuta
+también los demás `.feature`. Indica en `import` dónde están los pasos si los
+guardas fuera de `specs/features/`, por ejemplo en este `cucumber.json`.
+
+```json
+{
+  "default": {
+    "import": ["features/step_definitions/**/*.js"]
+  }
 }
 ```
 
@@ -255,10 +269,26 @@ la selección falla. Comprueba también el resultado de cada caso en su informe.
    El informe se archiva junto con el cambio. Invocar la CLI directamente omite
    la protección del script.
 
-El script devuelve código 1 e identifica cada incumplimiento con `LSPEC-xx`.
+Ante cualquier error, los dos scripts devuelven código 1 y el cambio sigue activo.
+La comprobación estática identifica cada incumplimiento con `LSPEC-xx`. Los demás
+errores de `archive-bdd.mjs` nombran el archivo, la regla o el escenario que revisar.
 Si aparece `LSPEC-01`, comprueba la raíz indicada y que exista al menos un
 `.feature` en `specs/features/`. Antes de archivar, comprueba por separado que cada
 capacidad afectada tenga una sola especificación vigente (`LSPEC-37`).
+
+### Archivar un cambio sin deltas
+
+Un cambio con `skip_specs: true` en su `.specagile.yaml`, por ejemplo una
+refactorización, no tiene escenarios que comparar. `archive-bdd.mjs` lo rechaza con
+`no BDD deltas found` y el agente se detiene. Confirma que el cambio no altera el
+comportamiento especificado y archívalo tú desde la raíz.
+
+```sh
+node tools/check-living-spec.mjs
+specagile archive <change>
+```
+
+Si la comprobación falla, corrige los `.feature` antes de archivar.
 
 `Living spec OK` confirma las comprobaciones estáticas. Para demostrar que
 el comportamiento funciona, ejecuta las suites correspondientes a los niveles presentes.

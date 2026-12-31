@@ -1,6 +1,6 @@
 # Preset de specagile: extiende sa-specify, sa-tasks, sa-implement y sa-archive para que los .feature de Cucumber
 # sean la única fuente de verdad de todas las capacidades.
-# Enlazar:            specagile preset add bdd-cucumber ./tools
+# Enlazar:            specagile preset add bdd-cucumber ../specagile   (la raíz de una copia de este repositorio)
 # Change ya creado:   en su .specagile.yaml, sustituir `schema: ...` por `preset: bdd-cucumber`
 schema: spec-driven
 
@@ -106,7 +106,9 @@ lifecycle:
         Para, sin sincronizar ni mover el change, en cualquiera de estos casos:
         - Falta o sobra algo: enumera los requisitos y escenarios afectados y propón completar el `.feature` con sa-implement.
         - Falla la comprobación automática: muestra sus errores.
-        - Falta evidencia o está desactualizada: pide repetir la verificación con sa-implement. Para archivar usa únicamente `node tools/archive-bdd.mjs <change>` después de esta revisión.
+        - Falta evidencia o está desactualizada: pide repetir la verificación con sa-implement.
+
+        Si todo está completo, estos pasos sustituyen a la sincronización y al traslado de sa-archive. No sincronices los deltas ni ofrezcas hacerlo, porque el `.feature` ya los contiene. Con la autorización de archivo, ejecuta únicamente `node tools/archive-bdd.mjs <change>` desde la raíz, que comprueba la evidencia y mueve el change. No lo muevas a mano ni con `specagile archive`. Si el script falla, detente y muestra el error.
 
         Termina con una tabla: requisito, escenario del delta, escenario del `.feature` y nivel. Enumera aparte los escenarios `@manual` sin evidencia de su resultado: se archivan como pendientes, nunca como aprobados.
 
