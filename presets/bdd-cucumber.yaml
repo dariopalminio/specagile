@@ -45,7 +45,7 @@ operations:
       - No debilites, borres, excluyas ni cambies de nivel un escenario para que pase. Si el comportamiento especificado debe cambiar, propón actualizar primero el delta y después el `.feature`.
   archive:
     guidance:
-      - Comprueba todos los deltas, incluidos los de API. Si todos están incorporados en specs/features/, elige "Archive without syncing" (`specagile archive <change> --skip-specs`). Si alguna capacidad sigue en spec.md, bloquea el archivo hasta completar su migración.
+      - Tras la revisión previa y la autorización de archivo, ejecuta solo `node tools/archive-bdd.mjs <change>` desde la raíz. El script archiva sin sincronizar. Si falla, detente y muestra el error. Invocar directamente specagile archive omite estas comprobaciones.
 
 lifecycle:
   actions:
@@ -86,6 +86,7 @@ lifecycle:
         3. Ejecuta los tests @api, @unit y @build en sus suites. Para cada @api recoge el título exacto y el resultado de la prueba de integración. Un test omitido, ausente o fallido bloquea la verificación.
         4. Si algo falla por un defecto de la implementación, corrígelo dentro del alcance del change y repite. Si exige cambiar la specification o ampliar el alcance, para y pregunta.
         5. Ejecuta la comprobación de la spec viva y el lint y typecheck de las suites afectadas. Declara como bloqueo cualquier comprobación obligatoria ausente.
+        6. Desde la raíz ejecuta `node tools/archive-bdd.mjs <change> --prepare` para crear changes/<change>/bdd-evidence.json. Revisa cada correspondencia y marca reviewed como true solo tras confirmar texto normativo, condiciones, resultados y nivel. Para cada escenario aprobado escribe passed en result y una referencia al resultado de la suite en evidence. Solo @manual puede quedar pending. Si ya existe un informe, conserva la evidencia válida. Si cambian los deltas o los .feature afectados, guarda el anterior fuera del change, regenera el borrador y repite la revisión y las pruebas afectadas.
 
         Termina con una tabla por `.feature` y nivel: escenarios descubiertos, ejecutados, aprobados, fallidos y pendientes. Los `@manual` se declaran pendientes hasta que haya evidencia de su resultado. Los excluidos, pendientes o no ejecutados no cuentan como aprobados. Sin evidencia GREEN, informa del bloqueo y no presentes el change como verificado.
 
@@ -100,12 +101,12 @@ lifecycle:
            - REMOVED: no queda la regla ni sus escenarios.
            - RENAMED: solo existe el nombre nuevo.
         2. Ejecuta la comprobación de la spec viva. Bloquea si falta, si queda un spec.md vigente de una capacidad afectada o si falta evidencia GREEN de algún escenario @api añadido o modificado. Para cada traslado de design.md, comprueba que se retiró el origen y que la suite descubre los escenarios conservados en el destino.
-        3. Comprueba que la opción elegida sea "Archive without syncing" para todo el change, también cuando combine interfaz y API. Para una capacidad completamente retirada verifica la ausencia de sus requisitos y escenarios en ambos formatos.
+        3. Revisa changes/<change>/bdd-evidence.json y contrasta cada referencia con el informe real de su suite. Bloquea si falta la revisión de equivalencia, si los archivos cambiaron o si algún resultado obligatorio carece de evidencia. Para una capacidad completamente retirada verifica la ausencia de sus requisitos y escenarios en ambos formatos.
 
         Para, sin sincronizar ni mover el change, en cualquiera de estos casos:
         - Falta o sobra algo: enumera los requisitos y escenarios afectados y propón completar el `.feature` con sa-implement.
         - Falla la comprobación automática: muestra sus errores.
-        - Se eligió sincronizar una capacidad con `.feature`: explica que crearía un spec.md duplicado y pide elegir "Archive without syncing".
+        - Falta evidencia o está desactualizada: pide repetir la verificación con sa-implement. Para archivar usa únicamente `node tools/archive-bdd.mjs <change>` después de esta revisión.
 
         Termina con una tabla: requisito, escenario del delta, escenario del `.feature` y nivel. Enumera aparte los escenarios `@manual` sin evidencia de su resultado: se archivan como pendientes, nunca como aprobados.
 

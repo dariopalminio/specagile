@@ -61,7 +61,7 @@ flowchart TD
 - Al terminar la implementación, verifica la correspondencia 1:1 en ambos sentidos y ejecuta cada escenario en su nivel. Registra los resultados y la evidencia de éxito (GREEN).
 - Antes de archivar, comprueba que cada regla modificada o añadida contiene exactamente los escenarios del delta. Detén el proceso si faltan, sobran, se duplican o se agrupan escenarios.
 - Si hay un `spec.md` vigente, transfiere también los requisitos que el cambio conserva y revisa la equivalencia antes de retirar el original.
-- Cuando todas las capacidades estén cubiertas, elige **Archive without syncing** (`specagile archive <change> --skip-specs`).
+- Genera el informe con `node tools/archive-bdd.mjs <change> --prepare`. Revisa la equivalencia y registra los resultados en `changes/<change>/bdd-evidence.json`. Archiva con `node tools/archive-bdd.mjs <change>` desde la raíz.
 
 ## Convención de etiquetas
 
@@ -76,11 +76,11 @@ flowchart TD
 
 ## Artefactos de extensión necesarios
 
-La estrategia es combinar un preset, un guardrail y un script determinista para asegurar que cada cambio en el spec.md se refleje correctamente en la documentación viva y que cada escenario se verifique en su nivel antes de archivar.
+El preset combina una revisión semántica con comprobaciones automáticas antes de archivar.
 
 - **Preset:** guía a SpecAgile para convertir cada propuesta de cambio del spec.md en documentación viva.
 - **Guardrail:** define las reglas LSPEC-xx para organizar los .feature, etiquetar escenarios y verificar su cobertura. El agente lo consulta antes de implementar y el script check-living-spec.mjs lo verifica antes de archivar.
-- **Script:** un script (`check-living-spec.mjs`) para verificar que los cambios en los `.feature` cumplan con las reglas del guardrail antes de archivar.
+- **Scripts:** `check-living-spec.mjs` revisa la estructura de los `.feature`. `archive-bdd.mjs` ejecuta esa comprobación, contrasta los deltas con las reglas y escenarios y verifica la vigencia del informe antes de archivar. La CLI directa permite omitir este flujo.
 
 El usuario debe asegurarse de que estos artefactos estén presentes y correctamente configurados en el proyecto para que la documentación viva y la verificación de escenarios de cada nivel funcionen según lo esperado.
 

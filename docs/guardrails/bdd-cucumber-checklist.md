@@ -169,9 +169,15 @@ Selection by location requires no edits to the feature or its tags.
    For new behaviour, first reproduce the expected failure, then
    confirm the passing result after implementation. Distinguish infrastructure
    failures from failed assertions. Record existing coverage when a test already passes.
-4. **Review and archive.** Check the semantic rules against the diff. Once all deltas
-   are accounted for and the applicable checks pass, archive without syncing
-   (`specagile archive <change> --skip-specs`). This option applies to the entire change.
+4. **Review and archive.** From the project root, run
+   `node tools/archive-bdd.mjs <change> --prepare`. Review each mapping in
+   `changes/<change>/bdd-evidence.json` against the normative text, steps, expected
+   outcomes, levels and suite reports. Record `passed` with an evidence reference
+   for each successful scenario. Only unverified `@manual` scenarios may remain
+   `pending`. Set `reviewed` to `true` after resolving all discrepancies.
+   Run `node tools/archive-bdd.mjs <change>` to repeat the static checks, verify
+   coverage and file hashes, then archive without syncing. Calling the CLI directly
+   bypasses these checks.
 
 ## Verification
 

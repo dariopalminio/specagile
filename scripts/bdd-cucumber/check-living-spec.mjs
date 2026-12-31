@@ -7,9 +7,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-const ROOT = resolve(process.argv[2] ?? '.');
-const FEATURES_DIR = join(ROOT, 'specs', 'features');
-
 /** Levels whose scenarios need an automated test with their name. */
 const TESTED_TAGS = ['@unit', '@build', '@api'];
 const LEVEL_TAGS = [...TESTED_TAGS, '@manual'];
@@ -18,10 +15,6 @@ const RUN_TAGS = ['@smoke', '@sanity', '@regression'];
 
 const SCENARIO = /^(?:Scenario|Scenario Outline|Scenario Template|Example):\s*(.*)$/;
 const KEBAB_CASE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
-const failures = [];
-const fail = (id, message) => failures.push({ id, message });
-const show = (file) => relative(ROOT, file).split(sep).join('/');
 
 function featureFiles(dir) {
   if (!existsSync(dir)) return [];
@@ -69,7 +62,7 @@ function parseFeature(file) {
       openRule = null;
       const rule = feature.rules.at(-1);
       feature.scenarios.push({
-        name: scenario[1].trim(), tags, line: index + 1, ruleTags: rule?.tags ?? [], examples: [],
+        rule: rule?.name, name: scenario[1].trim(), tags, line: index + 1, ruleTags: rule?.tags ?? [], examples: [],
       });
       if (rule) rule.scenarios += 1;
     } else if (/^(?:Examples|Scenarios):/.test(line)) {
@@ -86,9 +79,8 @@ function parseFeature(file) {
   return feature;
 }
 
-function checkFeatureTags(feature) {
-  const file = show(feature.file);
-  const parts = relative(FEATURES_DIR, feature.file).slice(0, -'.feature'.length).split(sep);
+function checkFeatureTags(feature, file, featuresDir, fail) {
+  const parts = relative(featuresDir, feature.file).slice(0, -'.feature'.length).split(sep);
   const canonical = parts.length === 3 && parts.every((part) => KEBAB_CASE.test(part));
   if (!canonical) {
     fail('LSPEC-01', file + ': move to specs/features/<domain>/<capability>/<feature>.feature in kebab-case');
@@ -110,75 +102,91 @@ function checkFeatureTags(feature) {
 
 const levelsOf = (tags) => LEVEL_TAGS.filter((tag) => tags.includes(tag));
 
-const features = featureFiles(FEATURES_DIR).map(parseFeature);
-if (features.length === 0) fail('LSPEC-01', `no .feature found in ${show(FEATURES_DIR)}`);
+export function checkLivingSpec(root = '.') {
+  const featuresDir = resolve(root, 'specs', 'features');
+  const show = (file) => relative(root, file).split(sep).join('/');
+  const failures = [];
+  const fail = (id, message) => failures.push({ id, message });
+  const features = featureFiles(featuresDir).map(parseFeature);
+  if (features.length === 0) fail('LSPEC-01', `no .feature found in ${show(featuresDir)}`);
 
-const testedNames = new Map();
+  const testedNames = new Map();
 
-for (const feature of features) {
-  const file = show(feature.file);
+  for (const feature of features) {
+    const file = show(feature.file);
 
-  if (levelsOf(feature.tags).length > 0) {
-    fail('LSPEC-07', `${file}: ${levelsOf(feature.tags).join(' ')} above Feature:`);
+    if (levelsOf(feature.tags).length > 0) {
+      fail('LSPEC-07', `${file}: ${levelsOf(feature.tags).join(' ')} above Feature:`);
+    }
+
+    checkFeatureTags(feature, file, featuresDir, fail);
+
+    for (const rule of feature.rules) {
+      const where = `${file}:${rule.line}: Rule "${rule.name}"`;
+      if (levelsOf(rule.tags).length > 0) fail('LSPEC-07', `${where} carries ${levelsOf(rule.tags).join(' ')}`);
+      if (!rule.name) fail('LSPEC-38', where + ': missing rule name');
+      if (!/\bMUST\b/.test(rule.text)) fail('LSPEC-38', `${where} has no normative text with MUST`);
+      if (rule.scenarios === 0) fail('LSPEC-38', `${where} has no scenario`);
+    }
+
+    const e2e = feature.scenarios.filter(({ tags }) => levelsOf(tags).length === 0);
+    const inProgress = feature.tags.includes('@wip');
+    if (e2e.length > 0) {
+      const smoke = e2e.some(({ tags, ruleTags, examples }) =>
+        tags.includes('@smoke') && !tags.includes('@wip') && !ruleTags.includes('@wip') &&
+        (!examples.length || examples.some((group) => !group.tags.includes('@wip')))
+      );
+      if (inProgress || !smoke) {
+        fail('LSPEC-06', `${file}: missing runnable E2E @smoke`);
+      }
+    } else if (!feature.scenarios.some(({ tags }) => TESTED_TAGS.some((tag) => tags.includes(tag)))) {
+      fail('LSPEC-06', `${file}: missing automated scenario`);
+    }
+
+    for (const scenario of feature.scenarios) {
+      for (const group of scenario.examples) {
+        const inherited = levelsOf(group.tags);
+        if (inherited.length) fail('LSPEC-07', `${file}:${group.line}: ${inherited.join(' ')} above Examples:`);
+      }
+      const where = `${file}:${scenario.line}: "${scenario.name}"`;
+      const levels = levelsOf(scenario.tags);
+      scenario.level = levels[0] ?? 'E2E';
+      if (levels.length > 1) fail('LSPEC-39', `${where} has more than one level: ${levels.join(' ')}`);
+      const runTags = RUN_TAGS.filter((tag) => scenario.tags.includes(tag));
+      if (!levels.some((level) => TESTED_TAGS.includes(level))) {
+        if (!runTags.length) fail('LSPEC-05', `${where}: missing run-level tag`);
+        continue;
+      }
+      if (runTags.length > 0) fail('LSPEC-05', `${where} is ${levels.join(' ')}: remove ${runTags.join(' ')}`);
+
+      if (!scenario.name) {
+        fail('LSPEC-40', where + ': missing scenario title');
+        continue;
+      }
+      if (testedNames.has(scenario.name)) {
+        fail('LSPEC-40', `${where} repeats the name used in ${testedNames.get(scenario.name)}`);
+      }
+      testedNames.set(scenario.name, `${file}:${scenario.line}`);
+    }
   }
 
-  checkFeatureTags(feature);
-
-  for (const rule of feature.rules) {
-    const where = `${file}:${rule.line}: Rule "${rule.name}"`;
-    if (levelsOf(rule.tags).length > 0) fail('LSPEC-07', `${where} carries ${levelsOf(rule.tags).join(' ')}`);
-    if (!rule.name) fail('LSPEC-38', where + ': missing rule name');
-    if (!/\bMUST\b/.test(rule.text)) fail('LSPEC-38', `${where} has no normative text with MUST`);
-    if (rule.scenarios === 0) fail('LSPEC-38', `${where} has no scenario`);
+  if (failures.length > 0) {
+    throw new Error(failures.map(({ id, message }) => `FAIL ${id}\n${message}`).join('\n'));
   }
 
-  const e2e = feature.scenarios.filter(({ tags }) => levelsOf(tags).length === 0);
-  const inProgress = feature.tags.includes('@wip');
-  if (e2e.length > 0) {
-    const smoke = e2e.some(({ tags, ruleTags, examples }) =>
-      tags.includes('@smoke') && !tags.includes('@wip') && !ruleTags.includes('@wip') &&
-      (!examples.length || examples.some((group) => !group.tags.includes('@wip')))
-    );
-    if (inProgress || !smoke) {
-      fail('LSPEC-06', `${file}: missing runnable E2E @smoke`);
-    }
-  } else if (!feature.scenarios.some(({ tags }) => TESTED_TAGS.some((tag) => tags.includes(tag)))) {
-    fail('LSPEC-06', `${file}: missing automated scenario`);
-  }
-
-  for (const scenario of feature.scenarios) {
-    for (const group of scenario.examples) {
-      const inherited = levelsOf(group.tags);
-      if (inherited.length) fail('LSPEC-07', `${file}:${group.line}: ${inherited.join(' ')} above Examples:`);
-    }
-    const where = `${file}:${scenario.line}: "${scenario.name}"`;
-    const levels = levelsOf(scenario.tags);
-    if (levels.length > 1) fail('LSPEC-39', `${where} has more than one level: ${levels.join(' ')}`);
-    const runTags = RUN_TAGS.filter((tag) => scenario.tags.includes(tag));
-    if (!levels.some((level) => TESTED_TAGS.includes(level))) {
-      if (!runTags.length) fail('LSPEC-05', `${where}: missing run-level tag`);
-      continue;
-    }
-    if (runTags.length > 0) fail('LSPEC-05', `${where} is ${levels.join(' ')}: remove ${runTags.join(' ')}`);
-
-    if (!scenario.name) {
-      fail('LSPEC-40', where + ': missing scenario title');
-      continue;
-    }
-    if (testedNames.has(scenario.name)) {
-      fail('LSPEC-40', `${where} repeats the name used in ${testedNames.get(scenario.name)}`);
-    }
-    testedNames.set(scenario.name, `${file}:${scenario.line}`);
-  }
+  const scenarios = features.flatMap((feature) => feature.scenarios);
+  const count = (tag) => scenarios.filter(({ tags }) => tags.includes(tag)).length;
+  const others = LEVEL_TAGS.map((tag) => `${count(tag)} ${tag}`).join(', ');
+  const e2e = scenarios.filter(({ tags }) => levelsOf(tags).length === 0).length;
+  console.log(`Living spec OK (static checks): ${features.length} features, ${e2e} E2E scenarios, ${others}`);
+  return features;
 }
 
-if (failures.length > 0) {
-  for (const { id, message } of failures) console.error(`FAIL ${id}\n${message}`);
-  process.exit(1);
+if (import.meta.main) {
+  try {
+    checkLivingSpec(process.argv[2]);
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
 }
-
-const scenarios = features.flatMap((feature) => feature.scenarios);
-const count = (tag) => scenarios.filter(({ tags }) => tags.includes(tag)).length;
-const others = LEVEL_TAGS.map((tag) => `${count(tag)} ${tag}`).join(', ');
-const e2e = scenarios.filter(({ tags }) => levelsOf(tags).length === 0).length;
-console.log(`Living spec OK (static checks): ${features.length} features, ${e2e} E2E scenarios, ${others}`);

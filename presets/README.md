@@ -56,15 +56,18 @@ rutas y los comandos a tu proyecto conservando los identificadores `LSPEC-xx`.
 
 El preset exige ejecutar la comprobación de la especificación viva antes de archivar.
 Para habilitarla, copia [check-living-spec.mjs](../scripts/bdd-cucumber/check-living-spec.mjs)
-a `tools/check-living-spec.mjs` en tu proyecto. Con la copia local del ejemplo,
+y [archive-bdd.mjs](../scripts/bdd-cucumber/archive-bdd.mjs) juntos a `tools/` en tu proyecto.
+Con la copia local del ejemplo,
 en PowerShell puedes hacerlo así.
 
 ```powershell
 New-Item -ItemType Directory -Force tools
 Copy-Item ../specagile/scripts/bdd-cucumber/check-living-spec.mjs tools/check-living-spec.mjs
+Copy-Item ../specagile/scripts/bdd-cucumber/archive-bdd.mjs tools/archive-bdd.mjs
 ```
 
-La comprobación solo requiere Node.js y usa los módulos incluidos en él. Ejecuta
+Usa Node.js 22.20 o posterior y la CLI `specagile` disponible en el PATH para archivar.
+Para ejecutar solo la comprobación estática, usa
 `node tools/check-living-spec.mjs` desde la raíz del proyecto. Si tu proyecto usa
 `package.json`, puedes añadir el siguiente comando a `scripts` y mencionarlo
 en las instrucciones del proyecto.
@@ -88,7 +91,7 @@ Para las demás reglas, consulta las secciones **How to run the validation**
 y **Semantic rules** del guardrail.
 
 Al ejecutar `specagile preset update`, revisa por separado los cambios del
-guardrail y del script e incorpóralos a las copias locales de tu proyecto.
+guardrail y de ambos scripts e incorpóralos a las copias locales de tu proyecto.
 
 ## Escribir un escenario
 
@@ -178,14 +181,43 @@ los escenarios `@api`, `@unit` y `@build`.
 2. **Al terminar**, ejecuta las pruebas de cada nivel y registra los resultados.
    Si el cambio incluye E2E y `@api`, registra la evidencia de ambas suites.
 3. **Antes de archivar**, compara cada delta con su archivo vigente. Si existe
-   `specs/<ruta>/spec.md` heredado, migra primero **todos** sus requisitos a
-   `specs/features/<ruta>.feature`, incluidos los que el cambio deja intactos.
+   `specs/<ruta>/spec.md` heredado, migra primero **todos** sus requisitos al
+   destino canónico de `design.md`, incluidos los que el cambio deja intactos.
    Verifica la equivalencia antes de retirar el original. Si hay discrepancias,
    detente y resuélvelas antes de continuar.
-4. Cuando todos los deltas estén incorporados, elige **Archive without syncing**
-   (`specagile archive <change> --skip-specs`). Esta opción afecta al cambio
-   completo. Si usas la CLI directamente, realiza antes las comprobaciones
-   del agente. La CLI omite la sincronización de todas las capacidades.
+4. **Genera el borrador** desde la raíz con `node tools/archive-bdd.mjs <change> --prepare`.
+   El script valida todo el árbol, lee los deltas con `specagile show --json`
+   y crea `changes/<change>/bdd-evidence.json` sin sobrescribir un informe existente.
+   Requiere al menos un delta. Para ADDED y MODIFIED compara la regla y los
+   títulos de los escenarios en ambos sentidos. Para REMOVED comprueba que la
+   regla desapareció y para RENAMED que solo queda el nombre nuevo.
+5. **Completa el informe.** En cada escenario de `mappings`, registra el resultado
+   de su nivel y una referencia al informe de la suite que permita localizarlo.
+   Por ejemplo, una entrada aprobada podría quedar así.
+
+   ```json
+   {
+     "name": "El cliente vuelve a confirmar un pago aprobado",
+     "level": "E2E",
+     "result": "passed",
+     "evidence": "CI 418 / Cucumber / confirmar-pago.feature:8"
+   }
+   ```
+
+   Solo los `@manual` sin verificar pueden conservar `pending` y la referencia
+   vacía. Contrasta el texto normativo, las condiciones, los resultados esperados
+   y el nivel con el delta y el diseño. Verifica las referencias y todos los
+   ejemplos de cada escenario. Marca `reviewed` como `true` solo tras esa revisión.
+   El script comprueba la estructura y la presencia de referencias. La persona
+   o agente que revisa determina la equivalencia semántica y consulta las suites.
+6. **Archiva** con `node tools/archive-bdd.mjs <change>`. El script repite las
+   comprobaciones y compara las huellas SHA-256 de los deltas y archivos afectados.
+   Si cambió alguno, guarda el informe anterior fuera del cambio, genera otro
+   borrador y repite la revisión y las pruebas afectadas. Si cambió el código o
+   el entorno, actualiza los resultados aunque las huellas sigan vigentes.
+   Solo tras superar las comprobaciones ejecuta `specagile archive <change> --skip-specs -y`.
+   El informe se archiva junto con el cambio. Invocar la CLI directamente omite
+   la protección del script.
 
 El script devuelve código 1 e identifica cada incumplimiento con `LSPEC-xx`.
 Si aparece `LSPEC-01`, comprueba la raíz indicada y que exista al menos un
