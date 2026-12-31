@@ -63,10 +63,16 @@ El fork está sincronizado con upstream 2.4.1, que no trae `specify` ni `plan`. 
   "Workflows added by this fork" en `FORK.md`). Separan la especificación del
   plan con el grafo de artefactos de `spec-driven` (el id `specs` y sus
   `requires`). No hay un esquema `three-step`.
-- Sin código todavía: un template `implement` propio y la generación de
-  `.feature`. Hoy el flujo es `specify` → `plan` → `apply`; el workflow `apply`
-  usa el template de upstream (`apply-change.ts`), se instala como
-  `sa-implement` y se activa con "specagile implement".
+- Sin código todavía: un template `implement` propio. Hoy el flujo es `specify` →
+  `plan` → `apply`; el workflow `apply` usa el template de upstream
+  (`apply-change.ts`), se instala como `sa-implement` y se activa con "specagile
+  implement".
+- Preset propio `bdd-cucumber` (`presets/`): deja los `.feature` como única
+  especificación permanente. Son datos e instrucciones para el agente, no código
+  de la CLI: no se toca `src/`. Lo acompañan `docs/guardrails/` y los scripts de
+  `scripts/bdd-cucumber/`, que cada proyecto copia; ver "The bdd-cucumber preset"
+  en `FORK.md`. Un cambio en uno de ellos se refleja en `presets/README.md` y en
+  `test/fork/bdd-cucumber*.test.ts`.
 - Si se agrega `implement`, va en un template propio del fork, como `specify` y
   `plan`. No renombrar `apply-change.ts` (es de upstream) ni sumar ids a
   `COMMAND_IDS`.

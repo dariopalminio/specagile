@@ -193,6 +193,31 @@ Upstream 2.3 added lifecycle actions (`lifecycle:` in `config.yaml`, `specagile 
 
 When a sync changes `create-checkpoint.ts` or the creation steps of `propose.ts`, carry the change into `specify.ts`.
 
+### The bdd-cucumber preset
+
+This repository is also a preset collection, with one preset of the fork's: `bdd-cucumber`. A project that links it keeps its Cucumber `.feature` files as its only permanent specification. It is data for upstream's preset mechanism, so nothing in `src/` knows about it. [`presets/README.md`](presets/README.md) (in Spanish) says how to use it.
+
+Upstream has none of these paths, so a sync does not touch them:
+
+| Path | What it is |
+|---|---|
+| `presets/bdd-cucumber.yaml` | The preset: context, rules, and three automatic actions, before apply, after apply and before archive |
+| `presets/README.md` | The guide |
+| `docs/guardrails/bdd-cucumber-checklist.md` | The `LSPEC-xx` rules, which a project copies |
+| `scripts/bdd-cucumber/` | The two scripts a project copies to `tools/`: `check-living-spec.mjs` checks the `.feature` files, and `archive-bdd.mjs` archives a change only with reviewed evidence |
+| `docs-lab/preset-bdd-cucumber/` | Notes on how the delta maps to the `.feature` files |
+
+The npm package has none of them: a project links the preset from this repository, by path or URL. `schemas/` belongs to the collection too, so a project that links the preset uses the `spec-driven` schema of the commit it links, not the one in its installed CLI.
+
+Three test files cover it: `test/fork/bdd-cucumber.test.ts` (the check), `bdd-cucumber-archive.test.ts` (the archive script) and `bdd-cucumber-preset.test.ts` (linking the preset, and its actions). The last two run this checkout's CLI, not the `specagile` installed on the machine.
+
+When a sync changes what the preset relies on, those tests can fail or the guide can go stale. Review them together if upstream changes:
+
+- the fields a preset can set (`PRESET_FIELDS` in `src/core/presets/preset.ts`) or the names of the lifecycle hooks;
+- `show <change> --type change --json`: `archive-bdd.mjs` reads `deltas`, with `spec`, `operation`, `requirement` and `rename`;
+- `archive --skip-specs -y`, which the script runs at the end;
+- the delta format in `schemas/spec-driven`, which the preset's rules build on.
+
 ## Workflows removed by this fork
 
 Upstream has five workflows SpecAgile stopped offering in 9.0.0, because its two flows (`propose`, and `specify` → `plan` → `tasks`) already do the same work:
@@ -582,6 +607,8 @@ Revert the commits of the change (`remove-stores`) and take its entries out of `
 | Linux (Docker, `node:22-bookworm`) | `remove-deprecated-cli-commands`: install, build, lint, `tsc --noEmit`, full suite (task 5.2) | ✅ Passed | The same snapshot with `preset-downloads.test.ts` fixed, cloned inside the container, so the checkout has LF line endings as a clone would; unprivileged user `node`, Node 22.23.5, git 2.39.5, pnpm 10.34.5. Install, build, lint and typecheck clean. 5723 tests: 5701 passed, 0 failed, 22 skipped |
 | Windows 11 (local, PowerShell) | `remove-deprecated-cli-commands`: manual check (task 5.4) | ✅ Passed | `node bin/specagile.js` in a temporary folder outside the repo, home, config and app-data folders isolated. From the root of a project and from `packages\app`, the seven commands exit 1 and name their replacement, in text and with `--json` (one document, `command_removed`), and leave every file as it was; `experimental --tool claude` in an empty folder creates nothing. Each replacement works from both folders, with a change and a spec named `auth`. `new change`, `view`, `templates` and `workset list` work as before |
 | CI (GitHub Actions) | `remove-deprecated-cli-commands`: PR #17, the CI workflow (task 5.3) | ✅ Passed | Commit `52135615`, CI run 51997487893. The test matrix passes on `linux-bash` (`ubuntu-latest`, also with Node 22 and 24: 5723 tests, 5701 passed, 22 skipped in each), `macos-bash` (`macos-26-intel`, two shards: 5702 passed, 21 skipped) and `windows-pwsh` (`windows-latest`, PowerShell, three shards: 5535 passed, 188 skipped). `test/fork/removed-commands-cli.test.ts`, which runs the replacements from a subfolder, passes on the three systems, 30 tests in each. Lint & Type Check, Upgrade from releases (`ubuntu-latest`, `windows-latest`), Nix Flake Validation and Security pass too. The Binaries workflow (run 51997487802) ended as failed: GitHub had no macOS runner for `Verify darwin-x64` (two shards) and `Verify darwin-arm64`, which were cancelled without running, so the macOS binaries were not checked. Its Linux and Windows jobs passed |
+| Windows 11 (local) | `add-bdd-cucumber-preset`: `pnpm build`, `pnpm lint`, `tsc --noEmit`, full suite (task 5.4) | ✅ Passed | The tree of `22f7419d`, in a clone outside the repo; Node 26.13.0, git 2.37.1, pnpm 10.34.5. Build, lint and typecheck clean. Full suite, 5761 tests: 5558 passed, 15 failed, 188 skipped. `189fccf6` in the same clone, 5723 tests: 5520 passed, 15 failed, 188 skipped. The 15 failures are the same tests in both, and come from the machine: symlink privileges (13), and `package-install-scripts` and `update-flake-script`. The 38 tests the branch adds, all in `test/fork/bdd-cucumber*.test.ts`, pass; they also pass on Node 22.20.0 |
+| CI (GitHub Actions) | `add-bdd-cucumber-preset`: PR #19, the CI workflow (task 5.5) | ✅ Passed | Commit `ac10c88d`, CI run 52998203415, 5761 tests. The test matrix passes on `linux-bash` (`ubuntu-latest`, Node 22.20.0, 22 and 24: 5739 passed, 22 skipped in each), `macos-bash` (`macos-26-intel`, two shards: 5740 passed, 21 skipped) and `windows-pwsh` (`windows-latest`, PowerShell, three shards: 5573 passed, 188 skipped). The three `test/fork/bdd-cucumber*.test.ts` files, 38 tests, pass on the three systems with Node 22.20.0. Lint & Type Check, Upgrade from releases (`ubuntu-latest`, `windows-latest`) and Security pass too. Nix Flake Validation did not apply and was skipped. The Binaries workflow (run 52998203456) had not finished when this was recorded |
 
 CI runs on GitHub Actions for pull requests to `main` and pushes to `main`
 (`.github/workflows/ci.yml`). A branch gets no run until it has a pull request.

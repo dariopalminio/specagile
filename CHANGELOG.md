@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Minor Changes
+
+- **A preset for teams that work with BDD.** With `bdd-cucumber`, your `.feature` files are the only permanent specification, for every capability, including an API with no user interface. Link it with `specagile preset add bdd-cucumber https://github.com/dariopalminio/specagile`, or from a local copy of the repository. A project that doesn't link it works as before, and so do the changes already in progress in one that does.
+  - **Each requirement of a change becomes a `Rule:`** with the same scenarios, written before the implementation. Each scenario has one level: end to end with Cucumber, `@api`, `@unit`, `@build` or `@manual`. You need Cucumber only for the end-to-end ones.
+  - **Two scripts to copy to your project.** One checks the `.feature` files and names the rule each problem breaks (`LSPEC-xx`). The other archives a change only when the files match its delta and a reviewed report has evidence for every automated scenario.
+  - **It covers migration** from an existing `spec.md`, or from `.feature` files in other folders.
+
+  The preset, the scripts and the checklist are in the repository, not in the npm package. See the [guide](presets/README.md), in Spanish.
+
 ## 9.0.0
 
 ### Breaking Changes
