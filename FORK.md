@@ -193,6 +193,31 @@ Upstream 2.3 added lifecycle actions (`lifecycle:` in `config.yaml`, `specagile 
 
 When a sync changes `create-checkpoint.ts` or the creation steps of `propose.ts`, carry the change into `specify.ts`.
 
+### The bdd-cucumber preset
+
+This repository is also a preset collection, with one preset of the fork's: `bdd-cucumber`. A project that links it keeps its Cucumber `.feature` files as its only permanent specification. It is data for upstream's preset mechanism, so nothing in `src/` knows about it. [`presets/README.md`](presets/README.md) (in Spanish) says how to use it.
+
+Upstream has none of these paths, so a sync does not touch them:
+
+| Path | What it is |
+|---|---|
+| `presets/bdd-cucumber.yaml` | The preset: context, rules, and three automatic actions, before apply, after apply and before archive |
+| `presets/README.md` | The guide |
+| `docs/guardrails/bdd-cucumber-checklist.md` | The `LSPEC-xx` rules, which a project copies |
+| `scripts/bdd-cucumber/` | The two scripts a project copies to `tools/`: `check-living-spec.mjs` checks the `.feature` files, and `archive-bdd.mjs` archives a change only with reviewed evidence |
+| `docs-lab/preset-bdd-cucumber/` | Notes on how the delta maps to the `.feature` files |
+
+The npm package has none of them: a project links the preset from this repository, by path or URL. `schemas/` belongs to the collection too, so a project that links the preset uses the `spec-driven` schema of the commit it links, not the one in its installed CLI.
+
+Three test files cover it: `test/fork/bdd-cucumber.test.ts` (the check), `bdd-cucumber-archive.test.ts` (the archive script) and `bdd-cucumber-preset.test.ts` (linking the preset, and its actions). The last two run this checkout's CLI, not the `specagile` installed on the machine.
+
+When a sync changes what the preset relies on, those tests can fail or the guide can go stale. Review them together if upstream changes:
+
+- the fields a preset can set (`PRESET_FIELDS` in `src/core/presets/preset.ts`) or the names of the lifecycle hooks;
+- `show <change> --type change --json`: `archive-bdd.mjs` reads `deltas`, with `spec`, `operation`, `requirement` and `rename`;
+- `archive --skip-specs -y`, which the script runs at the end;
+- the delta format in `schemas/spec-driven`, which the preset's rules build on.
+
 ## Workflows removed by this fork
 
 Upstream has five workflows SpecAgile stopped offering in 9.0.0, because its two flows (`propose`, and `specify` → `plan` → `tasks`) already do the same work:
