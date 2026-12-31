@@ -111,6 +111,26 @@ it('matches both feature tags to the path', () => {
   expect(check('@api', '', '@shop @orders @api').stderr).toContain('LSPEC-07');
 });
 
+it('rejects an API scenario without steps', () => {
+  const result = check('@api', '@api\n    Scenario: Empty request\n      # Pending');
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('"Empty request" has no steps');
+  expect(result.stdout).not.toContain('Living spec OK');
+});
+
+it('requires a data row below the smoke outline header', () => {
+  const outline = `@smoke
+    Scenario Outline: View an order
+      Then I see <id>
+    Examples:
+      | id |`;
+  const result = check('@api', outline);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('"View an order" has no example data rows');
+  expect(result.stdout).not.toContain('Living spec OK');
+  expect(check('@api', outline + '\n      | 1 |').status).toBe(0);
+});
+
 it('rejects inherited levels on example groups', () => {
   const outline = '@api\n    Scenario Outline: Find another order\n      Then I get <id>\n    @unit\n    Examples:\n      | id |\n      | 1 |';
   expect(check('@api', outline).stderr).toContain('LSPEC-07');
@@ -119,6 +139,8 @@ it('rejects inherited levels on example groups', () => {
 it('excludes work-in-progress examples from static smoke selection', () => {
   const outline = 'Scenario Outline: View an order\n      Then I see <id>\n    @wip\n    Examples:\n      | id |\n      | 1 |';
   expect(check('@api', '@smoke\n    ' + outline).stderr).toContain('LSPEC-06');
+  const headerOnly = outline + '\n    Examples:\n      | id |';
+  expect(check('@api', '@smoke\n    ' + headerOnly).stderr).toContain('missing runnable E2E @smoke');
   const active = outline + '\n    Examples:\n      | id |\n      | 2 |';
   expect(check('@api', '@smoke\n    ' + active).status).toBe(0);
 });

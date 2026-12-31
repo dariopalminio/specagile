@@ -31,6 +31,7 @@ function parseFeature(file) {
   let tags = [];
   let openRule = null; // rule whose description is still being read
   let docString = null;
+  let currentScenario = null;
 
   readFileSync(file, 'utf8').split(/\r?\n/).forEach((raw, index) => {
     const line = raw.trim();
@@ -56,20 +57,32 @@ function parseFeature(file) {
       feature.line = index + 1;
       feature.tags = tags;
     } else if (line.startsWith('Rule:')) {
+      currentScenario = null;
       openRule = { name: line.slice('Rule:'.length).trim(), tags, line: index + 1, text: '', scenarios: 0 };
       feature.rules.push(openRule);
     } else if (scenario) {
       openRule = null;
       const rule = feature.rules.at(-1);
-      feature.scenarios.push({
+      currentScenario = {
         rule: rule?.name, name: scenario[1].trim(), tags, line: index + 1, ruleTags: rule?.tags ?? [], examples: [],
-      });
+        outline: /^Scenario (?:Outline|Template):/.test(line),
+        hasSteps: false,
+      };
+      feature.scenarios.push(currentScenario);
       if (rule) rule.scenarios += 1;
     } else if (/^(?:Examples|Scenarios):/.test(line)) {
-      feature.scenarios.at(-1)?.examples.push({ tags, line: index + 1 });
+      currentScenario?.examples.push({ tags, line: index + 1, rows: 0 });
       openRule = null;
     } else if (line.startsWith('Background:')) {
+      currentScenario = null;
       openRule = null;
+    } else if (currentScenario) {
+      const group = currentScenario.examples.at(-1);
+      if (!group && /^(?:Given|When|Then|And|But|\*)\s+\S/.test(line)) {
+        currentScenario.hasSteps = true;
+      } else if (group && /^\|.*\|$/.test(line)) {
+        group.rows += 1;
+      }
     } else if (openRule) {
       openRule.text += ` ${line}`;
     }
@@ -102,6 +115,12 @@ function checkFeatureTags(feature, file, featuresDir, fail) {
 
 const levelsOf = (tags) => LEVEL_TAGS.filter((tag) => tags.includes(tag));
 
+function hasRunnableExamples({ outline, examples }) {
+  if (!examples.length) return !outline;
+  // The first row of each Examples table is its header.
+  return examples.some((group) => group.rows > 1 && !group.tags.includes('@wip'));
+}
+
 export function checkLivingSpec(root = '.') {
   const featuresDir = resolve(root, 'specs', 'features');
   const show = (file) => relative(root, file).split(sep).join('/');
@@ -132,9 +151,9 @@ export function checkLivingSpec(root = '.') {
     const e2e = feature.scenarios.filter(({ tags }) => levelsOf(tags).length === 0);
     const inProgress = feature.tags.includes('@wip');
     if (e2e.length > 0) {
-      const smoke = e2e.some(({ tags, ruleTags, examples }) =>
-        tags.includes('@smoke') && !tags.includes('@wip') && !ruleTags.includes('@wip') &&
-        (!examples.length || examples.some((group) => !group.tags.includes('@wip')))
+      const smoke = e2e.some((scenario) =>
+        scenario.tags.includes('@smoke') && !scenario.tags.includes('@wip') &&
+        !scenario.ruleTags.includes('@wip') && hasRunnableExamples(scenario)
       );
       if (inProgress || !smoke) {
         fail('LSPEC-06', `${file}: missing runnable E2E @smoke`);
@@ -149,6 +168,10 @@ export function checkLivingSpec(root = '.') {
         if (inherited.length) fail('LSPEC-07', `${file}:${group.line}: ${inherited.join(' ')} above Examples:`);
       }
       const where = `${file}:${scenario.line}: "${scenario.name}"`;
+      if (!scenario.hasSteps) fail('LSPEC-06', where + ' has no steps');
+      if (scenario.outline && !scenario.examples.some((group) => group.rows > 1)) {
+        fail('LSPEC-06', where + ' has no example data rows');
+      }
       const levels = levelsOf(scenario.tags);
       scenario.level = levels[0] ?? 'E2E';
       if (levels.length > 1) fail('LSPEC-39', `${where} has more than one level: ${levels.join(' ')}`);
