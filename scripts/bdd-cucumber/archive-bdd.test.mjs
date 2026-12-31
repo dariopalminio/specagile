@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 
 test('BDD archive keeps the change active until current evidence covers the delta', (t) => {
@@ -18,6 +18,9 @@ test('BDD archive keeps the change active until current evidence covers the delt
     writeFileSync(file, text);
   }
 
+  for (const script of ['archive-bdd.mjs', 'check-living-spec.mjs']) {
+    write(join(root, 'tools', script), readFileSync(join(import.meta.dirname, script)));
+  }
   write(join(root, 'specagile', 'config.yaml'), 'schema: spec-driven\n');
   write(join(change, 'proposal.md'), '# Place order\n## Why\nCustomers need to place an order.\n## What Changes\n- Accept orders.\n');
   write(join(change, 'tasks.md'), '- [x] Place orders\n');
@@ -38,7 +41,7 @@ Feature: Checkout
       Then the order is accepted
 `;
   function run(...args) {
-    return spawnSync(process.execPath, [resolve('scripts/bdd-cucumber/archive-bdd.mjs'), 'place-order', ...args],
+    return spawnSync(process.execPath, ['tools/archive-bdd.mjs', 'place-order', ...args],
       { cwd: root, encoding: 'utf8' });
   }
   function blocked(message) {
