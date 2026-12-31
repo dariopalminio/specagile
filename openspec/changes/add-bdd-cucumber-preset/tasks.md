@@ -34,7 +34,7 @@ Los tests se corren con `pnpm exec vitest run <rutas>` (`pnpm test -- --run <rut
 - [x] 5.1 Contrastar cada escenario de la spec con una prueba o con una comprobación registrada en design.md. Se verifica con una tabla sin filas vacías y con `openspec validate add-bdd-cucumber-preset --strict`. Una diferencia se resuelve antes de archivar.
 - [x] 5.2 Ejecutar los selectores de la guía con Cucumber.js en un proyecto temporal fuera del repositorio (design D8): los dos comandos por ruta y el comando por línea. Se verifica comparando los títulos de los informes con los de "Los escenarios se ejecutan por ruta o por ruta y línea", y registrando en design.md las versiones, los comandos y los casos ejecutados.
 - [x] 5.3 Recorrer el flujo completo con un agente en un proyecto temporal: `sa-propose`, `sa-implement` y `sa-archive`, con un E2E y un `@api`. Se verifica con los escenarios "Implementar un cambio" y "Falta un escenario al archivar", y con el cambio archivado junto a su informe.
-- [ ] 5.4 `pnpm build`, `pnpm lint` y la suite completa en Windows, comparada con la de `189fccf6`: ningún fallo nuevo fuera de los conocidos de la máquina. Registrar el resultado en "Verification record" de `FORK.md`.
+- [x] 5.4 `pnpm build`, `pnpm lint` y la suite completa en Windows, comparada con la de `189fccf6`: ningún fallo nuevo fuera de los conocidos de la máquina. Registrar el resultado en "Verification record" de `FORK.md`.
 - [ ] 5.5 CI en verde en `windows-latest`, macOS y `ubuntu-latest`, con las tres pruebas `test/fork/bdd-cucumber*.test.ts`. El job de Node.js 22.20.0 confirma `import.meta.main`. Requiere que el mantenedor suba la rama.
 
 ## Workflow follow-up
