@@ -1,0 +1,128 @@
+# Preset de specagile: extiende sa-specify, sa-tasks, sa-implement y sa-archive para que los .feature de Cucumber
+# sean la única fuente de verdad de las capacidades con interfaz de usuario.
+# Enlazar:            specagile preset add bdd-cucumber ./tools
+# Change ya creado:   en su .specagile.yaml, sustituir `schema: ...` por `preset: bdd-cucumber`
+schema: spec-driven
+
+context: |
+  Especificación viva con BDD. El `.feature` es la única fuente de verdad de una capacidad con interfaz de usuario:
+  - Los `.feature` MUST vivir en specs/features/<dominio>/<capacidad>/<feature>.feature, en kebab-case, y MUST contener todos los requisitos y escenarios de su capacidad.
+  - Cada requisito es una `Rule:` con el nombre del requisito y, como descripción, su texto normativo con MUST. Debajo van todos sus escenarios.
+  - La correspondencia entre los escenarios de ADDED y MODIFIED del `spec.md` y los de la `Rule:` correspondiente MUST ser 1:1. Cada escenario del delta tiene un escenario propio con el mismo nombre, comportamiento y nivel de verificación. Los nombres deben ser únicos dentro de cada requisito.
+  - Cada escenario se verifica en un solo nivel. Sin etiqueta de nivel es E2E y lo ejecuta Cucumber. Con `@unit` o `@build` lo verifica un test unitario o de componente, o un test del paquete compilado, titulado exactamente como el escenario. Con `@manual` lo verifica una persona. Cucumber MUST excluir los tres.
+  - Las etiquetas de ejecución, como `@smoke` o `@regression`, son para los escenarios E2E y `@manual`. Los `@unit` y `@build` MUST NOT llevarlas, porque sus tests se ejecutan siempre.
+  - El comportamiento que el usuario ve MUST tener escenarios E2E, con flujos exitosos, alternativos, errores y casos límite pertinentes. `@unit` y `@build` son para lo que el navegador no es el sitio adecuado para comprobar: valores por defecto, contratos de API, detalles de tiempo o empaquetado.
+  - El spec.md de un change es una propuesta temporal. Mientras el change está abierto, su delta manda sobre lo que cambia; al archivarlo, manda el `.feature`.
+  - Una capacidad, un solo formato: MUST NOT existir specs/<ruta>/spec.md si existe specs/features/<ruta>.feature. Una capacidad sin interfaz de usuario se especifica en specs/<ruta>/spec.md y se sincroniza como siempre.
+  - Un `.feature` anterior a estas reglas puede no tener `Rule:`. Cada change convierte los requisitos que toca; los demás escenarios quedan encima de la primera `Rule:`.
+  - Las discrepancias entre el delta y los escenarios MUST resolverse con quien tenga autoridad sobre el requisito; MUST NOT cambiarse el delta en silencio.
+
+rules:
+  proposal:
+    - En Capabilities, nombra cada capacidad nueva con la ruta <dominio>/<capacidad>/<feature>, en kebab-case. Es la misma ruta que la de su `.feature` principal dentro de specs/features/, sin la extensión.
+    - Si ese `.feature` ya existe, toma su ruta. Si no existe o el comportamiento no lo necesita, reutiliza un dominio y una capacidad de specs/features/ antes de crear otros.
+    - Una capacidad que ya tiene specification conserva su ruta exacta, aunque no siga esta jerarquía. No la muevas ni la dupliques en una ruta nueva.
+  specs:
+    - Si dos escenarios comprueban lo mismo, resuelve la duplicación en el delta antes de implementar. Conserva los casos que difieran en condiciones o resultados esperados.
+    - Escribe el delta de cada capacidad nueva en specs/<dominio>/<capacidad>/<feature>/spec.md dentro del change, con la ruta exacta que fija el proposal. El archivo MUST llamarse spec.md.
+    - Si la capacidad ya tiene `.feature`, lee de él la versión vigente, no de un spec.md principal, que no existe. MODIFIED copia la `Rule:` completa, con el nombre exacto de la regla y de los escenarios que se conservan.
+    - Si el requisito existe en un `.feature` sin `Rule:`, usa ADDED e incluye los escenarios actuales con su nombre exacto. Al implementar se moverán a la regla nueva.
+    - En esas capacidades, el aviso INFO "Archive would refuse this delta ... target spec does not exist" de `specagile validate` es esperado y no invalida el change. La CLI tampoco detecta los escenarios que se pierden en un MODIFIED, así que compáralo tú con el `.feature`.
+  design:
+    - En la verificación, indica el nivel de cada escenario del delta (E2E, `@unit`, `@build` o `@manual`). Justifica cada uno que no sea E2E. Los que el usuario puede ver son E2E.
+    - Indica qué páginas o ejemplos de prueba necesitan los escenarios E2E y no existen todavía.
+    - Si el change no afecta a comportamiento accesible desde una interfaz de usuario, no apliques estas reglas.
+  tasks:
+    - Por cada `.feature` que el change cree o modifique, incluye una tarea con su ruta completa en specs/features/, que abarque todas sus reglas y escenarios, y también sus pasos, Page Objects y ejemplos de prueba. Se verifica con el descubrimiento sin pasos indefinidos y el RED.
+    - Pon esa tarea en el mismo grupo que el comportamiento y antes de implementarlo. La tarea que complete el comportamiento se verifica con ese `.feature` en GREEN.
+    - Cita cada escenario `@unit` o `@build` en la tarea que implementa su comportamiento. El test se escribe antes que el código y se titula exactamente como el escenario.
+    - Si el change no afecta a comportamiento accesible desde una interfaz de usuario, no añadas estas tareas.
+
+operations:
+  apply:
+    guidance:
+      - Cuando una tarea complete el comportamiento de un escenario, ejecuta en real su `.feature` antes de marcarla como hecha. Si el escenario es `@unit` o `@build`, ejecuta su test.
+      - No debilites, borres, excluyas ni cambies de nivel un escenario para que pase. Si el comportamiento especificado debe cambiar, propón actualizar primero el delta y después el `.feature`.
+  archive:
+    guidance:
+      - Las capacidades que tienen `.feature` no se sincronizan, porque su contenido ya está en specs/features/. Al presentar las opciones, explica que la adecuada es "Archive without syncing" (con la CLI, `specagile archive <change> --skip-specs`).
+      - Si el change incluye además capacidades sin interfaz de usuario, sincroniza antes solo esas con sa-sync-specs, pasándole sus rutas, y después archiva sin sincronizar.
+
+lifecycle:
+  actions:
+    bdd-cucumber-prepare-features:
+      title: Preparar los .feature del change
+      description: Pasa a los .feature todos los requisitos y escenarios de los delta specs y demuestra RED antes de implementar.
+      instructions: |
+        Lleva los delta specs del change (`contextFiles.specs`) a la spec viva antes de implementar. El `.feature` es la única fuente de verdad: ningún requisito ni escenario puede quedar fuera.
+
+        Omite esta acción, diciendo por qué, si el change no crea, modifica ni retira comportamiento accesible desde una interfaz de usuario.
+
+        1. Inspecciona. Lee los guardrails E2E y de spec viva del proyecto y localiza la suite propietaria: su configuración de Cucumber, sus pasos, sus Page Objects y su comando para ejecutar un único `.feature`. Busca en specs/features/ la cobertura existente.
+        2. Escribe los `.feature`. Cada requisito es una `Rule:` con el mismo nombre y su texto normativo como descripción. Aplica cada delta:
+           - ADDED: añade la regla al `.feature` de ese comportamiento; crea uno solo si no existe. Si sus escenarios ya estaban sin `Rule:`, muévelos dentro.
+           - MODIFIED: actualiza el texto de la regla y sus escenarios.
+           - REMOVED: retira la regla, sus escenarios, los tests con su nombre y los pasos que queden sin uso.
+           - RENAMED: actualiza los nombres y conserva los escenarios.
+           Usa lenguaje de negocio, un comportamiento por escenario y las etiquetas del guardrail.
+           Mantén la correspondencia 1:1 en ADDED y MODIFIED. Reutiliza o actualiza cada escenario existente que corresponda y crea los que falten. Conserva los nombres del delta. No agrupes varios escenarios en uno, ni siquiera como filas de un mismo `Scenario Outline`.
+        3. Etiqueta cada escenario con el nivel que fija el design. Si el design no lo indica, asígnalo tú: es E2E, sin etiqueta de nivel, si el usuario puede ver el comportamiento; usa `@unit`, `@build` o `@manual` solo en los demás. Si el nivel del design contradice ese criterio, pregunta antes de cambiarlo.
+        4. Automatiza los pasos de los E2E. Reutiliza las definiciones y los Page Objects existentes, y crea solo los que falten en la suite propietaria. Prepara también los datos, páginas o ejemplos de prueba que cada escenario necesite para llegar a su aserción. No implementes todavía el comportamiento.
+        5. Descubre. Ejecuta cada `.feature` por separado con `--dry-run`, sin añadir etiquetas de selección ni sufijos de línea. Debe descubrir al menos un escenario E2E y ningún paso indefinido ni ambiguo, sea cual sea el código de salida. Los escenarios `@unit`, `@build` y `@manual` no deben aparecer.
+        6. Demuestra RED. Ejecuta en real cada `.feature` por separado. Los escenarios E2E nuevos o modificados deben fallar en su aserción porque falta el comportamiento. Un fallo de pasos, configuración, datos, ejemplos de prueba o infraestructura no cuenta como RED: corrígelo y repite. Si el error no muestra la causa, como un timeout genérico, compruébala en la captura o en el estado de la página antes de aceptar el RED. Si un escenario ya pasa, comprueba que verifica lo que dice y decláralo como cobertura existente. El RED de los `@unit` y `@build` llega en la tarea que implementa su comportamiento.
+
+        Si reanudas el change, conserva los `.feature` ya preparados, completa solo lo que falte y no exijas RED al comportamiento ya implementado.
+        Si tasks.md incluye tareas para estos `.feature` o sus ejemplos de prueba, adelanta aquí ese trabajo sin duplicarlo y marca cada tarea en su turno.
+        Si la specification es ambigua o contradice un escenario existente, pregunta antes de escribirlo.
+        Si no puedes ejecutar la suite, informa del bloqueo y pregunta si se continúa sin RED.
+
+        Termina con una tabla con una fila por escenario de ADDED y MODIFIED: requisito, escenario del delta, escenario del `.feature`, nivel y resultado RED. Si falta una correspondencia o se repite un escenario del `.feature`, esta acción no ha terminado.
+
+    bdd-cucumber-verify-features:
+      title: Verificar los .feature del change
+      description: Verifica cada escenario en su nivel y comprueba que la spec viva contiene todo lo especificado.
+      instructions: |
+        Comprueba que la spec viva refleja lo implementado.
+
+        Omite esta acción, diciendo por qué, si el change no afecta a comportamiento accesible desde una interfaz de usuario.
+
+        1. Para cada requisito ADDED o MODIFIED, comprueba que su `Rule:` conserva el texto normativo y que la correspondencia de escenarios es 1:1 en ambos sentidos. Compara nombres, condiciones, resultados esperados y niveles de verificación. Si hay omisiones, agrupaciones, duplicados o escenarios de requisitos retirados, corrígelos según el delta e indica qué escenarios no tuvieron RED previo.
+        2. Ejecuta en real, por separado, cada `.feature` creado o modificado, con el mismo filtro que en la preparación.
+        3. Ejecuta los tests de sus escenarios `@unit` y `@build`.
+        4. Si algo falla por un defecto de la implementación, corrígelo dentro del alcance del change y repite. Si exige cambiar la specification o ampliar el alcance, para y pregunta.
+        5. Ejecuta el lint y el typecheck de la suite E2E y la comprobación automática de la spec viva, si existen.
+
+        Termina con una tabla por `.feature` y nivel: escenarios descubiertos, ejecutados, aprobados, fallidos y pendientes. Los `@manual` se declaran pendientes hasta que haya evidencia de su resultado. Los excluidos, pendientes o no ejecutados no cuentan como aprobados. Sin evidencia GREEN, informa del bloqueo y no presentes el change como verificado.
+
+    bdd-cucumber-check-absorbed:
+      title: Comprobar que los .feature contienen todo el change
+      description: Impide archivar si un requisito o escenario del change no está en los .feature, o si se va a duplicar en un spec.md.
+      instructions: |
+        Al archivar, los delta specs dejan de ser la referencia y solo quedan los `.feature`. Comprueba antes que no se pierde ni se duplica nada. Esta acción no modifica archivos.
+
+        Omite esta acción, diciendo por qué, si ninguna capacidad del change tiene interfaz de usuario.
+
+        1. Para cada delta spec de una capacidad con interfaz de usuario, abre su `.feature` y contrasta:
+           - ADDED y MODIFIED: existe una `Rule:` con el nombre del requisito y su texto normativo. Comprueba la correspondencia 1:1 en ambos sentidos por nombre, condiciones, resultados esperados y nivel de verificación. Cualquier escenario ausente, adicional, duplicado o agrupado bloquea el archivo.
+           - REMOVED: no queda la regla ni sus escenarios.
+           - RENAMED: solo existe el nombre nuevo.
+        2. Ejecuta la comprobación automática de la spec viva del proyecto, si existe.
+        3. Revisa la opción elegida para archivar. Una capacidad con `.feature` no se sincroniza.
+
+        Para, sin sincronizar ni mover el change, en cualquiera de estos casos:
+        - Falta o sobra algo: enumera los requisitos y escenarios afectados y propón completar el `.feature` con sa-implement.
+        - Falla la comprobación automática: muestra sus errores.
+        - Se eligió sincronizar una capacidad con `.feature`: explica que crearía un spec.md duplicado y pide elegir "Archive without syncing".
+
+        Termina con una tabla: requisito, escenario del delta, escenario del `.feature` y nivel. Enumera aparte los escenarios `@manual` sin evidencia de su resultado: se archivan como pendientes, nunca como aprobados.
+
+  triggers:
+    - on: change.apply.before
+      action: bdd-cucumber-prepare-features
+      mode: auto
+    - on: change.apply.completed
+      action: bdd-cucumber-verify-features
+      mode: auto
+    - on: change.archive.before
+      action: bdd-cucumber-check-absorbed
+      mode: auto
