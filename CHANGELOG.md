@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Minor Changes
+
+- **The `bdd-cucumber` preset says which end-to-end tests to run before a pull request.** The last task of a change used to choose for itself, and often asked for the full regression that CI runs anyway.
+  - **Locally**, it asks for every end-to-end scenario in the `.feature` files the change adds or edits, and for the `@smoke` and `@sanity` scenarios of the whole suite. If the change touches no end-to-end scenarios, it asks only for the second.
+  - **The full regression is left to CI** if your project runs it there before merging. If not, the task asks for it locally. For a wide change, the agent can suggest it as an optional step that doesn't keep the change from completing.
+  - **The [guide](presets/README.md) has a `test:e2e:sanity` script** and a table of what to run when.
+
+  To get it, run `specagile preset update` in each project that links the preset. The checklist and the scripts you copied stay the same, and so does a `tasks.md` you already have.
+
 ## 9.1.0
 
 ### Minor Changes

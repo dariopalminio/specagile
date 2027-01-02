@@ -187,6 +187,7 @@ Con Cucumber.js y los pasos del proyecto configurados, añade estos scripts a
 ```json
 {
   "test:e2e": "npm run test:e2e:single -- \"specs/features/**/*.feature\"",
+  "test:e2e:sanity": "npm run test:e2e -- --tags \"@smoke or @sanity\"",
   "test:e2e:single": "cucumber-js --tags \"not @wip and not @manual and not @unit and not @build and not @api\""
 }
 ```
@@ -223,6 +224,29 @@ Compara los títulos de los informes con la selección esperada (`LSPEC-15` y
 un pago aprobado» y Node.js solo «Consultar un pago inexistente». Por línea,
 debe aparecer únicamente el primero. Si falta un caso o aparece uno extra,
 la selección falla. Comprueba también el resultado de cada caso en su informe.
+
+## Qué ejecutar en local y qué en el CI
+
+El preset pide en `tasks.md` las dos ejecuciones del final del cambio y deja la
+regresión completa para el CI.
+
+| Momento | Selección E2E | Comando de ejemplo |
+| --- | --- | --- |
+| Durante la implementación | El `.feature` o el escenario en curso | `npm run test:e2e:single -- <ruta>` |
+| Al terminar el cambio, en local | Todos los E2E de los `.feature` añadidos o modificados, incluidos los `@regression` | `npm run test:e2e:single -- <ruta> <ruta>` |
+| Al terminar el cambio, en local | `@smoke` y `@sanity` de toda la suite | `npm run test:e2e:sanity` |
+| En el CI, antes de fusionar | Todos los E2E | `npm run test:e2e` |
+
+Si el cambio no toca ningún `.feature` con E2E, ejecuta en local solo la selección sanity.
+Las pruebas `@api`, `@unit` y `@build` se ejecutan siempre, sin depender de esta tabla.
+
+Documenta estos comandos en las instrucciones del proyecto, por ejemplo en `AGENTS.md`,
+con los nombres que uses, para que el agente los escriba en las tareas. Indica también
+si el CI ejecuta la regresión completa. Si no lo hace, el preset la exige en local.
+
+En un cambio que afecta a varios componentes, el agente puede proponer además la
+regresión local como opcional. Aparece sin casilla en `tasks.md` para que el cambio
+pueda completarse sin ella.
 
 ## Verificar y archivar un cambio
 
