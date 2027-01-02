@@ -51,8 +51,8 @@ describe('the bdd-cucumber preset', { timeout: 60_000 }, () => {
   }
 
   const metadataFile = (change: string) => path.join(getChangeDir(project, change), CHANGE_METADATA_FILE_NAME);
-  const proposalInstructions = async (change: string) =>
-    JSON.parse(await specagile('instructions', 'proposal', '--change', change, '--json'));
+  const instructions = async (artifact: string, change: string) =>
+    JSON.parse(await specagile('instructions', artifact, '--change', change, '--json'));
 
   it('links from a relative path, and new changes use it', async () => {
     await specagile('preset', 'add', 'bdd-cucumber', path.join('..', 'specagile'));
@@ -62,14 +62,33 @@ describe('the bdd-cucumber preset', { timeout: 60_000 }, () => {
 
     await specagile('new', 'change', 'place-order');
     expect(parse(fs.readFileSync(metadataFile('place-order'), 'utf-8'))).toMatchObject({ preset: 'bdd-cucumber' });
-    expect((await proposalInstructions('place-order')).rules).toEqual(PRESET.rules.proposal);
+    expect((await instructions('proposal', 'place-order')).rules).toEqual(PRESET.rules.proposal);
+  });
+
+  it('tells the tasks which E2E runs are local and which one is left to CI', async () => {
+    await specagile('preset', 'add', 'bdd-cucumber', cliProjectRoot);
+    await specagile('new', 'change', 'place-order');
+
+    const { rules } = await instructions('tasks', 'place-order');
+    expect(rules).toEqual(PRESET.rules.tasks);
+
+    const local = rules.find((rule: string) => rule.includes('selección sanity'));
+    expect(local).toContain('todos los E2E de esos archivos');
+    const regression = rules.find((rule: string) => rule.includes('regresión completa'));
+    expect(regression).toContain('Si el CI no la ejecuta, exígela en local');
+    // An unticked box would keep the change from ever completing.
+    expect(regression).toContain('viñeta sin casilla');
+  });
+
+  it('names no package manager, because any project can link it', () => {
+    expect(PRESET_TEXT).not.toMatch(/\b(?:npm|pnpm|yarn)\b/);
   });
 
   it('leaves a change in progress as it was until the change names the preset', async () => {
     await specagile('new', 'change', 'in-progress');
     await specagile('preset', 'add', 'bdd-cucumber', cliProjectRoot);
 
-    const before = await proposalInstructions('in-progress');
+    const before = await instructions('proposal', 'in-progress');
     expect(before.rules ?? []).toEqual([]);
     expect(before.context ?? '').not.toContain(PRESET.context.trim());
 
@@ -78,7 +97,7 @@ describe('the bdd-cucumber preset', { timeout: 60_000 }, () => {
     expect(metadata).toContain('schema: spec-driven');
     fs.writeFileSync(file, metadata.replace('schema: spec-driven', 'preset: bdd-cucumber'));
 
-    const after = await proposalInstructions('in-progress');
+    const after = await instructions('proposal', 'in-progress');
     expect(after.rules).toEqual(PRESET.rules.proposal);
     expect(after.context).toContain(PRESET.context.trim());
   });

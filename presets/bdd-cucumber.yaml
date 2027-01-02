@@ -37,11 +37,13 @@ rules:
     - Por cada `.feature` creado o modificado incluye una tarea con su ruta en specs/features/, sus reglas y escenarios. Solo para E2E incluye pasos, Page Objects y descubrimiento con Cucumber. En una migración incluye el traslado y la verificación de equivalencia y descubrimiento.
     - Pon esa tarea en el mismo grupo que el comportamiento y antes de implementarlo. La tarea que complete el comportamiento se verifica con ese `.feature` en GREEN.
     - Cita cada escenario `@api`, `@unit` o `@build` y su archivo de prueba en la tarea correspondiente. Escribe y ejecuta el test antes de implementar el comportamiento.
+    - Si el proyecto tiene E2E, la tarea final de comprobación de integración exige en local la selección sanity de toda la suite (@smoke y @sanity). Si el change añade o modifica algún `.feature` con E2E, exige también todos los E2E de esos archivos, sea cual sea su etiqueta de ejecución, y comprobar que el informe incluye cada archivo. Escribe los comandos que documenta el proyecto y usa la aplicación compilada si el CI la prueba así. Mantén los demás controles de esa tarea.
+    - No exijas en local la regresión completa si el CI del proyecto la ejecuta antes de fusionar, e indica en la tarea que queda para el CI. Si el CI no la ejecuta, exígela en local. Si el change afecta a varios componentes o su alcance es incierto, puedes proponerla como opcional con su motivo, en una viñeta sin casilla, porque una casilla sin marcar impide completar el change.
 
 operations:
   apply:
     guidance:
-      - Antes de completar la tarea ejecuta los E2E con Cucumber y las pruebas @api, @unit y @build con sus suites. Registra los resultados manuales por separado.
+      - Antes de completar la tarea ejecuta sus E2E con Cucumber y sus pruebas @api, @unit y @build en la suite de cada nivel. Registra los resultados manuales por separado.
       - No debilites, borres, excluyas ni cambies de nivel un escenario para que pase. Si el comportamiento especificado debe cambiar, propón actualizar primero el delta y después el `.feature`.
   archive:
     guidance:
@@ -82,7 +84,7 @@ lifecycle:
         Comprueba que la spec viva refleja lo implementado.
 
         1. Para cada requisito ADDED o MODIFIED, comprueba que su `Rule:` conserva el texto normativo y que la correspondencia de escenarios es 1:1 en ambos sentidos. Compara nombres, condiciones, resultados esperados y niveles de verificación. Si hay omisiones, agrupaciones, duplicados o escenarios de requisitos retirados, corrígelos según el delta e indica qué escenarios no tuvieron RED previo.
-        2. Ejecuta Cucumber solo en los archivos con E2E, con el filtro de la preparación.
+        2. Ejecuta Cucumber en los `.feature` con E2E que añade o modifica el change, con el filtro de la preparación. La selección sanity y la regresión se ejecutan según tasks.md.
         3. Ejecuta los tests @api, @unit y @build en sus suites. Para cada @api recoge el título exacto y el resultado de la prueba de integración. Un test omitido, ausente o fallido bloquea la verificación.
         4. Si algo falla por un defecto de la implementación, corrígelo dentro del alcance del change y repite. Si exige cambiar la specification o ampliar el alcance, para y pregunta.
         5. Ejecuta la comprobación de la spec viva y el lint y typecheck de las suites afectadas. Declara como bloqueo cualquier comprobación obligatoria ausente.
