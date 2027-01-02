@@ -50,8 +50,37 @@ Quien sigue la guía tiene hoy un script para la suite completa y otro por ruta,
 
 Las comillas atraviesan varios `npm run` y cada plataforma las trata a su manera. Se comprueba ejecutando el script en un proyecto temporal con Cucumber.js, en Windows y en Linux, como se hizo con los demás comandos de la guía.
 
+## Verificación
+
+Hecha el 2027-01-02, con la CLI de la rama.
+
+**Pruebas**: 43 de 43 en `test/fork/bdd-cucumber*.test.ts` y `test/fork/fork-docs.test.ts`, en Windows 11 con Node.js 26.13.0. Antes de editar el preset, la prueba de la política fallaba porque faltaban las reglas.
+
+**Comandos de la guía** (tarea 3.1): Cucumber.js 13.3.0, en un proyecto temporal con los scripts y el `cucumber.json` extraídos de `presets/README.md`. Tiene dos `.feature`, cada uno con un `@smoke`, un `@sanity` y un `@regression`. `checkout.feature` suma un `@api`, y `search.feature`, un `@manual @sanity` y un `@sanity @wip`. Los resultados son los mismos en Windows desde PowerShell (Node.js 26.13.0) y en Linux (imagen `node:22`, Node.js 22.23.5).
+
+| Comando | Escenarios ejecutados |
+|---|---|
+| `npm run test:e2e:sanity` | `@smoke` y `@sanity` de los dos archivos |
+| `npm run test:e2e:single -- <checkout>` | Los tres E2E de `checkout.feature` |
+| `npm run test:e2e:single -- <checkout> <search>` | Los seis E2E |
+| `npm run test:e2e` | Los seis E2E |
+
+Ninguno ejecutó el `@api`, el `@manual` ni el `@wip`.
+
+**Tareas** (tarea 3.2): cuatro cambios en dos proyectos temporales con el preset enlazado por ruta. Uno ejecuta la regresión en cada pull request y el otro solo la descubre con `--dry-run`. Los cuatro aprueban `specagile validate --strict`.
+
+| Escenario | E2E en la tarea final |
+|---|---|
+| Cambio con E2E | El `.feature` del cambio y sanity. La regresión queda para el CI |
+| Cambio sin E2E modificados | Solo sanity. La regresión queda para el CI |
+| CI sin regresión | El `.feature` del cambio, sanity y la regresión |
+| Regresión local opcional | Como el primero, más una viñeta con su motivo. Con las demás tareas marcadas, `instructions apply` responde `all_done`. Con esa viñeta como casilla sin marcar, responde `ready` |
+
+Los `tasks.md` los escribió el mismo agente que redactó la regla, a partir de lo que devuelve la CLI. Muestran que la regla se puede cumplir en los cuatro casos. Falta verla seguida por un agente que no la conoce, en el próximo cambio de un proyecto real.
+
 ## Risks / Trade-offs
 
+- [Si el CI no ejecuta la regresión, la regresión local repite las otras dos ejecuciones] → Se acepta: las dos cortas fallan antes, y el caso desaparece al añadir la regresión al CI.
 - [El agente puede no encontrar los comandos del proyecto] → Los busca en sus instrucciones. Si no acierta, el proyecto añade una regla con los comandos en `specagile/config.yaml`.
 - [Un cambio de código puede romper un `@regression` de otro `.feature` y verse solo en la pull request] → Es el costo de no repetir la regresión. Para los cambios amplios queda la opción local.
 - [El agente puede equivocarse sobre lo que ejecuta el CI] → La tarea tiene que decir que la regresión queda para el CI, así que el supuesto se ve al revisar `tasks.md`.
